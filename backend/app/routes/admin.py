@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.alias_generators import to_camel
 from sqlalchemy import delete, func, inspect, select, text
 
+from app import pairing
 from app.auth import CurrentAdmin, get_current_admin
 from app.auth_events import record_auth_event
 from app.backup import BackupError, run_backup
@@ -209,6 +210,9 @@ def create_user(body: CreateUserRequest, admin: CurrentAdmin, db: DbSession) -> 
 def reset_password(user_id: uuid.UUID, body: ResetPasswordRequest, admin: CurrentAdmin, db: DbSession) -> None:
     user = _get_user_or_404(db, user_id)
     user.password_hash = hash_password(body.password)
+    # A reset leaves tokens alone, but a code made before it would still sign
+    # a new phone in after it.
+    pairing.forget(db, user.id)
     record_auth_event(db, "password_reset", username=user.username, user_id=user.id, actor_user_id=admin.id)
     db.commit()
 
@@ -225,6 +229,7 @@ def update_user(user_id: uuid.UUID, body: UpdateUserRequest, admin: CurrentAdmin
             # The UI promises "devices stop authenticating immediately" — auth
             # already rejects inactive users, deleting the rows keeps /me tidy.
             db.execute(delete(ApiToken).where(ApiToken.user_id == user.id))
+            pairing.forget(db, user.id)
         record_auth_event(
             db,
             "user_deactivated" if not body.is_active else "user_reactivated",

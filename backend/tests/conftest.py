@@ -15,6 +15,7 @@ from sqlalchemy.orm import sessionmaker
 
 import app.auth as auth_module
 import app.main as main_module
+import app.routes.auth as auth_routes
 from app.config import get_settings
 from app.database import Base, _get_db
 from app.main import app
@@ -72,6 +73,8 @@ def wire(engine, session_factory, monkeypatch):
     # Same reason for the token_rejected throttle: one shared client IP would
     # let an unknown-token event in one test suppress them in every later one.
     auth_module._reject_event_last.clear()
+    # And for the pairing_failed one (app/routes/auth.py).
+    auth_routes._pairing_failed_last.clear()
     # The addresses the server gives out for itself follow these two settings.
     # An install that sets them (and the suite runs inside such containers)
     # must not change what the tests see.

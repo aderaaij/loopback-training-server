@@ -35,7 +35,7 @@ Built with FastAPI, PostgreSQL, SQLAlchemy, and React. Includes a built-in MCP (
 - **Health metrics** — Bulk upsert daily HealthKit metrics (sleep, HR, HRV, weight, VO2Max, steps, body composition) with date-based upsert
 - **Nutrition** — Daily dietary totals from HealthKit (energy, macros, fiber, sodium, water, caffeine + open-ended micronutrients), and a summary endpoint that aligns intake with body weight and training load per week or month, including protein g/kg — so diet can be read against performance in one query. Only energy and the macros are true daily totals; the rest are lower bounds, because food databases record them on a fraction of entries — the MCP tells the coach so it can't read a sparse sum as a deficiency
 - **Plan-workout linking** — Link queued workouts to plans (`plan_id`) and recorded workouts to their planned counterpart (`plan_workout_id`) for planned-vs-actual analysis
-- **Multi-user** — Username/password accounts with per-device API tokens (`POST /api/auth/login`); all data is scoped per user
+- **Multi-user** — Username/password accounts with per-device API tokens (`POST /api/auth/login`); all data is scoped per user. The phone app connects by scanning a QR code in the dashboard, with nothing to type
 - **Web dashboard** — Authenticated React SPA served same-origin by the API: overview, calendar, workouts, plans, health charts, and queue for athletes; user management and system monitoring for admins
 - **Admin & monitoring** — Per-user token inspection/revoke (cut off one stolen device), sync-freshness per athlete, an auth audit trail (logins, password/token/user changes), and a system screen reporting DB size and backup freshness
 - **MCP server** — Built in at `/mcp`: let AI assistants query your training data, create workouts and plans, and correlate health metrics via natural language. Claude and ChatGPT connect by signing in with OAuth (paste the address once and approve in the dashboard; for Claude that covers the web, the phone and the desktop app); other tools, and Claude Desktop on a server that is not reachable from the internet, use a token
@@ -76,7 +76,7 @@ One instance serves a household: a handful of accounts, all data scoped per user
 
 1. As `admin`, open **Users** and create an account for each athlete (role `user`).
 2. Each athlete signs into the **dashboard** with their username + password.
-3. In the **[iOS app](https://github.com/aderaaij/loopback-training-app)** ([TestFlight beta](https://testflight.apple.com/join/fV73tucs)), each athlete enters the server URL plus their username + password; the app logs in and stores a per-device token.
+3. Each athlete connects the **[iOS app](https://github.com/aderaaij/loopback-training-app)** ([TestFlight beta](https://testflight.apple.com/join/fV73tucs)). The quick way is a QR code: in the dashboard, open **Settings → Phone app → Show QR code**, then tap **Scan QR Code** on the app's sign-in screen and point it at the screen. Nothing is typed: the app shows the account and the server it is about to connect to, and on your say-so gets a token of its own. The code works once and for five minutes, and the address in it is the one the dashboard is open at, so open the dashboard at an address the phone can reach too (not `localhost`), or correct the address shown under the code. Typing the server URL, username and password into the app works as before.
 4. Optional AI-coach access: each athlete connects their own assistant from the dashboard (**Settings → AI coach → Connect**; see [MCP Server](#mcp-server)).
 
 Passwords, per-device tokens (revoke one stolen device without touching the rest), and deactivation are all managed in the dashboard. The same operations exist as a CLI fallback:
@@ -246,7 +246,7 @@ npm run build      # production build (also run inside the Docker build)
 
 ## API
 
-All `/api` endpoints except `/api/health` and `/api/auth/login` require a `Bearer` token in the `Authorization` header. Tokens are issued per device by `POST /api/auth/login` (username + password, rate-limited 5/min/IP); `/api/admin/*` additionally requires the `admin` role. A token is either *full* (everything its owner can do) or a *coach token*, which gets a 403 on every endpoint the coach's tools do not call ([what that covers](#what-an-assistant-can-do-with-its-token)).
+All `/api` endpoints except `/api/health`, `/api/auth/login` and `/api/auth/pairing/redeem` require a `Bearer` token in the `Authorization` header. Tokens are issued per device by `POST /api/auth/login` (username + password, rate-limited 5/min/IP), or by trading in the code from the dashboard's QR code; `/api/admin/*` additionally requires the `admin` role. A token is either *full* (everything its owner can do) or a *coach token*, which gets a 403 on every endpoint the coach's tools do not call ([what that covers](#what-an-assistant-can-do-with-its-token)).
 
 > **Wire casing:** JSON casing varies by resource — auth, admin, feedback, and calendar are camelCase; workouts, queue, plans, and health metrics are snake_case.
 
@@ -261,6 +261,9 @@ All `/api` endpoints except `/api/health` and `/api/auth/login` require a `Beare
 | `POST` | `/api/auth/password` | Change own password (revokes every *other* token) |
 | `POST` | `/api/auth/tokens` | Mint a named token (shown once; optional `expiresAt`; `"scope": "coach"` makes a coach token, the default is `full`) |
 | `DELETE` | `/api/auth/tokens/{id}` | Revoke one of your own tokens |
+| `POST` | `/api/auth/pairing` | Make a code for connecting the phone app: `{id, code, expiresAt, expiresIn}`. Good once, for five minutes; replaces your earlier code. The dashboard shows it as a QR code holding `https://loopback.ardenlab.dev/connect/#server=<address>&user=<username>&code=<code>`, a link iOS opens in the app (403 for an admin account or a coach token) |
+| `GET` | `/api/auth/pairing/{id}` | What became of your code: `status` is `waiting`, `connected` (with the phone's `deviceName`) or `expired` |
+| `POST` | `/api/auth/pairing/redeem` | Trade a code for a full per-device token (`{code, deviceName}`; unauthenticated, 10/min/IP; answers like a login; 401 for a code that is used, expired, unknown or not shaped like one) |
 | `GET` | `/api/coach/claude-desktop.mcpb` | The Claude Desktop extension for the coach, as a file (optional `serverUrl` fills in the server address; never contains a token) |
 
 Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-from-an-assistant)). The first four take no token; the last three are the dashboard's approval page acting as the signed-in athlete.

@@ -60,6 +60,24 @@ export interface MintedToken {
   tokenId: string
 }
 
+/** POST /api/auth/pairing — a code for the phone app, shown once as a QR code. */
+export interface PairingCode {
+  /** For asking what became of the code. */
+  id: string
+  code: string
+  expiresAt: string
+  /** Seconds the code is good for, counted from the server's answer. */
+  expiresIn: number
+}
+
+/** GET /api/auth/pairing/{id} */
+export interface PairingStatus {
+  status: 'waiting' | 'connected' | 'expired'
+  /** The name the phone gave for itself, once one has connected. */
+  deviceName: string | null
+  expiresAt: string
+}
+
 // ── admin users (camelCase) ──
 
 export interface AdminUserRow {

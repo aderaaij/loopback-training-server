@@ -17,6 +17,7 @@ import sys
 
 from sqlalchemy import select
 
+from app import pairing
 from app.config import get_settings
 from app.database import SessionLocal
 from app.models.api_token import ApiToken
@@ -92,6 +93,9 @@ def cmd_set_password(args: argparse.Namespace) -> None:
         if user is None:
             sys.exit(f"No such user '{username}'.")
         user.password_hash = hash_password(_prompt_password())
+        # As the dashboard's reset does: a QR code made before the change
+        # must not sign a phone in after it.
+        pairing.forget(db, user.id)
         db.commit()
         print(f"Password updated for '{username}'.")
 

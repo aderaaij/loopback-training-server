@@ -31,11 +31,27 @@ function eventView(e: AuthEventRow): { icon: Icon; text: string; tone: 'ok' | 'w
   const device = str(e.detail?.device)
   switch (e.event) {
     case 'login_success':
+      // A phone that scanned the QR code under Settings signs in without a password.
+      if (str(e.detail?.method) === 'pairing') {
+        return { icon: SignIn, text: `${who} connected a phone with a QR code${device ? ` (${device})` : ''}`, tone: 'ok' }
+      }
       return { icon: SignIn, text: `${who} signed in${device ? ` (${device})` : ''}`, tone: 'ok' }
+    case 'pairing_failed':
+      return { icon: ShieldWarning, text: 'A QR code for the phone app was refused (expired, used or unknown)', tone: 'bad' }
     case 'login_failed':
       return { icon: ShieldWarning, text: `Failed login for “${who}”`, tone: 'bad' }
-    case 'login_rate_limited':
-      return { icon: Prohibit, text: 'Login rate limit tripped', tone: 'bad' }
+    case 'login_rate_limited': {
+      // Since the event carries the path, it says which limit: older rows are all "login".
+      const path = str(e.detail?.path)
+      const what = path == null || path.endsWith('/auth/login')
+        ? 'Login'
+        : path.endsWith('/pairing/redeem')
+          ? 'Phone QR code'
+          : path.startsWith('/oauth/')
+            ? 'Assistant sign-in'
+            : 'Sign-in'
+      return { icon: Prohibit, text: `${what} rate limit tripped`, tone: 'bad' }
+    }
     case 'password_changed':
       return { icon: Key, text: `${who} changed their password`, tone: 'ok' }
     case 'password_reset':

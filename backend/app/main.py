@@ -70,7 +70,11 @@ def _rate_limited(request: Request, exc: Exception):
             # The route's own DB session is unusable here (the request never
             # entered the route), so the audit row gets its own session.
             with SessionLocal() as db:
-                record_auth_event(db, "login_rate_limited", ip=ip, commit=True)
+                # The path says which limit: the login, a QR code for the
+                # phone app, or an assistant signing in.
+                record_auth_event(
+                    db, "login_rate_limited", ip=ip, detail={"path": request.url.path[:200]}, commit=True
+                )
         except Exception:
             # Auditing must never turn a 429 into a 500.
             logging.getLogger("uvicorn.error").exception("failed to record login_rate_limited")
