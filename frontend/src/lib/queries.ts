@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from './api'
+import { ApiError, api } from './api'
 import { toDateKey, addDays } from './format'
 import type {
   AdminTokenRow,
@@ -16,6 +16,8 @@ import type {
   NutritionSummary,
   OAuthConsentRequest,
   OAuthRedirect,
+  PairingCode,
+  PairingStatus,
   Plan,
   PlanCompleteResponse,
   PlanNote,
@@ -63,6 +65,35 @@ export function useMintToken() {
     mutationFn: (body: { name: string; expiresAt?: string; scope?: TokenScope }) =>
       api.post<MintedToken>('/api/auth/tokens', body),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['me'] }),
+  })
+}
+
+// ── connecting the phone app with a QR code ──
+
+export function useCreatePairingCode() {
+  return useMutation({
+    mutationFn: () => api.post<PairingCode>('/api/auth/pairing'),
+  })
+}
+
+/**
+ * What became of a code, asked every two seconds for as long as it is still
+ * waiting. A 404 means the code is gone (a newer one replaced it), which the
+ * caller shows as expired. Any other failure is a hiccup and the asking goes
+ * on: the code on screen still works, and the phone may be about to use it.
+ */
+export function usePairingStatus(id: string | undefined) {
+  return useQuery({
+    queryKey: ['pairing', id],
+    queryFn: () => api.get<PairingStatus>(`/api/auth/pairing/${encodeURIComponent(id ?? '')}`),
+    enabled: id != null,
+    staleTime: 0,
+    gcTime: 0,
+    refetchInterval: (query) => {
+      const error = query.state.error
+      if (error instanceof ApiError && error.status === 404) return false
+      return (query.state.data?.status ?? 'waiting') === 'waiting' ? 2000 : false
+    },
   })
 }
 

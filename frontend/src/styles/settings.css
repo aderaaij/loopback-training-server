@@ -221,3 +221,76 @@
     display: none;
   }
 }
+
+/* ═══ connect the phone app (QR code) ═══ */
+
+/* White whatever the theme: a scanner wants dark squares on a light ground,
+   with a clear margin around them. */
+.pair-qr {
+  width: 244px;
+  height: 244px;
+  margin: 0 auto;
+  border-radius: 16px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* No code to show: the tile steps back instead of glaring. */
+.pair-qr-off {
+  background: var(--input-bg);
+  border: 1px dashed var(--border-input);
+}
+.pair-qr-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 0 24px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.pair-meta {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+.pair-renew {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: transparent;
+  cursor: pointer;
+}
+.pair-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  text-decoration: none;
+}
+.pair-hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 7px;
+}
+.pair-hint-warn {
+  color: var(--amber);
+}
+.pair-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  padding-top: 6px;
+}

@@ -10,7 +10,54 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
-## [0.1.33] — 2026-11-27
+## [Unreleased]
+
+### Added
+
+- **Connect the phone app with a QR code.** Signing the app in used to mean
+  typing the server's address, a username and a password on the phone. Now
+  **Settings → Phone app → Show QR code** in the dashboard shows a code, and
+  **Scan QR Code** on the app's sign-in screen reads it: the app is signed in
+  as you, with a token of its own that is listed under Devices & tokens like
+  any other. This needs app build 1.0 (20) or later, which has the scanner;
+  older builds sign in with a password as before.
+  - The code works **once** and for **five minutes**, and what it is traded
+    for never appears on screen, so a photo of the screen is worth nothing
+    after the phone has connected. Making a new code, changing or resetting
+    the password, and deactivating the account each cancel a code that is
+    still waiting.
+  - Before it connects, the app shows **which account on which server** it is
+    about to sign in to, and waits for a yes. On a server with several
+    athletes that is what keeps a phone from ending up in someone else's
+    account: a code that turns out to belong to another account than the one
+    shown is dropped, and the phone stays signed out.
+  - The dashboard says which phone connected. If that is not yours, revoke it
+    under Devices & tokens.
+  - The QR code carries the address the dashboard is open at. Opened at
+    `localhost`, the dashboard asks for the address the phone can reach
+    instead of showing a code that could not work.
+  - On the phone itself there is nothing to scan: the same panel shows an
+    **Open in Loopback** button there.
+  - The QR code is a link to the app's site (`loopback.ardenlab.dev/connect/`),
+    which iOS opens in Loopback and in no other app. On a phone without the
+    app it opens a page that says how to install it. Your server's address
+    and the code come after the `#` in that link, which a browser does not
+    send, so the site is told neither; your server never contacts it.
+  - Admin accounts and coach tokens cannot make a code. A code that was
+    refused shows up in the admin's auth activity feed, at most once per
+    address every ten minutes.
+  - For API users: `POST /api/auth/pairing`, `GET /api/auth/pairing/{id}` and
+    the unauthenticated `POST /api/auth/pairing/redeem` (10 a minute per
+    address). New table `pairing_codes`.
+
+### Changed
+
+- **The auth activity feed says which rate limit tripped.** Every limit was
+  listed as "Login rate limit tripped", including an assistant's sign-in. The
+  event now records the path, and the feed names the login, the phone's QR
+  code or an assistant's sign-in. Events from before this release read as
+  they did.
+
 
 ### Added
 

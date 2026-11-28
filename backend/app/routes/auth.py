@@ -1,9 +1,11 @@
 """Authentication endpoints.
 
-Mounted at /api/auth WITHOUT a router-level auth dependency: `login` is public,
-while `me` and token revocation enforce auth via the CurrentUser parameter.
+Mounted at /api/auth WITHOUT a router-level auth dependency: `login`, first-run
+setup and trading in a pairing code are public, while everything else enforces
+auth via the CurrentUser parameter.
 """
 
+import time
 import uuid
 from datetime import datetime
 from typing import Annotated, Literal
@@ -15,6 +17,7 @@ from pydantic.alias_generators import to_camel
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app import pairing
 from app.auth import CurrentUser, security
 from app.auth_events import client_ip, record_auth_event
 from app.database import DbSession
@@ -233,6 +236,8 @@ def change_password(
             ApiToken.user_id == user.id, ApiToken.token_hash != hash_token(credentials.credentials)
         )
     )
+    # A code someone made before the change would sign a phone in after it.
+    pairing.forget(db, user.id)
     record_auth_event(
         db, "password_changed", username=user.username, user_id=user.id, actor_user_id=user.id,
         detail={"revoked_tokens": result.rowcount},
@@ -269,3 +274,104 @@ def revoke_token(token_id: uuid.UUID, user: CurrentUser, db: DbSession) -> None:
     )
     db.delete(token)
     db.commit()
+
+
+# ── connecting the phone app with a QR code (app/pairing.py) ──
+
+
+class PairingCodeResponse(_CamelModel):
+    id: uuid.UUID  # for asking what became of the code
+    code: str  # shown exactly once, inside the QR code
+    expires_at: datetime
+    # Seconds left, for a countdown that does not depend on the browser's
+    # clock agreeing with the server's.
+    expires_in: int
+
+
+class PairingStatusResponse(_CamelModel):
+    status: Literal["waiting", "connected", "expired"]
+    # The name the phone gave for itself, once one has connected.
+    device_name: str | None
+    expires_at: datetime
+
+
+class RedeemPairingRequest(_CamelModel):
+    # No limits declared here on purpose: what is not shaped like a code is
+    # refused in pairing.redeem with the same 401 as a wrong one. A 422 would
+    # quote the value back, and text that cannot be encoded (half a surrogate
+    # pair) then fails while the refusal is being written, as a 500.
+    code: str
+    device_name: str | None = Field(default=None)
+
+    @field_validator("device_name")
+    @classmethod
+    def _storable(cls, v: str | None) -> str | None:
+        # The name is text from a stranger that ends up in two columns.
+        # Control characters and halves of a surrogate pair are dropped: the
+        # database refuses some of them, which would turn a request with a
+        # made-up code into a 500.
+        return None if v is None else "".join(ch for ch in v if ch.isprintable())
+
+
+# A code that is no longer good is usually someone scanning one that ran out,
+# once. It can also be someone sending made-up codes for as long as the rate
+# limit lets them, and ten lines a minute would push everything else off the
+# admin's feed. So one event per address per window, kept in this process:
+# the same trade as the token_rejected throttle in app/auth.py.
+_PAIRING_FAILED_WINDOW_S = 600.0
+_pairing_failed_last: dict[str, float] = {}
+
+
+def _record_pairing_failed(db: Session, request: Request) -> None:
+    ip = client_ip(request)
+    now = time.monotonic()
+    last = _pairing_failed_last.get(ip or "")
+    if last is not None and now - last < _PAIRING_FAILED_WINDOW_S:
+        return
+    if len(_pairing_failed_last) > 1024:  # bound the map under a many-address flood
+        _pairing_failed_last.clear()
+    _pairing_failed_last[ip or ""] = now
+    record_auth_event(db, "pairing_failed", ip=ip, commit=True)
+
+
+@router.post("/pairing", response_model=PairingCodeResponse, status_code=status.HTTP_201_CREATED)
+def create_pairing_code(user: CurrentUser, db: DbSession) -> PairingCodeResponse:
+    if user.role == "admin":
+        # The same answer the coach's sign-in gives: the phone would upload
+        # an athlete's data to an account that has no athlete screens.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="An admin account has no training data. Sign in as the athlete to connect the phone app.",
+        )
+    row, code = pairing.create(db, user)
+    return PairingCodeResponse(
+        id=row.id, code=code, expires_at=row.expires_at, expires_in=int(pairing.CODE_TTL.total_seconds())
+    )
+
+
+@router.get("/pairing/{pairing_id}", response_model=PairingStatusResponse)
+def pairing_status(pairing_id: uuid.UUID, user: CurrentUser, db: DbSession) -> PairingStatusResponse:
+    row = pairing.find(db, pairing_id, user)
+    if row is None:
+        # 404 for someone else's code as well, so ids cannot be probed.
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pairing code not found")
+    return PairingStatusResponse(status=pairing.status_of(row), device_name=row.device_name, expires_at=row.expires_at)
+
+
+@router.post("/pairing/redeem", response_model=LoginResponse)
+@limiter.limit("10/minute")
+def redeem_pairing_code(request: Request, body: RedeemPairingRequest, db: DbSession) -> LoginResponse:
+    result = pairing.redeem(db, body.code, body.device_name)
+    if result is None:
+        # One answer for a code that never existed, was used, ran out, or
+        # belongs to an account that has since been deactivated.
+        _record_pairing_failed(db, request)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="This code has expired or was already used")
+    user, token, raw = result
+    record_auth_event(
+        db, "login_success", username=user.username, user_id=user.id, ip=client_ip(request),
+        detail={"device": token.name, "method": "pairing"},
+    )
+    db.commit()
+    db.refresh(token)
+    return LoginResponse(token=raw, token_id=token.id, user=UserOut.model_validate(user))

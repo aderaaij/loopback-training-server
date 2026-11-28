@@ -1,6 +1,7 @@
 import { Brain, Check, Copy, Desktop, DeviceMobile, DownloadSimple, Key, Plus, SignOut } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
 import { useState } from 'react'
+import { ConnectPhoneModal } from '../components/ConnectPhoneModal'
 import { usePageHeader } from '../components/PageHeader'
 import { ConfirmDialog, ErrorNote, Loading, Modal, SectionLabel } from '../components/ui'
 import { api } from '../lib/api'
@@ -8,7 +9,15 @@ import { useAuth } from '../lib/auth'
 import { clientLabel, fmtDayYear, relTime } from '../lib/format'
 import { COACH_CLIENTS, buildCoachSetup, coachUrl, signsIn } from '../lib/coachSetup'
 import type { CoachClientId } from '../lib/coachSetup'
-import { useChangePassword, useLiveness, useMe, useMintToken, useRevokeToken, useRuntimeConfig } from '../lib/queries'
+import {
+  useChangePassword,
+  useCreatePairingCode,
+  useLiveness,
+  useMe,
+  useMintToken,
+  useRevokeToken,
+  useRuntimeConfig,
+} from '../lib/queries'
 import type { ApiTokenInfo } from '../lib/types'
 import { UNITS, type Units, setUnits, useUnits } from '../lib/units'
 import { WEEK_STARTS, type WeekStart, setWeekStart, useWeekStart } from '../lib/weekStart'
@@ -468,14 +477,18 @@ export function Settings() {
   const [changingPassword, setChangingPassword] = useState(false)
   const [mintingToken, setMintingToken] = useState(false)
   const [connectingCoach, setConnectingCoach] = useState(false)
+  const [connectingPhone, setConnectingPhone] = useState(false)
+  const pairingCode = useCreatePairingCode()
   const liveness = useLiveness()
 
   usePageHeader('Settings', data ? `${data.tokens.length} active tokens` : undefined)
 
   const me = data?.user ?? user
   const initial = (me?.displayName || me?.username || '?').charAt(0).toUpperCase()
-  // Admins have no training data, and a server can switch the endpoint off.
-  const canConnectCoach = me?.role !== 'admin' && liveness.data?.mcp !== false
+  // Admins have no training data: nothing for a phone to sync or a coach to read.
+  const isAthlete = me?.role !== 'admin'
+  // And a server can switch the coach endpoint off.
+  const canConnectCoach = isAthlete && liveness.data?.mcp !== false
 
   return (
     <div className="settings-wrap screen">
@@ -526,6 +539,38 @@ export function Settings() {
         </div>
         <PreferenceToggle values={WEEK_STARTS} labels={WEEK_START_LABELS} value={weekStart} onChange={setWeekStart} />
       </div>
+
+      {isAthlete && (
+        <>
+          <div style={{ marginBottom: 12 }}>
+            <SectionLabel>Phone app</SectionLabel>
+          </div>
+          <div className="profile-card">
+            <span className="icon-tile" style={{ width: 36, height: 36, color: 'var(--accent)' }}>
+              <DeviceMobile size={19} />
+            </span>
+            <div style={{ flex: 1, minWidth: 160 }}>
+              <div className="display" style={{ fontSize: 16, fontWeight: 600 }}>
+                Connect the iPhone app
+              </div>
+              <div className="mono-meta" style={{ marginTop: 3 }}>
+                scan a QR code with the app instead of typing this server&apos;s address and your password
+              </div>
+            </div>
+            <button
+              className="btn-accent"
+              style={{ padding: '9px 16px', fontSize: 13 }}
+              onClick={() => {
+                // A fresh code for each opening; the one before it stops working.
+                pairingCode.mutate()
+                setConnectingPhone(true)
+              }}
+            >
+              Show QR code
+            </button>
+          </div>
+        </>
+      )}
 
       {canConnectCoach && (
         <>
@@ -615,6 +660,17 @@ export function Settings() {
       {changingPassword && <ChangePasswordModal onClose={() => setChangingPassword(false)} />}
       {mintingToken && <NewTokenModal onClose={() => setMintingToken(false)} />}
       {connectingCoach && <ConnectCoachModal onClose={() => setConnectingCoach(false)} />}
+      {connectingPhone && me && (
+        <ConnectPhoneModal
+          create={pairingCode}
+          user={me}
+          onClose={() => {
+            setConnectingPhone(false)
+            // The code leaves the page with the dialog.
+            pairingCode.reset()
+          }}
+        />
+      )}
 
       {revoking && (
         <ConfirmDialog
