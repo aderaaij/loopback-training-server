@@ -58,6 +58,7 @@ System screen.
   code or an assistant's sign-in. Events from before this release read as
   they did.
 
+## [0.1.33] — 2026-11-27
 
 ### Added
 
