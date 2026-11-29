@@ -30,6 +30,20 @@ System screen.
     counts the login rate limit per visitor instead of for all visitors
     together.
 
+### Changed
+
+- **The public demo is closed off from the machine it runs on**
+  (`deploy/demo/`). Its app could reach whatever its host could: other
+  services on the host, the LAN, the internet. Now the app and its database
+  sit on a network with no route out and no host on it, only the tunnel
+  container can reach Cloudflare, the app runs as an ordinary user on a
+  read-only filesystem without Linux capabilities, and each container has a
+  ceiling on memory, CPU and processes. The app no longer has a port on the
+  host (`DEMO_API_PORT` is gone), and `reset.sh` seeds it from inside its
+  own container. Nothing changes for an ordinary install. If you run a
+  public demo: `git pull`, run `deploy/demo/reset.sh`, then the check in
+  `deploy/demo/README.md`.
+
 ## [0.1.34] — 2026-11-28
 
 ### Added
