@@ -2,9 +2,13 @@
 # Wipe the public demo and seed it again.
 #
 # The seed data is anchored to today's date, so a demo left alone goes stale;
-# and the demo account is writable, so anything a visitor changed (including
-# its password) or synced from their own phone stays until the next reset.
-# Run this once to bring the demo up, then nightly from the systemd timer.
+# and the reviewers' account is writable, so anything a reviewer changed
+# (including its password) or synced from their own phone stays until the next
+# reset. Run this once to bring the demo up, then nightly from the systemd
+# timer.
+#
+# With DEMO_PUBLIC_USERNAME set, a second account with the same data is seeded
+# and then locked: read-only, for a password that is published.
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -53,5 +57,16 @@ python3 scripts/seed_demo.py \
   --athlete-username "${DEMO_ATHLETE_USERNAME:-sofia}" \
   --athlete-password "$DEMO_ATHLETE_PASSWORD" \
   >/dev/null
+
+if [[ -n "${DEMO_PUBLIC_USERNAME:-}" ]]; then
+  : "${DEMO_PUBLIC_PASSWORD:?set DEMO_PUBLIC_PASSWORD in $env_file}"
+  python3 scripts/seed_demo.py \
+    --url "http://127.0.0.1:${port}" \
+    --admin-password "$DEMO_ADMIN_PASSWORD" \
+    --athlete-username "$DEMO_PUBLIC_USERNAME" \
+    --athlete-password "$DEMO_PUBLIC_PASSWORD" \
+    --read-only \
+    >/dev/null
+fi
 
 echo "demo reset and seeded: $(curl -fsS "http://127.0.0.1:${port}/api/health")"

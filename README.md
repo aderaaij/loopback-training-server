@@ -98,6 +98,8 @@ The seeder creates a synthetic athlete and ~16 weeks of realistic training throu
 
 Then open `http://localhost:8011` and sign in as athlete `sofia` / `sofia-demo` (or admin `admin` / `demo-admin` for the management console). The seeder also prints an API token you can point an MCP client at.
 
+To put a demo where other people can reach it, see [deploy/demo](deploy/demo/README.md). `seed_demo.py --read-only` locks the athlete's account once the data is in, so its password can be published: it can be signed in to and looked at, and nothing in it can be changed.
+
 Tear it down (wipes the demo database, touches nothing else):
 
 ```bash
@@ -284,7 +286,7 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 |--------|----------|-------------|
 | `GET` | `/api/admin/users` | List users with token stats + sync freshness |
 | `POST` | `/api/admin/users` | Create a user |
-| `PATCH` | `/api/admin/users/{id}` | Activate/deactivate (deactivation revokes all tokens) |
+| `PATCH` | `/api/admin/users/{id}` | Activate/deactivate (deactivation revokes all tokens), or make read-only with `{"readOnly": true}`: the account can then be read and every change is refused with a 403 (not for admins) |
 | `POST` | `/api/admin/users/{id}/password` | Reset a user's password |
 | `GET` | `/api/admin/users/{id}/tokens` | List a user's tokens |
 | `DELETE` | `/api/admin/users/{id}/tokens/{tid}` | Revoke a single token (one stolen device) |

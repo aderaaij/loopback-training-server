@@ -21,6 +21,14 @@ services:
       # The dashboard is served on the same origin as the API, so the base
       # file's admin/demo-admin would be a public admin login.
       - BOOTSTRAP_ADMIN_PASSWORD=${DEMO_ADMIN_PASSWORD:?set DEMO_ADMIN_PASSWORD in deploy/demo/.env}
+      # Every request arrives from the tunnel container, so without this all
+      # visitors count as one client and share the login rate limit: five
+      # sign-ins a minute for everyone together. Trusting the private ranges
+      # (the compose network is in one of them) makes the server read the
+      # visitor's address from X-Forwarded-For. It takes the last address in
+      # that header that is not a private one, which is the one Cloudflare
+      # appended, so an address a visitor wrote into the header is ignored.
+      - FORWARDED_ALLOW_IPS=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
     restart: unless-stopped
 
   tunnel:

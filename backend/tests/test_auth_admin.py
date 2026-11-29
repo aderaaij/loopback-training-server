@@ -47,12 +47,13 @@ def test_list_users_shape(client_admin, user_a):
     assert {r["username"] for r in rows} == {"root", "alice"}
     alice = next(r for r in rows if r["username"] == "alice")
     assert set(alice) == {
-        "id", "username", "displayName", "role", "isActive", "tokenCount", "lastSeenAt",
+        "id", "username", "displayName", "role", "isActive", "readOnly", "tokenCount", "lastSeenAt",
         "lastWorkoutSyncAt", "lastHealthDate",
         "dataConsent", "dataConsentUpdatedAt", "dataConsentReportedAt",
     }
     assert alice["role"] == "user"
     assert alice["isActive"] is True
+    assert alice["readOnly"] is False
     assert alice["tokenCount"] == 1  # the fixture's login token
     # No seeded workouts/health for the fixture user.
     assert alice["lastWorkoutSyncAt"] is None

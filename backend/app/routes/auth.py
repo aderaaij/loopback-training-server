@@ -45,6 +45,9 @@ class UserOut(_CamelModel):
     username: str
     display_name: str
     role: str
+    # The account can be looked at and not changed (app/read_only.py); the
+    # dashboard says so on every screen.
+    read_only: bool = False
 
 
 class LoginResponse(_CamelModel):
@@ -212,10 +215,13 @@ def setup(request: Request, body: SetupRequest, db: DbSession) -> LoginResponse:
 
 
 @router.get("/me", response_model=MeResponse)
-def me(user: CurrentUser, db: DbSession) -> MeResponse:
-    tokens = db.scalars(
-        select(ApiToken).where(ApiToken.user_id == user.id).order_by(ApiToken.created_at)
-    ).all()
+def me(request: Request, user: CurrentUser, db: DbSession) -> MeResponse:
+    query = select(ApiToken).where(ApiToken.user_id == user.id)
+    if user.read_only:
+        # Everyone who signs in shares this account. Each sees their own
+        # session and not the devices of the others.
+        query = query.where(ApiToken.id == request.state.token_id)
+    tokens = db.scalars(query.order_by(ApiToken.created_at)).all()
     return MeResponse(user=UserOut.model_validate(user), tokens=[TokenOut.model_validate(t) for t in tokens])
 
 

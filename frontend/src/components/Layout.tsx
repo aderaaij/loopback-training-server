@@ -3,6 +3,7 @@ import {
   Brain,
   CalendarDots,
   CaretLeft,
+  Eye,
   FlagBanner,
   Heartbeat,
   HardDrives,
@@ -99,7 +100,7 @@ export function Layout() {
               <span className="avatar">{initial}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="u-name">{user?.displayName || user?.username}</div>
-                <div className="u-role">{user?.role === 'admin' ? 'Admin' : 'Member'}</div>
+                <div className="u-role">{user?.role === 'admin' ? 'Admin' : user?.readOnly ? 'Read-only' : 'Member'}</div>
               </div>
             </button>
             <button className="signout" title="Log out" onClick={() => void logout()}>
@@ -132,6 +133,15 @@ export function Layout() {
             </button>
           )}
         </header>
+
+        {user?.readOnly && (
+          <div className="readonly-banner" role="status">
+            <Eye size={16} weight="bold" />
+            <span>
+              <strong>This account is read-only.</strong> Look round freely: nothing you change here is saved.
+            </span>
+          </div>
+        )}
 
         <div className="scroll-region">
           <div className="page-pad">

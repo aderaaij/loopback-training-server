@@ -72,6 +72,10 @@ function eventView(e: AuthEventRow): { icon: Icon; text: string; tone: 'ok' | 'w
       return { icon: UserCircleMinus, text: `${actor} deactivated ${who}`, tone: 'bad' }
     case 'user_reactivated':
       return { icon: UserCirclePlus, text: `${actor} reactivated ${who}`, tone: 'ok' }
+    case 'user_read_only_on':
+      return { icon: ShieldCheck, text: `${actor} made ${who} read-only`, tone: 'warn' }
+    case 'user_read_only_off':
+      return { icon: ShieldCheck, text: `${actor} let ${who} make changes again`, tone: 'warn' }
     case 'setup_completed':
       return { icon: ShieldCheck, text: `First-run setup — admin account “${who}” created`, tone: 'ok' }
     case 'token_rejected': {

@@ -47,6 +47,8 @@ class AdminUserOut(_CamelModel):
     display_name: str
     role: str
     is_active: bool
+    # Can be looked at and not changed (app/read_only.py).
+    read_only: bool = False
     token_count: int
     # Max last_used_at across the user's tokens; null = never used a token.
     last_seen_at: datetime | None
@@ -103,6 +105,9 @@ class CreateUserRequest(_CamelModel):
     password: str = Field(min_length=8)
     display_name: str | None = None
     role: str = "user"
+    # Usually set afterwards with a PATCH: an account that is read-only from
+    # the start can never be given any data.
+    read_only: bool = False
 
     @field_validator("username")
     @classmethod
@@ -126,6 +131,14 @@ class ResetPasswordRequest(_CamelModel):
 
 class UpdateUserRequest(_CamelModel):
     is_active: bool | None = None
+    read_only: bool | None = None
+
+
+def _refuse_read_only_admin(role: str) -> None:
+    # Every admin route changes something or guards something that does, so
+    # a read-only admin could do nothing, including undo this.
+    if role == "admin":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="An admin account cannot be read-only")
 
 
 def _token_stats(db: DbSession, user_id: uuid.UUID) -> tuple[int, datetime | None]:
@@ -141,6 +154,7 @@ def _to_out(user: User, token_count: int, last_seen_at: datetime | None) -> Admi
         display_name=user.display_name,
         role=user.role,
         is_active=user.is_active,
+        read_only=user.read_only,
         token_count=token_count,
         last_seen_at=last_seen_at,
         data_consent=list(user.data_consent or DEFAULT_DOMAINS),
@@ -189,17 +203,20 @@ def list_users(db: DbSession) -> list[AdminUserOut]:
 def create_user(body: CreateUserRequest, admin: CurrentAdmin, db: DbSession) -> AdminUserOut:
     if db.scalar(select(User).where(User.username == body.username)):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username already exists")
+    if body.read_only:
+        _refuse_read_only_admin(body.role)
     user = User(
         username=body.username,
         display_name=(body.display_name or "").strip() or body.username,
         role=body.role,
         password_hash=hash_password(body.password),
+        read_only=body.read_only,
     )
     db.add(user)
     db.flush()  # assign user.id so the event row can reference it
     record_auth_event(
         db, "user_created", username=user.username, user_id=user.id, actor_user_id=admin.id,
-        detail={"role": user.role},
+        detail={"role": user.role, **({"read_only": True} if user.read_only else {})},
     )
     db.commit()
     db.refresh(user)
@@ -238,6 +255,17 @@ def update_user(user_id: uuid.UUID, body: UpdateUserRequest, admin: CurrentAdmin
             actor_user_id=admin.id,
         )
         user.is_active = body.is_active
+    if body.read_only is not None and body.read_only != user.read_only:
+        if body.read_only:
+            _refuse_read_only_admin(user.role)
+        record_auth_event(
+            db,
+            "user_read_only_on" if body.read_only else "user_read_only_off",
+            username=user.username,
+            user_id=user.id,
+            actor_user_id=admin.id,
+        )
+        user.read_only = body.read_only
     db.commit()
     count, seen = _token_stats(db, user.id)
     return _to_out(user, count, seen)

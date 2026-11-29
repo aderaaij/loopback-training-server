@@ -118,6 +118,21 @@ uses its own short-lived session. The events endpoint opportunistically prunes r
 >365d on read (no timer). A login endpoint that may be publicly exposed (Funnel, Caddy) made this the
 genuinely monitoring-shaped addition — failed-login/rate-limit visibility.
 
+**Read-only accounts (2026-11-29):** `users.read_only`, for the public demo's account,
+whose password is published. `app/read_only.py` has the reasoning; the check is two lines
+in `get_current_user` (`app/auth.py`): any request from such an account that is not a GET,
+HEAD or OPTIONS gets a 403. It goes by method on purpose, so a route added later is closed
+without anyone listing it — which also means **a GET that writes would let a read-only
+account write**. Today the only one is the admin event feed's pruning, and an admin cannot
+be read-only (`_refuse_read_only_admin` in `routes/admin.py`). `tests/test_read_only.py`
+walks every route for the refusal. Two things follow the flag elsewhere: `GET /api/auth/me`
+lists only the token that asked (visitors share the account), and `UserOut.read_only`
+(`readOnly` in the login and `/me` answers) is what makes `Layout.tsx` show its notice.
+It is set through the admin API only (`readOnly` on create and PATCH), by
+`scripts/seed_demo.py --read-only` after the data is in; the Users screen shows a tag
+and has no switch. The status is 403 and never 401, for the same reason as everywhere
+else: a 401 signs the dashboard and the app out.
+
 ## Development
 
 ```bash

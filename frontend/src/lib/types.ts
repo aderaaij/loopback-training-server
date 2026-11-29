@@ -14,6 +14,9 @@ export interface AuthUser {
   username: string
   displayName: string
   role: 'admin' | 'user' | (string & {})
+  /** The account can be looked at and not changed: the server refuses every
+   *  write with a 403. Absent on a session stored before the server had it. */
+  readOnly?: boolean
 }
 
 export interface LoginResponse {
@@ -86,6 +89,8 @@ export interface AdminUserRow {
   displayName: string
   role: string
   isActive: boolean
+  /** Can be looked at and not changed. Set through the API, not on this screen. */
+  readOnly: boolean
   tokenCount: number
   lastSeenAt: string | null
   // Sync freshness (metadata only): when the last workout row arrived, and the

@@ -1,11 +1,20 @@
 # Public demo
 
 Runs the [demo stack](../../docker-compose.demo.yml) somewhere the internet can
-reach it — what App Store / TestFlight reviewers sign in to, since they cannot
-join your tailnet. Synthetic data only.
+reach it. Synthetic data only. It serves two audiences, each with an account
+of their own holding the same data:
 
-It is the base demo stack plus three changes: a Cloudflare Tunnel in place of
-an open port, non-default passwords, and a nightly wipe-and-reseed.
+- **App Store / TestFlight reviewers**, who cannot join your tailnet. Their
+  account is an ordinary, writable one, because the app uploads from the
+  reviewer's phone when it signs in. Its password goes in the review notes and
+  nowhere else.
+- **Anyone who wants to look before installing.** Their account is
+  **read-only**: it can be signed in to and looked at, and every change is
+  refused. That is what makes it safe to publish its password.
+
+It is the base demo stack plus four changes: a Cloudflare Tunnel in place of
+an open port, non-default passwords, the read-only account, and a nightly
+wipe-and-reseed.
 
 ## Set up
 
@@ -50,11 +59,21 @@ systemctl --user disable --now loopback-demo-reset.timer
 
 ## Things to know
 
-- The demo account is a normal, writable account. Anyone holding its password
-  can change it or upload data; the nightly reset is what undoes that. Share
-  the password in review notes only.
+- The reviewers' account (`DEMO_ATHLETE_USERNAME`) is a normal, writable
+  account. Anyone holding its password can change it or upload data; the
+  nightly reset is what undoes that. Share the password in review notes only.
 - A reviewer's phone syncs its own Apple Health data to the demo on sign-in.
   The reset removes it.
-- Every request arrives from the tunnel container, so the login rate limit
-  (5 per minute) is shared by all visitors rather than per client.
+- The public account (`DEMO_PUBLIC_USERNAME`) is read-only: the server
+  refuses every request from it that is not a read, so its password cannot be
+  changed and nothing can be uploaded to it. The dashboard says so on every
+  screen. The app can sign in to it too, and then shows the data while every
+  upload from the phone fails; point people who want to try the app at their
+  own server. Leave `DEMO_PUBLIC_USERNAME` empty and the account is not made.
+- Each sign-in makes a token, on either account. The login rate limit (5 per
+  minute per visitor) bounds how fast, and the reset clears them.
+- That limit is per visitor because `docker-compose.public.yml` tells the
+  server to take the visitor's address from the header Cloudflare sets.
+  Without that every request counts as coming from the tunnel container, and
+  five sign-ins a minute would be the limit for all visitors together.
 - The stack tracks the `latest` image; each reset pulls it.
