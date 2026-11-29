@@ -35,9 +35,12 @@ compose=(docker compose --env-file "$env_file"
 # own container, where the API is at 127.0.0.1:8001.
 in_app() { "${compose[@]}" exec -T app "$@"; }
 
+# Standard input is closed off: `exec -T` hands it to the container, and would
+# swallow the rest of a script this one is being run from.
 health() {
   in_app python3 -c 'import urllib.request
-print(urllib.request.urlopen("http://127.0.0.1:8001/api/health", timeout=5).read().decode())' 2>/dev/null
+print(urllib.request.urlopen("http://127.0.0.1:8001/api/health", timeout=5).read().decode())' \
+    </dev/null 2>/dev/null
 }
 
 # The seed script is not in the image. It needs nothing but Python, so it is
