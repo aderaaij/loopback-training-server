@@ -294,3 +294,28 @@
   text-align: center;
   padding-top: 6px;
 }
+
+/* ═══ invitation links, and the page a new account lands on ═══ */
+
+/* The link is one long word: it wraps instead of scrolling sideways, and a
+   click selects all of it for whoever copies by hand. */
+.cli-box.invite-link {
+  white-space: pre-wrap;
+  word-break: break-all;
+  line-height: 1.6;
+  user-select: all;
+}
+.welcome-lead {
+  margin-bottom: 28px;
+}
+.welcome-title {
+  font-size: 26px;
+  font-weight: 600;
+}
+.welcome-lead p {
+  max-width: 560px;
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-3);
+}

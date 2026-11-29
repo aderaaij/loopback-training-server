@@ -1,19 +1,23 @@
-import { CaretDown, CaretRight, Key, Plus, UsersThree } from '@phosphor-icons/react'
+import { CaretDown, CaretRight, EnvelopeSimple, Key, Plus, UsersThree } from '@phosphor-icons/react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
+import { InviteModal } from '../components/InviteModal'
 import { usePageHeader } from '../components/PageHeader'
 import { ConfirmDialog, ErrorNote, Loading, Modal, SectionLabel } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { clientLabel, fmtDay, relTime } from '../lib/format'
 import {
+  useAdminInvites,
   useAdminRevokeToken,
   useAdminUserTokens,
   useAdminUsers,
   useCreateUser,
   useResetUserPassword,
   useSetUserActive,
+  useWithdrawInvite,
 } from '../lib/queries'
-import type { AdminTokenRow, AdminUserRow } from '../lib/types'
+import type { AdminTokenRow, AdminUserRow, Invite } from '../lib/types'
 import '../styles/settings.css'
 
 const MIN_PASSWORD = 8
@@ -42,10 +46,11 @@ function CreateUserModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal onClose={onClose} width={460}>
       <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
-        Create member
+        Create an account by hand
       </div>
-      <div style={{ fontSize: 12.5, color: 'var(--muted)', margin: '5px 0 20px' }}>
-        They log in with this username and password; devices get their own tokens from there.
+      <div style={{ fontSize: 12.5, color: 'var(--muted)', margin: '5px 0 20px', lineHeight: 1.5 }}>
+        You choose the username and the password and pass them on. An invitation lets someone choose their own; this
+        is for another admin, or an account nobody will open a link for.
       </div>
 
       <div className="field-label">Display name</div>
@@ -102,7 +107,7 @@ function CreateUserModal({ onClose }: { onClose: () => void }) {
           Cancel
         </button>
         <button className="btn-accent" style={{ flex: 1 }} disabled={!valid || create.isPending} onClick={submit}>
-          {create.isPending ? 'Creating…' : 'Create member'}
+          {create.isPending ? 'Creating…' : 'Create account'}
         </button>
       </div>
     </Modal>
@@ -232,11 +237,56 @@ function consentMeta(u: AdminUserRow): string | null {
   return u.dataConsentReportedAt ? `shares ${list}` : `shares ${list} · not reported`
 }
 
+/** The invitations nobody has used yet, each of which can be withdrawn. */
+function WaitingInvites({ invites }: { invites: Invite[] }) {
+  const withdraw = useWithdrawInvite()
+  const [withdrawing, setWithdrawing] = useState<Invite | null>(null)
+
+  return (
+    <>
+      <div style={{ margin: '26px 0 12px' }}>
+        <SectionLabel>Waiting invitations</SectionLabel>
+      </div>
+      <div className="token-list">
+        {invites.map((i) => (
+          <div className="token-row" key={i.id}>
+            <span className="icon-tile" style={{ width: 36, height: 36, color: 'var(--text-3)' }}>
+              <EnvelopeSimple size={19} />
+            </span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="t-name">{i.displayName ? `For ${i.displayName}` : 'Invitation'}</div>
+              <div className="t-meta">
+                made by {i.createdBy} {relTime(i.createdAt)} · not used yet · good until {fmtDay(i.expiresAt)}
+              </div>
+            </div>
+            <button className="t-action" style={{ color: 'var(--red)' }} onClick={() => setWithdrawing(i)}>
+              Withdraw
+            </button>
+          </div>
+        ))}
+      </div>
+      {withdrawing && (
+        <ConfirmDialog
+          title={withdrawing.displayName ? `Withdraw the invitation for ${withdrawing.displayName}?` : 'Withdraw this invitation?'}
+          body="Its link stops working at once. Whoever still opens it is told the invitation is no longer valid."
+          confirmLabel="Withdraw"
+          busy={withdraw.isPending}
+          onCancel={() => setWithdrawing(null)}
+          onConfirm={() => withdraw.mutate(withdrawing.id, { onSuccess: () => setWithdrawing(null) })}
+        />
+      )}
+    </>
+  )
+}
+
 export function Users() {
   const { user } = useAuth()
   const isAdmin = user?.role === 'admin'
+  const queryClient = useQueryClient()
   const adminUsers = useAdminUsers(isAdmin)
+  const invites = useAdminInvites(isAdmin)
   const setActive = useSetUserActive()
+  const [inviteOpen, setInviteOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [resetting, setResetting] = useState<AdminUserRow | null>(null)
   const [deactivating, setDeactivating] = useState<AdminUserRow | null>(null)
@@ -252,10 +302,16 @@ export function Users() {
     <div className="users-wrap screen">
       <div className="users-head">
         <SectionLabel>Household members</SectionLabel>
-        <button className="btn-accent" style={{ padding: '9px 16px', fontSize: 13 }} onClick={() => setCreateOpen(true)}>
-          <Plus size={15} weight="bold" />
-          Create user
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn-ghost" style={{ padding: '9px 16px', fontSize: 13 }} onClick={() => setCreateOpen(true)}>
+            <Plus size={15} weight="bold" />
+            Create by hand
+          </button>
+          <button className="btn-accent" style={{ padding: '9px 16px', fontSize: 13 }} onClick={() => setInviteOpen(true)}>
+            <EnvelopeSimple size={15} weight="bold" />
+            Invite someone
+          </button>
+        </div>
       </div>
 
       {adminUsers.error != null && <ErrorNote error={adminUsers.error} />}
@@ -384,10 +440,27 @@ export function Users() {
 
       <div style={{ marginTop: 14, fontSize: 12, color: 'var(--faint)', lineHeight: 1.5, display: 'flex', gap: 8, alignItems: 'center' }}>
         <UsersThree size={15} />
-        Deactivating a member revokes all their tokens — their devices stop authenticating immediately. No self-service
-        registration exists by design.
+        Deactivating a member revokes all their tokens — their devices stop authenticating immediately. Nobody can
+        register on their own: an account is made here, or by someone you gave an invitation link.
       </div>
 
+      {invites.error != null && (
+        <div style={{ marginTop: 14 }}>
+          <ErrorNote error={invites.error} />
+        </div>
+      )}
+      {invites.data != null && invites.data.length > 0 && <WaitingInvites invites={invites.data} />}
+
+      {inviteOpen && (
+        <InviteModal
+          onClose={() => {
+            setInviteOpen(false)
+            // Someone may have used the link while it was on screen.
+            void queryClient.invalidateQueries({ queryKey: ['admin-users'] })
+            void queryClient.invalidateQueries({ queryKey: ['admin-invites'] })
+          }}
+        />
+      )}
       {createOpen && <CreateUserModal onClose={() => setCreateOpen(false)} />}
       {resetting && <ResetPasswordModal user={resetting} onClose={() => setResetting(null)} />}
       {deactivating && (

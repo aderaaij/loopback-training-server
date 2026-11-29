@@ -1,8 +1,9 @@
 """Admin endpoints (the dashboard Users + System screens).
 
 User management mirrors the `app.cli` verbs (list-users / create-user /
-set-password) plus deactivate/reactivate, per-user token inspection/revoke,
-the auth-events activity feed, and system status (backups, DB size). camelCase
+set-password) plus deactivate/reactivate, invitation links (app/invites.py),
+per-user token inspection/revoke, the auth-events activity feed, and system
+status (backups, DB size). camelCase
 on the wire like the auth router. Every route is guarded by the router-level
 admin dependency.
 """
@@ -17,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.alias_generators import to_camel
 from sqlalchemy import delete, func, inspect, select, text
 
-from app import pairing
+from app import invites, pairing
 from app.auth import CurrentAdmin, get_current_admin
 from app.auth_events import record_auth_event
 from app.backup import BackupError, run_backup
@@ -27,6 +28,7 @@ from app.database import DbSession
 from app.models.api_token import ApiToken
 from app.models.auth_event import AuthEvent
 from app.models.health_metrics import DailyHealthMetrics
+from app.models.invite import Invite
 from app.models.user import User
 from app.models.workout import Workout
 from app.security import hash_password
@@ -228,8 +230,10 @@ def reset_password(user_id: uuid.UUID, body: ResetPasswordRequest, admin: Curren
     user = _get_user_or_404(db, user_id)
     user.password_hash = hash_password(body.password)
     # A reset leaves tokens alone, but a code made before it would still sign
-    # a new phone in after it.
+    # a new phone in after it, and an invitation made before it would still
+    # make an account.
     pairing.forget(db, user.id)
+    invites.forget(db, user.id)
     record_auth_event(db, "password_reset", username=user.username, user_id=user.id, actor_user_id=admin.id)
     db.commit()
 
@@ -247,6 +251,7 @@ def update_user(user_id: uuid.UUID, body: UpdateUserRequest, admin: CurrentAdmin
             # already rejects inactive users, deleting the rows keeps /me tidy.
             db.execute(delete(ApiToken).where(ApiToken.user_id == user.id))
             pairing.forget(db, user.id)
+            invites.forget(db, user.id)
         record_auth_event(
             db,
             "user_deactivated" if not body.is_active else "user_reactivated",
@@ -294,6 +299,73 @@ def revoke_user_token(user_id: uuid.UUID, token_id: uuid.UUID, admin: CurrentAdm
         detail={"name": token.name},
     )
     db.delete(token)
+    db.commit()
+
+
+# ── invitations (app/invites.py) ──
+
+
+class InviteOut(_CamelModel):
+    id: uuid.UUID
+    # Who it is for, as the admin who made it wrote down. Null when they did not.
+    display_name: str | None
+    # Username of the admin who made it.
+    created_by: str
+    created_at: datetime
+    expires_at: datetime
+
+
+class CreatedInviteOut(InviteOut):
+    # Shown exactly once, inside the link the dashboard builds from it.
+    code: str
+
+
+class CreateInviteRequest(_CamelModel):
+    display_name: str | None = None
+
+
+def _invite_detail(row: Invite) -> dict[str, Any] | None:
+    return {"for": row.display_name} if row.display_name else None
+
+
+@router.get("/invites", response_model=list[InviteOut])
+def list_invites(db: DbSession) -> list[InviteOut]:
+    """The invitations that can still be used. Reads only: the ones that ran
+    out are cleared away when the next one is made."""
+    return [
+        InviteOut(
+            id=row.id,
+            display_name=row.display_name,
+            created_by=maker.username,
+            created_at=row.created_at,
+            expires_at=row.expires_at,
+        )
+        for row, maker in invites.waiting(db)
+    ]
+
+
+@router.post("/invites", response_model=CreatedInviteOut, status_code=status.HTTP_201_CREATED)
+def create_invite(body: CreateInviteRequest, admin: CurrentAdmin, db: DbSession) -> CreatedInviteOut:
+    row, code = invites.create(db, admin, body.display_name)
+    record_auth_event(db, "invite_created", actor_user_id=admin.id, detail=_invite_detail(row))
+    db.commit()
+    db.refresh(row)
+    return CreatedInviteOut(
+        id=row.id,
+        display_name=row.display_name,
+        created_by=admin.username,
+        created_at=row.created_at,
+        expires_at=row.expires_at,
+        code=code,
+    )
+
+
+@router.delete("/invites/{invite_id}", status_code=status.HTTP_204_NO_CONTENT)
+def withdraw_invite(invite_id: uuid.UUID, admin: CurrentAdmin, db: DbSession) -> None:
+    row = invites.withdraw(db, invite_id)
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitation not found")
+    record_auth_event(db, "invite_withdrawn", actor_user_id=admin.id, detail=_invite_detail(row))
     db.commit()
 
 

@@ -7,8 +7,11 @@ import type {
   AuthEventRow,
   CalendarResponse,
   ChangePasswordResponse,
+  CreatedInvite,
   FeedbackItem,
   HealthMetricsDay,
+  Invite,
+  InviteCheck,
   RuntimeConfig,
   MeResponse,
   MintedToken,
@@ -94,6 +97,58 @@ export function usePairingStatus(id: string | undefined) {
       if (error instanceof ApiError && error.status === 404) return false
       return (query.state.data?.status ?? 'waiting') === 'waiting' ? 2000 : false
     },
+  })
+}
+
+// ── invitation links (backend/app/invites.py) ──
+
+export function useAdminInvites(enabled: boolean) {
+  return useQuery({
+    queryKey: ['admin-invites'],
+    queryFn: () => api.get<Invite[]>('/api/admin/invites'),
+    enabled,
+  })
+}
+
+export function useCreateInvite() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { displayName?: string }) => api.post<CreatedInvite>('/api/admin/invites', body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-invites'] })
+      qc.invalidateQueries({ queryKey: ['auth-events'] })
+    },
+  })
+}
+
+export function useWithdrawInvite() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/api/admin/invites/${encodeURIComponent(id)}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-invites'] })
+      qc.invalidateQueries({ queryKey: ['auth-events'] })
+    },
+  })
+}
+
+/**
+ * The page behind an invitation link asking whether its code is still good
+ * and who it is from. Asked once: the answer does not change while the page
+ * is open, and each asking counts against a rate limit. Sent without this
+ * browser's token, since whoever opens the link has no account yet.
+ */
+export function useInviteCheck(code: string | null) {
+  return useQuery({
+    queryKey: ['invite-check', code],
+    queryFn: () => api.post<InviteCheck>('/api/auth/invite/check', { code }, { auth: false }),
+    enabled: code != null,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    staleTime: Infinity,
+    // The code is part of the key: it is not kept once the page is left.
+    gcTime: 0,
   })
 }
 

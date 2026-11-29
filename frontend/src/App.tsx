@@ -5,6 +5,7 @@ import { PageHeaderProvider } from './components/PageHeader'
 import { AuthProvider, useAuth } from './lib/auth'
 import { Calendar } from './screens/Calendar'
 import { Health } from './screens/Health'
+import { Join } from './screens/Join'
 import { Login } from './screens/Login'
 import { Notes } from './screens/Notes'
 import { OAuthConsent } from './screens/OAuthConsent'
@@ -15,6 +16,7 @@ import { Queue } from './screens/Queue'
 import { Settings } from './screens/Settings'
 import { System } from './screens/System'
 import { Users } from './screens/Users'
+import { Welcome } from './screens/Welcome'
 import { WorkoutDetail } from './screens/WorkoutDetail'
 import { Workouts } from './screens/Workouts'
 
@@ -42,6 +44,8 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<Login />} />
+            {/* The page behind an invitation link: whoever opens it has no account yet. */}
+            <Route path="/join" element={<Join />} />
             <Route
               path="/oauth/consent"
               element={
@@ -67,6 +71,7 @@ export default function App() {
                 <Route path="/notes" element={<Notes />} />
                 <Route path="/health" element={<Health />} />
                 <Route path="/queue" element={<Queue />} />
+                <Route path="/welcome" element={<Welcome />} />
               </Route>
               <Route path="/settings" element={<Settings />} />
               <Route path="/users" element={<Users />} />

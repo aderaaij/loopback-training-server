@@ -73,8 +73,9 @@ def wire(engine, session_factory, monkeypatch):
     # Same reason for the token_rejected throttle: one shared client IP would
     # let an unknown-token event in one test suppress them in every later one.
     auth_module._reject_event_last.clear()
-    # And for the pairing_failed one (app/routes/auth.py).
+    # And for the pairing_failed and invite_failed ones (app/routes/auth.py).
     auth_routes._pairing_failed_last.clear()
+    auth_routes._invite_failed_last.clear()
     # The addresses the server gives out for itself follow these two settings.
     # An install that sets them (and the suite runs inside such containers)
     # must not change what the tests see.

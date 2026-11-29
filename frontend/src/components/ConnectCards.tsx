@@ -1,0 +1,86 @@
+import { Brain, DeviceMobile } from '@phosphor-icons/react'
+import { useState } from 'react'
+import { onApplePhone } from '../lib/phonePairing'
+import { useCreatePairingCode } from '../lib/queries'
+import type { AuthUser } from '../lib/types'
+import { ConnectCoachModal } from './ConnectCoachModal'
+import { ConnectPhoneModal } from './ConnectPhoneModal'
+
+// The two things an athlete connects to their account, one card each with
+// the dialog it opens. They are under Settings, and on the page a new account
+// lands on (screens/Welcome.tsx), so that page offers exactly what Settings
+// does and nothing that could drift from it.
+
+export function PhoneAppCard({ user }: { user: AuthUser }) {
+  const [open, setOpen] = useState(false)
+  // The request for a code belongs to the card, not to the dialog, and starts
+  // on the click that opens it: see the note in ConnectPhoneModal.
+  const pairingCode = useCreatePairingCode()
+
+  return (
+    <>
+      <div className="profile-card">
+        <span className="icon-tile" style={{ width: 36, height: 36, color: 'var(--accent)' }}>
+          <DeviceMobile size={19} />
+        </span>
+        <div style={{ flex: 1, minWidth: 160 }}>
+          <div className="display" style={{ fontSize: 16, fontWeight: 600 }}>
+            Connect the iPhone app
+          </div>
+          <div className="mono-meta" style={{ marginTop: 3 }}>
+            scan a QR code with the app instead of typing this server&apos;s address and your password
+          </div>
+        </div>
+        <button
+          className="btn-accent"
+          style={{ padding: '9px 16px', fontSize: 13 }}
+          onClick={() => {
+            // A fresh code for each opening; the one before it stops working.
+            pairingCode.mutate()
+            setOpen(true)
+          }}
+        >
+          {/* A phone cannot scan its own screen: there the dialog leads with a link. */}
+          {onApplePhone() ? 'Connect this phone' : 'Show QR code'}
+        </button>
+      </div>
+      {open && (
+        <ConnectPhoneModal
+          create={pairingCode}
+          user={user}
+          onClose={() => {
+            setOpen(false)
+            // The code leaves the page with the dialog.
+            pairingCode.reset()
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+export function CoachCard() {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <>
+      <div className="profile-card">
+        <span className="icon-tile" style={{ width: 36, height: 36, color: 'var(--accent)' }}>
+          <Brain size={19} />
+        </span>
+        <div style={{ flex: 1, minWidth: 160 }}>
+          <div className="display" style={{ fontSize: 16, fontWeight: 600 }}>
+            Connect Claude or another assistant
+          </div>
+          <div className="mono-meta" style={{ marginTop: 3 }}>
+            an extension for Claude Desktop, ready-to-paste setup for Claude Code, Cursor and VS Code
+          </div>
+        </div>
+        <button className="btn-accent" style={{ padding: '9px 16px', fontSize: 13 }} onClick={() => setOpen(true)}>
+          Connect
+        </button>
+      </div>
+      {open && <ConnectCoachModal onClose={() => setOpen(false)} />}
+    </>
+  )
+}

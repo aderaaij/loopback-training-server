@@ -1,8 +1,8 @@
 """Authentication endpoints.
 
 Mounted at /api/auth WITHOUT a router-level auth dependency: `login`, first-run
-setup and trading in a pairing code are public, while everything else enforces
-auth via the CurrentUser parameter.
+setup, trading in a pairing code and joining with an invitation are public,
+while everything else enforces auth via the CurrentUser parameter.
 """
 
 import time
@@ -17,7 +17,7 @@ from pydantic.alias_generators import to_camel
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app import pairing
+from app import invites, pairing
 from app.auth import CurrentUser, security
 from app.auth_events import client_ip, record_auth_event
 from app.database import DbSession
@@ -242,8 +242,10 @@ def change_password(
             ApiToken.user_id == user.id, ApiToken.token_hash != hash_token(credentials.credentials)
         )
     )
-    # A code someone made before the change would sign a phone in after it.
+    # A code someone made before the change would sign a phone in after it,
+    # and an invitation they made would give them an account.
     pairing.forget(db, user.id)
+    invites.forget(db, user.id)
     record_auth_event(
         db, "password_changed", username=user.username, user_id=user.id, actor_user_id=user.id,
         detail={"revoked_tokens": result.rowcount},
@@ -323,21 +325,27 @@ class RedeemPairingRequest(_CamelModel):
 # once. It can also be someone sending made-up codes for as long as the rate
 # limit lets them, and ten lines a minute would push everything else off the
 # admin's feed. So one event per address per window, kept in this process:
-# the same trade as the token_rejected throttle in app/auth.py.
-_PAIRING_FAILED_WINDOW_S = 600.0
+# the same trade as the token_rejected throttle in app/auth.py. Pairing codes
+# and invitations each keep their own count, so one does not hide the other.
+_REFUSED_CODE_WINDOW_S = 600.0
 _pairing_failed_last: dict[str, float] = {}
+_invite_failed_last: dict[str, float] = {}
+
+
+def _record_refused_code(db: Session, request: Request, event: str, last_seen: dict[str, float]) -> None:
+    ip = client_ip(request)
+    now = time.monotonic()
+    last = last_seen.get(ip or "")
+    if last is not None and now - last < _REFUSED_CODE_WINDOW_S:
+        return
+    if len(last_seen) > 1024:  # bound the map under a many-address flood
+        last_seen.clear()
+    last_seen[ip or ""] = now
+    record_auth_event(db, event, ip=ip, commit=True)
 
 
 def _record_pairing_failed(db: Session, request: Request) -> None:
-    ip = client_ip(request)
-    now = time.monotonic()
-    last = _pairing_failed_last.get(ip or "")
-    if last is not None and now - last < _PAIRING_FAILED_WINDOW_S:
-        return
-    if len(_pairing_failed_last) > 1024:  # bound the map under a many-address flood
-        _pairing_failed_last.clear()
-    _pairing_failed_last[ip or ""] = now
-    record_auth_event(db, "pairing_failed", ip=ip, commit=True)
+    _record_refused_code(db, request, "pairing_failed", _pairing_failed_last)
 
 
 @router.post("/pairing", response_model=PairingCodeResponse, status_code=status.HTTP_201_CREATED)
@@ -377,6 +385,88 @@ def redeem_pairing_code(request: Request, body: RedeemPairingRequest, db: DbSess
     record_auth_event(
         db, "login_success", username=user.username, user_id=user.id, ip=client_ip(request),
         detail={"device": token.name, "method": "pairing"},
+    )
+    db.commit()
+    db.refresh(token)
+    return LoginResponse(token=raw, token_id=token.id, user=UserOut.model_validate(user))
+
+
+# ── joining with an invitation link (app/invites.py) ──
+
+
+class InviteCodeRequest(_CamelModel):
+    # No limits declared, for the reason given at RedeemPairingRequest: what
+    # is not shaped like a code is refused in app/invites.py like a wrong one.
+    code: str
+
+
+class InviteResponse(_CamelModel):
+    # Who the admin said it is for; the page fills it in for them.
+    display_name: str | None
+    # The admin it came from, so the page can say whose server this is.
+    invited_by: str
+    expires_at: datetime
+
+
+class AcceptInviteRequest(_CamelModel):
+    # No limits here either. app/invites.py checks what was typed and says
+    # what is wrong with it in words, without quoting it back.
+    code: str
+    username: str
+    password: str
+    display_name: str | None = None
+
+
+# One answer for a code that never existed, was used, was withdrawn, ran out,
+# or came from someone who is no longer an admin. A 404 and never a 401: the
+# dashboard reads a 401 as "signed out", and the person opening a link may be
+# signed in as someone else in that browser.
+_INVITE_GONE = "This invitation is no longer valid: it was used, withdrawn, or has expired."
+
+
+def _invite_gone(db: Session, request: Request) -> HTTPException:
+    _record_refused_code(db, request, "invite_failed", _invite_failed_last)
+    return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_INVITE_GONE)
+
+
+@router.post("/invite/check", response_model=InviteResponse)
+@limiter.limit("10/minute")
+def check_invite(request: Request, body: InviteCodeRequest, db: DbSession) -> InviteResponse:
+    """What the page behind the link asks before it shows its form.
+
+    A POST although it only reads: the code goes in the body, so it is in no
+    access log.
+    """
+    found = invites.find(db, body.code)
+    if found is None:
+        raise _invite_gone(db, request)
+    invite, admin = found
+    return InviteResponse(
+        display_name=invite.display_name,
+        invited_by=admin.display_name or admin.username,
+        expires_at=invite.expires_at,
+    )
+
+
+@router.post("/invite/accept", response_model=LoginResponse)
+@limiter.limit("10/minute")
+def accept_invite(request: Request, body: AcceptInviteRequest, db: DbSession) -> LoginResponse:
+    try:
+        result = invites.accept(
+            db, body.code, username=body.username, password=body.password, display_name=body.display_name
+        )
+    except invites.UsernameTaken as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+    except invites.Refused as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    if result is None:
+        raise _invite_gone(db, request)
+    user, admin, token, raw = result
+    # The admin is the actor, as for an account made by hand: it exists
+    # because they invited, and the feed should say who let this person in.
+    record_auth_event(
+        db, "user_created", username=user.username, user_id=user.id, actor_user_id=admin.id,
+        ip=client_ip(request), detail={"role": user.role, "method": "invite"},
     )
     db.commit()
     db.refresh(token)

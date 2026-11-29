@@ -9,7 +9,8 @@
 // vouches for, and on a phone without the app it opens a page that says how
 // to get it. This server never talks to that site, and neither does the app:
 // the phone's own system decides where the link goes.
-const APP_LINK = 'https://loopback.ardenlab.dev/connect/'
+export const APP_SITE = 'https://loopback.ardenlab.dev/'
+const APP_LINK = `${APP_SITE}connect/`
 
 /**
  * The link the app reads from the QR code, or is opened with on the phone
@@ -43,10 +44,13 @@ const OWN_MACHINE = /^(localhost|0\.0\.0\.0|127(\.\d{1,3}){3}|\[::1?\])$/i
  * the phone can open the dashboard at that address too. It is wrong when the
  * dashboard is open on the server itself, at localhost: the phone would look
  * for the server on the phone.
+ *
+ * The same holds for the link that invites someone (lib/invite.ts), which is
+ * opened on a device of theirs: `who` is what the messages call that device.
  */
-export function checkPhoneAddress(input: string): PhoneAddress {
+export function checkPhoneAddress(input: string, who = 'the phone'): PhoneAddress {
   const text = input.trim()
-  if (!text) return { url: null, problem: 'Enter the address the phone should connect to.' }
+  if (!text) return { url: null, problem: `Enter the address ${who} should connect to.` }
   let parsed: URL
   try {
     parsed = new URL(text)
@@ -60,7 +64,7 @@ export function checkPhoneAddress(input: string): PhoneAddress {
     return {
       url: null,
       problem:
-        'This address only works on this computer. Enter the one the phone can reach: ' +
+        `This address only works on this computer. Enter the one ${who} can reach: ` +
         'the server’s name or IP address on your network, with the same port.',
     }
   }

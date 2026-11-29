@@ -126,6 +126,9 @@ PUBLIC = {
     ("POST", "/api/auth/setup"),
     # The phone trades a QR code in before it has a token (app/pairing.py).
     ("POST", "/api/auth/pairing/redeem"),
+    # Someone with an invitation link has no account yet (app/invites.py).
+    ("POST", "/api/auth/invite/check"),
+    ("POST", "/api/auth/invite/accept"),
     ("GET", "/.well-known/oauth-protected-resource"),
     ("GET", "/.well-known/oauth-protected-resource/mcp"),
     ("GET", "/.well-known/oauth-authorization-server"),

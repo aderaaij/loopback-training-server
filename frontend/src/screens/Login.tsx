@@ -154,8 +154,8 @@ export function Login() {
           <>
             <div className="login-heading">Create your admin account</div>
             <div className="login-note">
-              Fresh install — this account manages members and settings. Athlete accounts are
-              created by the admin afterwards.
+              Fresh install — this account manages members and settings. Athletes, yourself
+              included, get their own account from an invitation link you make afterwards.
             </div>
 
             <div className="login-field-label">Username</div>
@@ -236,7 +236,7 @@ export function Login() {
 
             <div className="login-foot">
               <LockKey size={14} />
-              Accounts are created by your household admin
+              New here? Ask your household admin for an invitation link
             </div>
           </>
         )}

@@ -14,6 +14,37 @@ System screen.
 
 ### Added
 
+- **Inviting someone with a link, instead of making their account for them.**
+  Under **Users → Invite someone** an admin gets a link to copy, share, or
+  show as a QR code. Whoever opens it picks their own username and password,
+  is signed in at once, and lands on a page that walks them through getting
+  the app, connecting their phone and connecting their coach. The admin never
+  sees the password, and nothing exists for the person until they accept.
+  - The link works once and for seven days. Invitations nobody has used yet
+    are listed on the Users screen, where each can be withdrawn. Its link
+    cannot be shown again: the server keeps only a hash of the code.
+  - An invitation only ever makes an ordinary account. Another admin is still
+    added by hand (**Users → Create by hand**, the form that was there
+    before).
+  - Changing or resetting an admin's password, or deactivating that admin,
+    cancels the invitations they made that are still waiting, as it already
+    did for their phone's QR code.
+  - A solo user makes their own athlete account the same way: the dialog has
+    a link that opens the invitation in the browser they are in, also on
+    `localhost`.
+  - The link opens the dashboard (`<address>/join#code=…`), so it works
+    where the dashboard does. On an install that publishes only the coach
+    (the Tailscale add-on), the person invited has to be on the tailnet.
+  - New endpoints: `GET`/`POST /api/admin/invites`,
+    `DELETE /api/admin/invites/{id}`, and two that take no token,
+    `POST /api/auth/invite/check` and `POST /api/auth/invite/accept` (each
+    10/min per address). New audit events: `invite_created`,
+    `invite_withdrawn`, `invite_failed`, and `user_created` now says when an
+    account came from an invitation.
+  - The empty Overview and Workouts screens link to the same getting-started
+    page (`/welcome`), which was the missing pointer to the phone's QR code.
+  - Adds the `invites` table (migration `d3e4f5a6b7c8`). No email is sent:
+    the link is yours to pass on.
 - **Read-only accounts, for a demo anyone can sign in to.** An admin can mark
   an account read-only (`PATCH /api/admin/users/{id}` with
   `{"readOnly": true}`; there is no switch for it in the dashboard). Such an

@@ -1,6 +1,7 @@
 import {
   Archive,
   Database,
+  EnvelopeSimple,
   Key,
   Prohibit,
   ShieldCheck,
@@ -47,6 +48,8 @@ function eventView(e: AuthEventRow): { icon: Icon; text: string; tone: 'ok' | 'w
         ? 'Login'
         : path.endsWith('/pairing/redeem')
           ? 'Phone QR code'
+          : path.includes('/auth/invite/')
+            ? 'Invitation link'
           : path.startsWith('/oauth/')
             ? 'Assistant sign-in'
             : 'Sign-in'
@@ -67,7 +70,23 @@ function eventView(e: AuthEventRow): { icon: Icon; text: string; tone: 'ok' | 'w
         tone: 'warn',
       }
     case 'user_created':
+      // Someone who opened an invitation link made the account themselves.
+      if (str(e.detail?.method) === 'invite') {
+        return { icon: UserPlus, text: `${who} joined with an invitation from ${actor}`, tone: 'ok' }
+      }
       return { icon: UserPlus, text: `${actor} created account ${who}${str(e.detail?.role) === 'admin' ? ' (admin)' : ''}`, tone: 'ok' }
+    case 'invite_created': {
+      const invited = str(e.detail?.for)
+      return { icon: EnvelopeSimple, text: `${actor} made an invitation link${invited ? ` for ${invited}` : ''}`, tone: 'ok' }
+    }
+    case 'invite_withdrawn': {
+      const invited = str(e.detail?.for)
+      return { icon: EnvelopeSimple, text: `${actor} withdrew an invitation${invited ? ` for ${invited}` : ''}`, tone: 'warn' }
+    }
+    case 'invite_failed':
+      // Most often someone opening the link they already used, to get back
+      // to the dashboard: worth seeing, not an alarm.
+      return { icon: ShieldWarning, text: 'An invitation link was refused (used, withdrawn, expired or unknown)', tone: 'warn' }
     case 'user_deactivated':
       return { icon: UserCircleMinus, text: `${actor} deactivated ${who}`, tone: 'bad' }
     case 'user_reactivated':
