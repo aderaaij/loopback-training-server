@@ -233,6 +233,28 @@
   background: var(--amber);
 }
 
+/* Shown on every screen of an account that can be looked at and not changed. */
+.readonly-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 28px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(232, 163, 61, 0.08);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+.readonly-banner svg {
+  color: var(--amber);
+  flex-shrink: 0;
+}
+.readonly-banner strong {
+  color: var(--amber);
+  font-weight: 600;
+}
+
 .scroll-region {
   flex: 1;
   overflow-y: auto;
@@ -304,5 +326,8 @@
   }
   .page-pad {
     padding: 18px 16px 80px;
+  }
+  .readonly-banner {
+    padding: 10px 16px;
   }
 }

@@ -25,6 +25,9 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(Text, nullable=False, default="")
     role: Mapped[str] = mapped_column(String(20), nullable=False, default="user")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Can be looked at and not changed (app/read_only.py). For the public
+    # demo's account, whose password everyone has.
+    read_only: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # Which categories of health data the coach may read (app/data_consent.py).

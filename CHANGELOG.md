@@ -10,6 +10,26 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Added
+
+- **Read-only accounts, for a demo anyone can sign in to.** An admin can mark
+  an account read-only (`PATCH /api/admin/users/{id}` with
+  `{"readOnly": true}`; there is no switch for it in the dashboard). Such an
+  account can sign in and read everything it holds, and every request from it
+  that would change something is refused with a 403: training data, its
+  password, tokens, a QR code for a phone, approving an assistant, uploads
+  from the app. The dashboard shows a notice on every screen, and each person
+  signed in sees only their own session under Devices & tokens. An admin
+  account cannot be made read-only. Existing accounts are unaffected.
+  - `scripts/seed_demo.py --read-only` locks the demo athlete once the data is
+    in, and the script can now seed a second athlete on the same server.
+  - The public demo (`deploy/demo/`) can seed such an account next to the
+    reviewers' one (`DEMO_PUBLIC_USERNAME`, `DEMO_PUBLIC_PASSWORD`), and now
+    counts the login rate limit per visitor instead of for all visitors
+    together.
+
 ## [0.1.34] — 2026-11-28
 
 ### Added

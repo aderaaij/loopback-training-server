@@ -344,6 +344,15 @@ export function Users() {
                   >
                     {u.isActive ? 'Active' : 'Off'}
                   </span>
+                  {u.readOnly && (
+                    <span
+                      className="status-pill"
+                      style={{ marginLeft: 6, color: 'var(--amber)', background: 'rgba(232,163,61,0.12)' }}
+                      title="This account can be looked at and not changed"
+                    >
+                      Read-only
+                    </span>
+                  )}
                 </span>
                 <span className="u-actions">
                   <button className="t-action" style={{ color: 'var(--amber)' }} onClick={() => setResetting(u)}>

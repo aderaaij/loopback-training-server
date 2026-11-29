@@ -11,6 +11,8 @@ from app.auth_events import client_ip, record_auth_event
 from app.database import DbSession, SessionLocal
 from app.models.api_token import ApiToken
 from app.models.user import User
+from app.read_only import REFUSED as READ_ONLY_REFUSED
+from app.read_only import read_only_may
 from app.security import hash_token
 from app.token_scope import FULL, coach_may
 
@@ -114,6 +116,11 @@ def get_current_user(
         )
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User is inactive")
 
+    # An account that is only for looking (app/read_only.py). No audit event:
+    # every visitor's dashboard and phone would write one per refused request.
+    if user.read_only and not read_only_may(request.method):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=READ_ONLY_REFUSED)
+
     # Anything that is not a full token is held to the coach's list, so a kind
     # of token added later is closed everywhere until someone decides what it
     # may do, and never open by default.
@@ -139,6 +146,9 @@ def get_current_user(
     # For app/data_consent.py: a coach token is consent-scoped whatever
     # headers the request carries.
     request.state.token_scope = token.scope
+    # For routes that treat the token asking differently from the account's
+    # others (`GET /api/auth/me` on a read-only account).
+    request.state.token_id = token.id
 
     ua = (request.headers.get("user-agent") or "").strip()[:300] or None
     _touch_last_used(token.id, token.last_used_at, now, ua, token.last_user_agent)

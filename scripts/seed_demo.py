@@ -19,6 +19,11 @@ Reset with: docker compose -f docker-compose.demo.yml down -v
 Data is deterministic for a given --seed but anchored to today's date, so a
 fresh demo always looks current. The script refuses to run if the athlete
 already exists — reset the stack instead of double-seeding.
+
+It can run a second time with another --athlete-username, for a second athlete
+with the same story. With --read-only that account is locked once its data is
+in: it can be looked at and not changed, which is what an account with a
+public password needs (deploy/demo/).
 """
 
 import argparse
@@ -33,6 +38,11 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 
 NS = uuid.uuid5(uuid.NAMESPACE_URL, "loopback-demo-seed")
+DEFAULT_ATHLETE = "sofia"
+# Workout ids are unique across the whole server, so a second seeded athlete
+# needs ids of their own. main() swaps this for one derived from the username;
+# the default athlete keeps the ids she has always had.
+_id_namespace = NS
 
 # Lisbon riverfront (Alcântara → Belém), the demo athlete's regular route.
 WAYPOINTS = [
@@ -88,7 +98,7 @@ def iso(dt: datetime) -> str:
 
 
 def wid(*parts) -> str:
-    return str(uuid.uuid5(NS, ":".join(str(p) for p in parts)))
+    return str(uuid.uuid5(_id_namespace, ":".join(str(p) for p in parts)))
 
 
 # ── synthetic workout internals ──────────────────────────────────────────────
@@ -450,8 +460,14 @@ def main() -> None:
     ap.add_argument("--url", default="http://localhost:8011", help="Base URL of the demo API")
     ap.add_argument("--admin-username", default="admin")
     ap.add_argument("--admin-password", default="demo-admin")
-    ap.add_argument("--athlete-username", default="sofia")
+    ap.add_argument("--athlete-username", default=DEFAULT_ATHLETE)
     ap.add_argument("--athlete-password", default="sofia-demo")
+    ap.add_argument(
+        "--read-only",
+        action="store_true",
+        help="Lock the athlete's account once the data is in: it can then be looked at "
+        "and not changed. For a demo account whose password is public.",
+    )
     ap.add_argument("--seed", type=int, default=20260720)
     ap.add_argument(
         "--skip-workouts",
@@ -462,6 +478,10 @@ def main() -> None:
         "match end-to-end.",
     )
     args = ap.parse_args()
+
+    if args.athlete_username != DEFAULT_ATHLETE:
+        global _id_namespace
+        _id_namespace = uuid.uuid5(NS, args.athlete_username)
 
     rng = random.Random(args.seed)
     api = Api(args.url)
@@ -476,7 +496,7 @@ def main() -> None:
             f"error: user '{args.athlete_username}' already exists — this instance is seeded.\n"
             "Reset first: docker compose -f docker-compose.demo.yml down -v && docker compose -f docker-compose.demo.yml up -d"
         )
-    api.req(
+    created = api.req(
         "POST", "/api/admin/users",
         {"username": args.athlete_username, "password": args.athlete_password, "displayName": "Sofia", "role": "user"},
         token=admin["token"],
@@ -737,11 +757,16 @@ def main() -> None:
 
     minted = api.req("POST", "/api/auth/tokens", {"name": "Demo API token (MCP)"})
 
+    if args.read_only:
+        # Last, because nothing above could be written to a locked account.
+        api.req("PATCH", f"/api/admin/users/{created['id']}", {"readOnly": True}, token=admin["token"])
+        print("account locked: read-only")
+
     print(
         f"\nDemo instance seeded.\n"
         f"  Dashboard:  {args.url}\n"
         f"  Admin:      {args.admin_username} / {args.admin_password}\n"
-        f"  Athlete:    {args.athlete_username} / {args.athlete_password}\n"
+        f"  Athlete:    {args.athlete_username} / {args.athlete_password}{' (read-only)' if args.read_only else ''}\n"
         f"  Athlete API token (for MCP or API clients — shown once):\n"
         f"    {minted['token']}\n"
         f"\nReset: docker compose -f docker-compose.demo.yml down -v"
