@@ -16,5 +16,6 @@ from app.models.setback import Setback, SetbackCheckin
 from app.models.fuel import FuelEntry, FuelProduct
 from app.models.oauth import OAuthAuthorization
 from app.models.pairing import PairingCode
+from app.models.invite import Invite
 
-__all__ = ["Workout", "WorkoutQueue", "WorkoutAction", "WorkoutFeedback", "DailyHealthMetrics", "WorkoutInventory", "DailyNutrition", "Plan", "PlanNote", "User", "ApiToken", "AuthEvent", "SleepSample", "Shoe", "Setback", "SetbackCheckin", "FuelProduct", "FuelEntry", "OAuthAuthorization", "PairingCode"]
+__all__ = ["Workout", "WorkoutQueue", "WorkoutAction", "WorkoutFeedback", "DailyHealthMetrics", "WorkoutInventory", "DailyNutrition", "Plan", "PlanNote", "User", "ApiToken", "AuthEvent", "SleepSample", "Shoe", "Setback", "SetbackCheckin", "FuelProduct", "FuelEntry", "OAuthAuthorization", "PairingCode", "Invite"]

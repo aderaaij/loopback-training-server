@@ -1,23 +1,12 @@
-import { Brain, Check, Copy, Desktop, DeviceMobile, DownloadSimple, Key, Plus, SignOut } from '@phosphor-icons/react'
+import { Brain, Check, Copy, Desktop, DeviceMobile, Key, Plus, SignOut } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { ConnectPhoneModal } from '../components/ConnectPhoneModal'
+import { CoachCard, PhoneAppCard } from '../components/ConnectCards'
 import { usePageHeader } from '../components/PageHeader'
 import { ConfirmDialog, ErrorNote, Loading, Modal, SectionLabel } from '../components/ui'
-import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { clientLabel, fmtDayYear, relTime } from '../lib/format'
-import { COACH_CLIENTS, buildCoachSetup, coachUrl, signsIn } from '../lib/coachSetup'
-import type { CoachClientId } from '../lib/coachSetup'
-import {
-  useChangePassword,
-  useCreatePairingCode,
-  useLiveness,
-  useMe,
-  useMintToken,
-  useRevokeToken,
-  useRuntimeConfig,
-} from '../lib/queries'
+import { useChangePassword, useLiveness, useMe, useMintToken, useRevokeToken } from '../lib/queries'
 import type { ApiTokenInfo } from '../lib/types'
 import { UNITS, type Units, setUnits, useUnits } from '../lib/units'
 import { WEEK_STARTS, type WeekStart, setWeekStart, useWeekStart } from '../lib/weekStart'
@@ -270,202 +259,6 @@ function NewTokenModal({ onClose }: { onClose: () => void }) {
   )
 }
 
-// The clipboard API only exists on secure origins, and a tailnet install is
-// often plain http, so fall back to the legacy copy command and report
-// honestly whether anything landed on the clipboard.
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard) {
-      await navigator.clipboard.writeText(text)
-      return true
-    }
-  } catch {
-    // fall through to the legacy path
-  }
-  const ta = document.createElement('textarea')
-  ta.value = text
-  ta.style.position = 'fixed'
-  ta.style.opacity = '0'
-  document.body.appendChild(ta)
-  ta.select()
-  let ok = false
-  try {
-    ok = document.execCommand('copy')
-  } catch {
-    ok = false
-  }
-  ta.remove()
-  return ok
-}
-
-function CopyButton({ text, label }: { text: string; label: string }) {
-  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
-  return (
-    <button
-      className="btn-accent"
-      style={{ flex: 1 }}
-      onClick={() => void copyText(text).then((ok) => setState(ok ? 'copied' : 'failed'))}
-    >
-      {state === 'copied' ? <Check size={15} weight="bold" /> : <Copy size={15} />}
-      {state === 'copied' ? 'Copied' : state === 'failed' ? 'Select the text to copy' : label}
-    </button>
-  )
-}
-
-/**
- * The Claude Desktop extension, made by the server with this dashboard's
- * address filled in. Fetched rather than linked: the endpoint wants the
- * bearer token, which a plain link cannot send.
- */
-function DownloadExtensionButton() {
-  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
-
-  async function download() {
-    setState('busy')
-    try {
-      const blob = await api.blob('/api/coach/claude-desktop.mcpb', { serverUrl: window.location.origin })
-      const href = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = href
-      link.download = 'loopback-coach.mcpb'
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      // Not at once: the browser reads the blob after the click returns.
-      setTimeout(() => URL.revokeObjectURL(href), 10_000)
-      setState('idle')
-    } catch {
-      setState('failed')
-    }
-  }
-
-  return (
-    <button className="btn-accent" style={{ flex: 1 }} disabled={state === 'busy'} onClick={() => void download()}>
-      <DownloadSimple size={15} />
-      {state === 'busy' ? 'Preparing…' : state === 'failed' ? 'Try again' : 'Download'}
-    </button>
-  )
-}
-
-function ConnectCoachModal({ onClose }: { onClose: () => void }) {
-  const mint = useMintToken()
-  const [client, setClient] = useState<CoachClientId>('claude-desktop')
-  const clientName = COACH_CLIENTS.find((c) => c.id === client)?.label ?? ''
-  const config = useRuntimeConfig()
-  const ownUrl = coachUrl(window.location.origin)
-  const token = mint.data?.token
-  // An assistant that signs in for itself gets its token from the server, so
-  // its setup is shown at once. It runs elsewhere, which is why it is given
-  // the server's public address when that is not the one this page is on.
-  const signIn = signsIn(client)
-  const url = signIn ? (config.data?.coachUrl ?? ownUrl) : ownUrl
-  const setup = signIn ? buildCoachSetup(client, url, '') : token ? buildCoachSetup(client, url, token) : null
-  const locked = token != null || mint.isPending
-
-  return (
-    <Modal onClose={onClose} width={560}>
-      <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
-        Connect your coach
-      </div>
-      <div style={{ fontSize: 12.5, color: 'var(--muted)', margin: '5px 0 16px' }}>
-        Let an AI assistant read your training data and plan with you. Pick the app you use.
-      </div>
-
-      <div className="connect-clients">
-        {COACH_CLIENTS.map((c) => (
-          <button
-            key={c.id}
-            className={`filter-chip${client === c.id ? ' on' : ''}`}
-            aria-pressed={client === c.id}
-            // The token is named after the client it was created for, so from
-            // the moment the request is sent the choice is fixed: another app
-            // gets its own token, which keeps each one identifiable and
-            // revocable on its own.
-            disabled={locked && client !== c.id}
-            style={locked && client !== c.id ? { opacity: 0.4, cursor: 'default' } : undefined}
-            onClick={() => setClient(c.id)}
-          >
-            {c.label}
-          </button>
-        ))}
-      </div>
-
-      {setup ? (
-        <>
-          <ol className="connect-steps">
-            {setup.steps.map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ol>
-          {setup.note && <p className="connect-note">{setup.note}</p>}
-          {setup.snippet != null && <div className="cli-box connect-snippet">{setup.snippet}</div>}
-          {!setup.snippetHasToken && token && (
-            <div
-              className="cli-box connect-snippet"
-              style={{ marginTop: setup.snippet != null ? 10 : 0, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}
-            >
-              {token}
-            </div>
-          )}
-          {token ? (
-            <p className="connect-warn">
-              {setup.snippetHasToken ? 'This contains your token. ' : 'This is your token. '}
-              It is shown <strong style={{ color: 'var(--amber)' }}>only this once</strong>; revoke it under Devices &amp;
-              tokens if it leaks. To set up another app, close this and connect again: each app gets its own token.
-            </p>
-          ) : (
-            <p className="connect-note" style={{ marginTop: 12 }}>
-              Nothing to copy but the address: once you approve, the connection appears under Devices &amp; tokens,
-              where you can remove it.
-            </p>
-          )}
-          <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
-            <button className="btn-ghost" style={{ flex: 1 }} onClick={onClose}>
-              Done
-            </button>
-            {!setup.snippetHasToken && token && <CopyButton key={`${client}-token`} text={token} label="Copy token" />}
-            {setup.snippet != null && (
-              <CopyButton
-                key={client}
-                text={setup.snippet}
-                label={setup.signIn ? 'Copy address' : setup.snippetHasToken ? 'Copy' : 'Copy config'}
-              />
-            )}
-            {setup.extension && <DownloadExtensionButton />}
-          </div>
-        </>
-      ) : (
-        <>
-          <div style={{ fontSize: 13, color: 'var(--text-3)', lineHeight: 1.55 }}>
-            This creates a token named <strong>Coach · {clientName}</strong> and shows the setup for it. The token
-            works for the coach only: it cannot manage your account or your other tokens.
-            The coach connects to <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>{url}</span>, so the
-            app has to be able to reach this address.
-          </div>
-          {mint.error != null && (
-            <div style={{ marginTop: 12 }}>
-              <ErrorNote error={mint.error} />
-            </div>
-          )}
-          <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
-            <button className="btn-ghost" style={{ flex: 1 }} onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              className="btn-accent"
-              style={{ flex: 1 }}
-              disabled={mint.isPending}
-              onClick={() => mint.mutate({ name: `Coach · ${clientName}`, scope: 'coach' })}
-            >
-              {mint.isPending ? 'Creating…' : 'Create token & show setup'}
-            </button>
-          </div>
-        </>
-      )}
-    </Modal>
-  )
-}
-
 export function Settings() {
   const { user, tokenId, logout } = useAuth()
   const { data, isLoading, error } = useMe()
@@ -476,9 +269,6 @@ export function Settings() {
   const [confirmLogout, setConfirmLogout] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
   const [mintingToken, setMintingToken] = useState(false)
-  const [connectingCoach, setConnectingCoach] = useState(false)
-  const [connectingPhone, setConnectingPhone] = useState(false)
-  const pairingCode = useCreatePairingCode()
   const liveness = useLiveness()
 
   usePageHeader('Settings', data ? `${data.tokens.length} active tokens` : undefined)
@@ -540,35 +330,13 @@ export function Settings() {
         <PreferenceToggle values={WEEK_STARTS} labels={WEEK_START_LABELS} value={weekStart} onChange={setWeekStart} />
       </div>
 
-      {isAthlete && (
+      {/* The same two cards a new account is shown on its first page (Welcome.tsx). */}
+      {isAthlete && me && (
         <>
           <div style={{ marginBottom: 12 }}>
             <SectionLabel>Phone app</SectionLabel>
           </div>
-          <div className="profile-card">
-            <span className="icon-tile" style={{ width: 36, height: 36, color: 'var(--accent)' }}>
-              <DeviceMobile size={19} />
-            </span>
-            <div style={{ flex: 1, minWidth: 160 }}>
-              <div className="display" style={{ fontSize: 16, fontWeight: 600 }}>
-                Connect the iPhone app
-              </div>
-              <div className="mono-meta" style={{ marginTop: 3 }}>
-                scan a QR code with the app instead of typing this server&apos;s address and your password
-              </div>
-            </div>
-            <button
-              className="btn-accent"
-              style={{ padding: '9px 16px', fontSize: 13 }}
-              onClick={() => {
-                // A fresh code for each opening; the one before it stops working.
-                pairingCode.mutate()
-                setConnectingPhone(true)
-              }}
-            >
-              Show QR code
-            </button>
-          </div>
+          <PhoneAppCard user={me} />
         </>
       )}
 
@@ -577,22 +345,7 @@ export function Settings() {
           <div style={{ marginBottom: 12 }}>
             <SectionLabel>AI coach</SectionLabel>
           </div>
-          <div className="profile-card">
-            <span className="icon-tile" style={{ width: 36, height: 36, color: 'var(--accent)' }}>
-              <Brain size={19} />
-            </span>
-            <div style={{ flex: 1, minWidth: 160 }}>
-              <div className="display" style={{ fontSize: 16, fontWeight: 600 }}>
-                Connect Claude or another assistant
-              </div>
-              <div className="mono-meta" style={{ marginTop: 3 }}>
-                an extension for Claude Desktop, ready-to-paste setup for Claude Code, Cursor and VS Code
-              </div>
-            </div>
-            <button className="btn-accent" style={{ padding: '9px 16px', fontSize: 13 }} onClick={() => setConnectingCoach(true)}>
-              Connect
-            </button>
-          </div>
+          <CoachCard />
         </>
       )}
 
@@ -659,18 +412,6 @@ export function Settings() {
 
       {changingPassword && <ChangePasswordModal onClose={() => setChangingPassword(false)} />}
       {mintingToken && <NewTokenModal onClose={() => setMintingToken(false)} />}
-      {connectingCoach && <ConnectCoachModal onClose={() => setConnectingCoach(false)} />}
-      {connectingPhone && me && (
-        <ConnectPhoneModal
-          create={pairingCode}
-          user={me}
-          onClose={() => {
-            setConnectingPhone(false)
-            // The code leaves the page with the dialog.
-            pairingCode.reset()
-          }}
-        />
-      )}
 
       {revoking && (
         <ConfirmDialog

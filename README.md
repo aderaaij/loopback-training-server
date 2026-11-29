@@ -35,7 +35,7 @@ Built with FastAPI, PostgreSQL, SQLAlchemy, and React. Includes a built-in MCP (
 - **Health metrics** — Bulk upsert daily HealthKit metrics (sleep, HR, HRV, weight, VO2Max, steps, body composition) with date-based upsert
 - **Nutrition** — Daily dietary totals from HealthKit (energy, macros, fiber, sodium, water, caffeine + open-ended micronutrients), and a summary endpoint that aligns intake with body weight and training load per week or month, including protein g/kg — so diet can be read against performance in one query. Only energy and the macros are true daily totals; the rest are lower bounds, because food databases record them on a fraction of entries — the MCP tells the coach so it can't read a sparse sum as a deficiency
 - **Plan-workout linking** — Link queued workouts to plans (`plan_id`) and recorded workouts to their planned counterpart (`plan_workout_id`) for planned-vs-actual analysis
-- **Multi-user** — Username/password accounts with per-device API tokens (`POST /api/auth/login`); all data is scoped per user. The phone app connects by scanning a QR code in the dashboard, with nothing to type
+- **Multi-user** — Username/password accounts with per-device API tokens (`POST /api/auth/login`); all data is scoped per user. The admin invites people with a link, and each picks their own username and password. The phone app connects by scanning a QR code in the dashboard, with nothing to type
 - **Web dashboard** — Authenticated React SPA served same-origin by the API: overview, calendar, workouts, plans, health charts, and queue for athletes; user management and system monitoring for admins
 - **Admin & monitoring** — Per-user token inspection/revoke (cut off one stolen device), sync-freshness per athlete, an auth audit trail (logins, password/token/user changes), and a system screen reporting DB size and backup freshness
 - **MCP server** — Built in at `/mcp`: let AI assistants query your training data, create workouts and plans, and correlate health metrics via natural language. Claude and ChatGPT connect by signing in with OAuth (paste the address once and approve in the dashboard; for Claude that covers the web, the phone and the desktop app); other tools, and Claude Desktop on a server that is not reachable from the internet, use a token
@@ -72,14 +72,16 @@ For headless or scripted installs, set `BOOTSTRAP_ADMIN_PASSWORD` in `.env` befo
 
 ### 4. Add your household
 
-One instance serves a household: a handful of accounts, all data scoped per user, and no open registration — the admin creates every account.
+One instance serves a household: a handful of accounts, all data scoped per user, and no open registration — nobody gets an account without the admin.
 
-1. As `admin`, open **Users** and create an account for each athlete (role `user`).
-2. Each athlete signs into the **dashboard** with their username + password.
+1. As `admin`, open **Users → Invite someone**. You get a link, which you can copy, share, or show as a QR code to someone next to you. It works once and for seven days, and you can withdraw it under **Waiting invitations** until it is used. The admin account itself has no training screens, so for your own training **invite yourself**: the dialog has a link that opens the invitation in the browser you are in.
+2. Whoever opens the link picks **their own username and password** and is signed in to the dashboard at once, on a page that walks them through the next two steps. The admin never sees the password. The link opens the dashboard, so it works where the dashboard does: the device opening it has to be able to reach the server (same network, or your VPN on), and the address in the link is the one your dashboard is open at unless you change it in the dialog.
 3. Each athlete connects the **[iOS app](https://github.com/aderaaij/loopback-training-app)** ([TestFlight beta](https://testflight.apple.com/join/fV73tucs)). The quick way is a QR code: in the dashboard, open **Settings → Phone app → Show QR code**, then tap **Scan QR Code** on the app's sign-in screen and point it at the screen. Nothing is typed: the app shows the account and the server it is about to connect to, and on your say-so gets a token of its own. The code works once and for five minutes, and the address in it is the one the dashboard is open at, so open the dashboard at an address the phone can reach too (not `localhost`), or correct the address shown under the code. Typing the server URL, username and password into the app works as before.
 4. Optional AI-coach access: each athlete connects their own assistant from the dashboard (**Settings → AI coach → Connect**; see [MCP Server](#mcp-server)).
 
-Passwords, per-device tokens (revoke one stolen device without touching the rest), and deactivation are all managed in the dashboard. The same operations exist as a CLI fallback:
+An account can still be made by hand (**Users → Create by hand**, where you choose the username and the password and pass them on). That is how another admin is added: an invitation only ever makes an ordinary account.
+
+Passwords, per-device tokens (revoke one stolen device without touching the rest), and deactivation are all managed in the dashboard. Changing or resetting an admin's password, or deactivating that admin, also cancels the invitations they made that are still waiting. The same operations exist as a CLI fallback:
 
 ```bash
 docker compose exec app python -m app.cli --help
@@ -142,7 +144,7 @@ The server then has two entrances, both at `loopback.<your-tailnet>.ts.net`:
 
 Install Tailscale on each phone and point the app at the first address.
 
-Only the coach is public, and it answers nothing without a token. What reaches the server from the internet is listed in [`deploy/tailscale/serve.json`](deploy/tailscale/serve.json): `/mcp`, `/oauth/token` and two small documents that tell an assistant where to sign in. Tailscale answers every other path itself with a 404, so the dashboard, the API and every page that takes a password stay on your tailnet. Signing in to approve an assistant happens on the first address, in your own browser.
+Only the coach is public, and it answers nothing without a token. What reaches the server from the internet is listed in [`deploy/tailscale/serve.json`](deploy/tailscale/serve.json): `/mcp`, `/oauth/token` and two small documents that tell an assistant where to sign in. Tailscale answers every other path itself with a 404, so the dashboard, the API and every page that takes a password stay on your tailnet. Signing in to approve an assistant happens on the first address, in your own browser. The page behind an [invitation link](#4-add-your-household) is one of those pages: someone you invite has to be on your tailnet before the link opens for them.
 
 Two settings in your tailnet make this work, both in the Tailscale admin console and both one-time: [HTTPS certificates](https://tailscale.com/kb/1153/enabling-https) (with MagicDNS), and [Funnel](https://tailscale.com/kb/1223/funnel) allowed for the device, which is what makes the second address public. Without Funnel the first address works all the same and only assistants in the cloud cannot connect.
 
@@ -248,7 +250,7 @@ npm run build      # production build (also run inside the Docker build)
 
 ## API
 
-All `/api` endpoints except `/api/health`, `/api/auth/login` and `/api/auth/pairing/redeem` require a `Bearer` token in the `Authorization` header. Tokens are issued per device by `POST /api/auth/login` (username + password, rate-limited 5/min/IP), or by trading in the code from the dashboard's QR code; `/api/admin/*` additionally requires the `admin` role. A token is either *full* (everything its owner can do) or a *coach token*, which gets a 403 on every endpoint the coach's tools do not call ([what that covers](#what-an-assistant-can-do-with-its-token)).
+All `/api` endpoints except `/api/health`, `/api/auth/login`, `/api/auth/pairing/redeem` and the two under `/api/auth/invite/` require a `Bearer` token in the `Authorization` header. Tokens are issued per device by `POST /api/auth/login` (username + password, rate-limited 5/min/IP), by trading in the code from the dashboard's QR code, or by accepting an invitation; `/api/admin/*` additionally requires the `admin` role. A token is either *full* (everything its owner can do) or a *coach token*, which gets a 403 on every endpoint the coach's tools do not call ([what that covers](#what-an-assistant-can-do-with-its-token)).
 
 > **Wire casing:** JSON casing varies by resource — auth, admin, feedback, and calendar are camelCase; workouts, queue, plans, and health metrics are snake_case.
 
@@ -266,6 +268,8 @@ All `/api` endpoints except `/api/health`, `/api/auth/login` and `/api/auth/pair
 | `POST` | `/api/auth/pairing` | Make a code for connecting the phone app: `{id, code, expiresAt, expiresIn}`. Good once, for five minutes; replaces your earlier code. The dashboard shows it as a QR code holding `https://loopback.ardenlab.dev/connect/#server=<address>&user=<username>&code=<code>`, a link iOS opens in the app (403 for an admin account or a coach token) |
 | `GET` | `/api/auth/pairing/{id}` | What became of your code: `status` is `waiting`, `connected` (with the phone's `deviceName`) or `expired` |
 | `POST` | `/api/auth/pairing/redeem` | Trade a code for a full per-device token (`{code, deviceName}`; unauthenticated, 10/min/IP; answers like a login; 401 for a code that is used, expired, unknown or not shaped like one) |
+| `POST` | `/api/auth/invite/check` | Whether the code of an invitation link is still good, and who it is from: `{displayName, invitedBy, expiresAt}` (`{code}` in the body; unauthenticated, 10/min/IP; 404 for a code that is used, withdrawn, expired or unknown) |
+| `POST` | `/api/auth/invite/accept` | Make the account an invitation is for and sign in to it (`{code, username, password, displayName?}`; unauthenticated, 10/min/IP; answers like a login). The username is 1 to 32 lower-case letters, digits, dots, hyphens or underscores; the password at least 8 characters. 404 for a code that is no longer good, 409 for a taken username, 400 for a username or password that cannot be used; after a 409 or 400 the invitation is still good |
 | `GET` | `/api/coach/claude-desktop.mcpb` | The Claude Desktop extension for the coach, as a file (optional `serverUrl` fills in the server address; never contains a token) |
 
 Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-from-an-assistant)). The first four take no token; the last three are the dashboard's approval page acting as the signed-in athlete.
@@ -285,7 +289,10 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET` | `/api/admin/users` | List users with token stats + sync freshness |
-| `POST` | `/api/admin/users` | Create a user |
+| `POST` | `/api/admin/users` | Create a user by hand, with a username and password you choose |
+| `GET` | `/api/admin/invites` | The invitations nobody has used yet (never their codes) |
+| `POST` | `/api/admin/invites` | Make an invitation: `{id, code, displayName, createdBy, createdAt, expiresAt}` (optional `displayName` says who it is for). Good once, for seven days. The `code` is shown only here; the dashboard puts it in a link to its own page, `<address>/join#code=<code>` |
+| `DELETE` | `/api/admin/invites/{id}` | Withdraw an invitation that is still waiting |
 | `PATCH` | `/api/admin/users/{id}` | Activate/deactivate (deactivation revokes all tokens), or make read-only with `{"readOnly": true}`: the account can then be read and every change is refused with a 403 (not for admins) |
 | `POST` | `/api/admin/users/{id}/password` | Reset a user's password |
 | `GET` | `/api/admin/users/{id}/tokens` | List a user's tokens |

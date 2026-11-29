@@ -88,8 +88,11 @@ export function Workouts() {
       {!query.isLoading && workouts.length === 0 && !query.error && (
         <div className="card">
           <EmptyState icon={PersonSimpleRun} title="No workouts yet">
-            Workouts arrive automatically once the iOS app is installed and logged in — every
-            HealthKit session (Apple Watch, Strava, Hevy, Garmin, Bend) syncs here.
+            Workouts arrive automatically once the iOS app is installed and connected — every
+            HealthKit session (Apple Watch, Strava, Hevy, Garmin, Bend) syncs here.{' '}
+            <button className="card-link" style={{ fontSize: 13 }} onClick={() => navigate('/welcome')}>
+              Set it up →
+            </button>
           </EmptyState>
         </div>
       )}

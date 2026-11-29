@@ -227,3 +227,29 @@
 .consent-cancel:disabled {
   opacity: 0.6;
 }
+
+/* ═══ the page behind an invitation link (screens/Join.tsx) ═══ */
+
+/* This form is taller than the sign-in one and is mostly opened on a phone.
+   The sign-in screen is exactly one screen high and cuts off what does not
+   fit; here the page grows with the form and scrolls instead. */
+.login-wrap.join-wrap {
+  height: auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* A link dressed as the form's button. */
+.join-link {
+  display: block;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+/* This browser is signed in as someone else, and is about to stop being. */
+.join-switch {
+  margin-top: -8px;
+  color: var(--amber);
+}
+.join-switch strong {
+  color: inherit;
+}

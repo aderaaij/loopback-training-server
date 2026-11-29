@@ -183,7 +183,10 @@ function RecentWorkouts() {
       </div>
       {isSuccess && data.length === 0 && (
         <div style={{ padding: '6px 20px 20px', fontSize: 13, color: 'var(--muted)' }}>
-          No workouts yet. Install the iOS app and log in — synced sessions land here.
+          No workouts yet. They arrive from the iPhone app once it is connected.{' '}
+          <button className="card-link" style={{ fontSize: 13 }} onClick={() => navigate('/welcome')}>
+            Set it up →
+          </button>
         </div>
       )}
       {(data ?? []).map((w) => {

@@ -81,6 +81,32 @@ export interface PairingStatus {
   expiresAt: string
 }
 
+// ── invitations (camelCase) ──
+
+/** A waiting invitation as the admin's list shows it: GET /api/admin/invites. */
+export interface Invite {
+  id: string
+  /** Who it is for, in the words of the admin who made it. */
+  displayName: string | null
+  /** Username of the admin who made it. */
+  createdBy: string
+  createdAt: string
+  expiresAt: string
+}
+
+/** POST /api/admin/invites — the code is shown exactly once, inside the link. */
+export interface CreatedInvite extends Invite {
+  code: string
+}
+
+/** POST /api/auth/invite/check — what the page behind the link is told before its form. */
+export interface InviteCheck {
+  displayName: string | null
+  /** The admin it came from. */
+  invitedBy: string
+  expiresAt: string
+}
+
 // ── admin users (camelCase) ──
 
 export interface AdminUserRow {
