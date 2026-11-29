@@ -61,4 +61,9 @@ ENV PATH="/opt/venv/bin:$PATH"
 
 EXPOSE 8001
 
+# Ties the image to its record in the MCP Registry (server.json at the
+# repository root): the registry only accepts a record whose name is on the
+# image it points at. tests/test_registry_manifest.py keeps the two the same.
+LABEL io.modelcontextprotocol.server.name="io.github.aderaaij/loopback-training-server"
+
 CMD ["bash", "scripts/start.sh"]
