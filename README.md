@@ -5,7 +5,7 @@
 
 The self-hosted backend behind **Loopback – Run Coach**, an iOS running app. It stores workout history, queues structured workouts for delivery to Apple Watch via WorkoutKit, manages training plans and daily health metrics, and serves an authenticated web dashboard for athletes and admins.
 
-**Website: [loopback.ardenlab.dev](https://loopback.ardenlab.dev/)**
+**Website: [loopback.ardenlab.dev](https://loopback.ardenlab.dev/)** · **Live demo: [loopback-demo.ardenlab.dev](https://loopback-demo.ardenlab.dev/)** (sign in as `demo` with the password `loopback-demo`; made-up training, read-only, reset every night)
 
 Built with FastAPI, PostgreSQL, SQLAlchemy, and React. Includes a built-in MCP (Model Context Protocol) endpoint so an AI assistant can act as your running coach over the same data.
 
@@ -87,7 +87,9 @@ docker compose exec app python -m app.cli --help
 
 ## Try it with demo data
 
-Want to see a filled-in dashboard before wiring up your own data? A disposable demo stack ships with the repo — its own compose project, database volume, and port, fully isolated from a real deployment:
+Want to see a filled-in dashboard before wiring up your own data? The quickest look is the [live demo](https://loopback-demo.ardenlab.dev/): sign in as `demo` with the password `loopback-demo`. That account is read-only.
+
+To run the same thing yourself, with an account you can change, a disposable demo stack ships with the repo — its own compose project, database volume, and port, fully isolated from a real deployment:
 
 ```bash
 docker compose -f docker-compose.demo.yml up -d
