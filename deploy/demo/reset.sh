@@ -26,10 +26,29 @@ set +a
 
 : "${DEMO_ADMIN_PASSWORD:?set DEMO_ADMIN_PASSWORD in $env_file}"
 : "${DEMO_ATHLETE_PASSWORD:?set DEMO_ATHLETE_PASSWORD in $env_file}"
-port="${DEMO_API_PORT:-8011}"
 
 compose=(docker compose --env-file "$env_file"
   -f docker-compose.demo.yml -f deploy/demo/docker-compose.public.yml)
+
+# The app has no port on the host and no way out of its network
+# (docker-compose.public.yml), so everything that talks to it runs inside its
+# own container, where the API is at 127.0.0.1:8001.
+in_app() { "${compose[@]}" exec -T app "$@"; }
+
+# Standard input is closed off: `exec -T` hands it to the container, and would
+# swallow the rest of a script this one is being run from.
+health() {
+  in_app python3 -c 'import urllib.request
+print(urllib.request.urlopen("http://127.0.0.1:8001/api/health", timeout=5).read().decode())' \
+    </dev/null 2>/dev/null
+}
+
+# The seed script is not in the image. It needs nothing but Python, so it is
+# fed to the container's interpreter on standard input.
+seed() {
+  in_app python3 - --url http://127.0.0.1:8001 --admin-password "$DEMO_ADMIN_PASSWORD" "$@" \
+    <scripts/seed_demo.py >/dev/null
+}
 
 # A registry hiccup must not leave the demo stale: reset with the images
 # already on the host and pick up the new one tomorrow.
@@ -39,34 +58,23 @@ compose=(docker compose --env-file "$env_file"
 
 echo "waiting for the API…"
 for _ in $(seq 1 60); do
-  if curl -fsS "http://127.0.0.1:${port}/api/health" 2>/dev/null | grep -q '"database": *"ok"'; then
+  if health | grep -q '"database": *"ok"'; then
     ready=1
     break
   fi
   sleep 2
 done
 if [[ -z "${ready:-}" ]]; then
-  echo "error: API did not become healthy on 127.0.0.1:${port}" >&2
+  echo "error: the API did not become healthy" >&2
   "${compose[@]}" logs --tail 40 app >&2
   exit 1
 fi
 
-python3 scripts/seed_demo.py \
-  --url "http://127.0.0.1:${port}" \
-  --admin-password "$DEMO_ADMIN_PASSWORD" \
-  --athlete-username "${DEMO_ATHLETE_USERNAME:-sofia}" \
-  --athlete-password "$DEMO_ATHLETE_PASSWORD" \
-  >/dev/null
+seed --athlete-username "${DEMO_ATHLETE_USERNAME:-sofia}" --athlete-password "$DEMO_ATHLETE_PASSWORD"
 
 if [[ -n "${DEMO_PUBLIC_USERNAME:-}" ]]; then
   : "${DEMO_PUBLIC_PASSWORD:?set DEMO_PUBLIC_PASSWORD in $env_file}"
-  python3 scripts/seed_demo.py \
-    --url "http://127.0.0.1:${port}" \
-    --admin-password "$DEMO_ADMIN_PASSWORD" \
-    --athlete-username "$DEMO_PUBLIC_USERNAME" \
-    --athlete-password "$DEMO_PUBLIC_PASSWORD" \
-    --read-only \
-    >/dev/null
+  seed --athlete-username "$DEMO_PUBLIC_USERNAME" --athlete-password "$DEMO_PUBLIC_PASSWORD" --read-only
 fi
 
-echo "demo reset and seeded: $(curl -fsS "http://127.0.0.1:${port}/api/health")"
+echo "demo reset and seeded: $(health)"
