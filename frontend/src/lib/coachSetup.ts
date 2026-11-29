@@ -35,6 +35,9 @@ export interface CoachSetup {
   // The client signs in through the server (OAuth) and is given its token
   // that way, so there is none to create or paste here.
   signIn?: boolean
+  // A link that opens the client with this server's address already filled
+  // in, offered as a button beside the copy button.
+  openLink?: { href: string; label: string }
 }
 
 /** Clients that sign in for themselves need no token from the dashboard. */
@@ -43,6 +46,26 @@ export function signsIn(client: CoachClientId): boolean {
 }
 
 const SERVER_NAME = 'training'
+
+// What the connector is called in Claude's own list. The user can change it
+// in the form before adding.
+const CONNECTOR_NAME = 'Loopback'
+
+/**
+ * Claude's "Add custom connector" form with the name and address filled in.
+ * The format is Anthropic's, documented under "install links" at
+ * https://claude.com/docs/connectors/building/directory-vs-custom. The link
+ * only fills the form in: Claude shows that the values came from a link and
+ * the user still has to add the connector themselves.
+ */
+export function claudeConnectorLink(url: string): string {
+  const query = new URLSearchParams({
+    modal: 'add-custom-connector',
+    connectorName: CONNECTOR_NAME,
+    connectorUrl: url,
+  })
+  return `https://claude.ai/customize/connectors?${query.toString()}`
+}
 
 /** The coach endpoint lives on the same origin as the dashboard. */
 export function coachUrl(origin: string): string {
@@ -88,14 +111,15 @@ export function buildCoachSetup(client: CoachClientId, url: string, token: strin
       // the web or from Claude Desktop's Connectors screen, covers them all.
       return {
         steps: [
-          'In Claude, open Settings → Connectors and choose “Add custom connector”.',
-          'Paste the address below and add it.',
+          'Click “Open in Claude”. Claude shows its “Add custom connector” form with the name and the address below filled in: add it.',
+          'If the form does not open, do it by hand: in Claude, Settings → Connectors → “Add custom connector”, and paste the address below.',
           'Click Connect. Claude sends you to this server to sign in and approve, then back.',
           'That is all: the coach is now in Claude on the web, in the phone apps and in Claude Desktop.',
         ],
         snippet: url,
         snippetHasToken: false,
         signIn: true,
+        openLink: { href: claudeConnectorLink(url), label: 'Open in Claude' },
         note:
           'Claude connects from Anthropic’s servers, so this works only when the address below can be reached ' +
           'from the internet. For a server that is only on your home network or tailnet, pick Claude Desktop, ' +
