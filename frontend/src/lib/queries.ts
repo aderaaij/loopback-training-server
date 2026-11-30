@@ -149,6 +149,11 @@ export function useInviteCheck(code: string | null) {
     staleTime: Infinity,
     // The code is part of the key: it is not kept once the page is left.
     gcTime: 0,
+    // Not account data, so a sign-out leaves it alone (forgetAccountData in
+    // auth.tsx). Accepting signs the earlier session out with this page still
+    // open; dropped then, the query would ask again about a code that was
+    // just used, and the server would record a refused code.
+    meta: { sessionless: true },
   })
 }
 

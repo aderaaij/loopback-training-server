@@ -35,6 +35,8 @@ export const authStorage = {
       return null
     }
   },
+  // The user goes in last: another tab takes its arrival to mean the session
+  // is all there (storedSession in auth.tsx).
   save(token: string, tokenId: string, user: unknown) {
     localStorage.setItem(TOKEN_KEY, token)
     localStorage.setItem(TOKEN_ID_KEY, tokenId)
@@ -44,6 +46,10 @@ export const authStorage = {
     localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem(TOKEN_ID_KEY)
     localStorage.removeItem(USER_KEY)
+  },
+  /** Whether a `storage` event with this key changed the session. A null key is all of storage being cleared. */
+  isSessionKey(key: string | null): boolean {
+    return key === null || key === TOKEN_KEY || key === TOKEN_ID_KEY || key === USER_KEY
   },
 }
 

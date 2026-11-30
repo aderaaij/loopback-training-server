@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { Fragment } from 'react'
 import type { ReactNode } from 'react'
 import { Layout } from './components/Layout'
 import { PageHeaderProvider } from './components/PageHeader'
@@ -21,13 +22,17 @@ import { WorkoutDetail } from './screens/WorkoutDetail'
 import { Workouts } from './screens/Workouts'
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { user } = useAuth()
+  const { user, tokenId } = useAuth()
   const location = useLocation()
   // Where they were headed goes along, so signing in lands them there. It
   // matters for the page an assistant sends them to (/oauth/consent), whose
   // address carries the request they came to answer.
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
-  return children
+  // Keyed by the session, so the screens start over when it changes under
+  // them: another tab signing in as someone else switches this one too (the
+  // `storage` listener in auth.tsx), and a screen left mounted would go on
+  // showing what it loaded for the account before.
+  return <Fragment key={`${user.id}:${tokenId}`}>{children}</Fragment>
 }
 
 /** Admins manage accounts, they aren't athletes — athlete screens have no data for them. */

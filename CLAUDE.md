@@ -85,6 +85,34 @@ of that 401 contract, *authenticated* endpoints that check a password signal "wr
 password" with **400, never 401** (e.g. `POST /api/auth/password` on a wrong current
 password). Login itself 401s on bad credentials — there is no token to wipe yet.
 
+**One browser, one session, in every tab (unreleased after 0.1.35, 2026-11-30):** the
+token is in localStorage, which all tabs share, and every request reads it from there.
+Who the dashboard *shows* is React state per tab, and what it fetched sits in the
+TanStack Query cache. Three things keep those together, all through `show()` in
+`lib/auth.tsx`:
+- **Every change of session drops the cached account data** (`forgetAccountData`).
+  Before, signing out and in as someone else showed the previous account (Settings
+  named it and listed its tokens) until each query happened to refetch.
+- **A `storage` listener makes a tab follow another tab's sign-out or sign-in.** It
+  only changes what the tab holds in memory, **never storage**: a clear from the
+  following tab, arriving late, would wipe the session the other tab just started.
+  `authStorage.save` writes the user last, which the listener takes to mean the
+  session is all there.
+- **`RequireAuth` (`App.tsx`) keys the signed-in screens by session.** Removing a query
+  tells a mounted screen nothing: on a build without the key, a tab switched under a
+  mounted Plans screen kept showing the earlier athlete's plan under the new name.
+- A query asked without a token marks itself `meta: { sessionless: true }` and is kept.
+  Today that is only `useInviteCheck`: accepting an invitation signs the earlier session
+  out with the page still open, and the query, dropped then, would ask again about the
+  code that was just used and write an `invite_failed`.
+- **Known gap, left on purpose** (the user's call, 2026-11-30): a 401 for the *old*
+  token that arrives after a switch still wipes the new session, because `request` in
+  `lib/api.ts` does not compare the token it sent with the one now stored. It needs a
+  request in flight during a switch made by code (an invitation accepted in another tab).
+- Checked in Chrome on 2026-11-30 with two tabs against a local server: sign-out,
+  sign-in, an accepted invitation and a session written over a live one, each followed
+  by the other tab. The dashboard has no test suite, so nothing automated guards it.
+
 Account management is fully in the dashboard (admin CRUD on `/api/admin/users` —
 role-guarded, deactivation revokes all tokens; invitation links, see "Invitation
 links" below; self-service `POST /api/auth/password` + `POST /api/auth/tokens`). New passwords require ≥8 chars; the CLI (`app.cli`)
