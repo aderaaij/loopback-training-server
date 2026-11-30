@@ -10,6 +10,18 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Changed
+
+- **Three coach tools say more about themselves.** `get_workout_splits`,
+  `list_plans` and `get_plan_workouts` had descriptions of a line or two. They
+  now tell an assistant when to use the tool instead of the ones next to it,
+  where the id it takes comes from, what comes back, in which order and
+  whether anything is left out, and what an empty answer means. The splits
+  description said "per-km or per-mile"; splits are always per kilometre.
+  Nothing changes in what the tools return.
+
 ## [0.1.36] — 2026-11-30
 
 ### Added
