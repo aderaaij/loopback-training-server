@@ -176,6 +176,17 @@ hand**. The description may not exceed 100 characters. `glama.json` only names t
 maintainer, for claiming the listing on glama.ai; Glama builds the standalone coach in
 `mcp/` (`uv run start`, stdio), which lists its tools without a server to talk to.
 
+## Documentation
+
+Two places describe how the server is installed, reached, connected and kept running, and a change to any of that goes in both:
+
+- **`README.md` here**, versioned with the code: someone on an older release reads the README at that tag. It stays complete; it is not shortened in favour of the site.
+- **The site, <https://loopback.ardenlab.dev/docs/>** (repository `aderaaij/loopback.ardenlab.dev`, usually checked out at `~/projects/web/loopback.ardenlab.dev`; the pages are Markdown in `src/pages/docs/`, and its README says how they are put together). It describes the latest release only, and walks through the whole product: server, phone app and assistant.
+
+What needs the site changed too: the install steps, a setting in `.env` (its Configuration page lists them all), the ways to expose the server and the add-ons under `deploy/`, invitations and accounts, connecting the phone or an assistant, what a coach token may do, backups and restore, upgrading, and the name of any button or screen those pages quote. That is a separate pull request in the site's repository, and merging it deploys it.
+
+Run a command against a real server before writing it into either place. The README's restore command only worked on an empty database, and nobody knew until it was run against one holding data (PR #64).
+
 ## Development
 
 ```bash
