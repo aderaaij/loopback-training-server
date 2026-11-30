@@ -13,6 +13,7 @@ import {
   useAdminUserTokens,
   useAdminUsers,
   useCreateUser,
+  useDeleteUser,
   useResetUserPassword,
   useSetUserActive,
   useWithdrawInvite,
@@ -279,6 +280,21 @@ function WaitingInvites({ invites }: { invites: Invite[] }) {
   )
 }
 
+/** What goes with an account, said before it is deleted. */
+function deletionSummary(u: AdminUserRow): string {
+  if (u.role === 'admin') {
+    return 'The account is removed, and invitation links this admin made that are still waiting stop working.'
+  }
+  if (u.workoutCount > 0) {
+    const n = u.workoutCount
+    return `The account is removed with everything stored for it: ${n.toLocaleString('en-US')} workout${
+      n === 1 ? '' : 's'
+    }, health data, plans, notes, shoes and settings.`
+  }
+  // No workouts, but health days, a plan or notes may still be there.
+  return 'The account is removed with anything stored for it. It holds no workouts.'
+}
+
 export function Users() {
   const { user } = useAuth()
   const isAdmin = user?.role === 'admin'
@@ -286,10 +302,12 @@ export function Users() {
   const adminUsers = useAdminUsers(isAdmin)
   const invites = useAdminInvites(isAdmin)
   const setActive = useSetUserActive()
+  const deleteUser = useDeleteUser()
   const [inviteOpen, setInviteOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [resetting, setResetting] = useState<AdminUserRow | null>(null)
   const [deactivating, setDeactivating] = useState<AdminUserRow | null>(null)
+  const [deleting, setDeleting] = useState<AdminUserRow | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
   usePageHeader('User management', 'household accounts')
@@ -420,14 +438,27 @@ export function Users() {
                         Deactivate
                       </button>
                     ) : (
-                      <button
-                        className="t-action"
-                        style={{ color: 'var(--green)' }}
-                        disabled={setActive.isPending}
-                        onClick={() => setActive.mutate({ id: u.id, isActive: true })}
-                      >
-                        Reactivate
-                      </button>
+                      <>
+                        <button
+                          className="t-action"
+                          style={{ color: 'var(--green)' }}
+                          disabled={setActive.isPending}
+                          onClick={() => setActive.mutate({ id: u.id, isActive: true })}
+                        >
+                          Reactivate
+                        </button>
+                        {/* Only here: the server refuses an account that is still active. */}
+                        <button
+                          className="t-action"
+                          style={{ color: 'var(--red)' }}
+                          onClick={() => {
+                            deleteUser.reset()
+                            setDeleting(u)
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </>
                     ))}
                 </span>
               </div>
@@ -440,8 +471,9 @@ export function Users() {
 
       <div style={{ marginTop: 14, fontSize: 12, color: 'var(--faint)', lineHeight: 1.5, display: 'flex', gap: 8, alignItems: 'center' }}>
         <UsersThree size={15} />
-        Deactivating a member revokes all their tokens — their devices stop authenticating immediately. Nobody can
-        register on their own: an account is made here, or by someone you gave an invitation link.
+        Deactivating a member revokes all their tokens — their devices stop authenticating immediately. A deactivated
+        account keeps its data and can be reactivated, or deleted for good. Nobody can register on their own: an
+        account is made here, or by someone you gave an invitation link.
       </div>
 
       {invites.error != null && (
@@ -463,10 +495,37 @@ export function Users() {
       )}
       {createOpen && <CreateUserModal onClose={() => setCreateOpen(false)} />}
       {resetting && <ResetPasswordModal user={resetting} onClose={() => setResetting(null)} />}
+      {deleting && (
+        <ConfirmDialog
+          title={`Delete ${deleting.displayName || deleting.username} for good?`}
+          body={
+            <>
+              {deletionSummary(deleting)} This cannot be undone. The username <b>{deleting.username}</b> becomes free
+              for a new account. Backups made before now still hold the account until they are replaced by newer ones.
+              {deleteUser.error != null && (
+                <div style={{ marginTop: 12 }}>
+                  <ErrorNote error={deleteUser.error} />
+                </div>
+              )}
+            </>
+          }
+          confirmLabel="Delete for good"
+          busy={deleteUser.isPending}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() =>
+            deleteUser.mutate(deleting.id, {
+              onSuccess: () => {
+                if (expandedId === deleting.id) setExpandedId(null)
+                setDeleting(null)
+              },
+            })
+          }
+        />
+      )}
       {deactivating && (
         <ConfirmDialog
           title={`Deactivate ${deactivating.displayName || deactivating.username}?`}
-          body="All their tokens are revoked — every device stops authenticating immediately. Their data is kept and the account can be reactivated later."
+          body="All their tokens are revoked — every device stops authenticating immediately. Their data is kept and the account can be reactivated later, or deleted for good."
           confirmLabel="Deactivate"
           busy={setActive.isPending}
           onCancel={() => setDeactivating(null)}

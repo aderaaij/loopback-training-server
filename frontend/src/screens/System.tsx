@@ -9,6 +9,7 @@ import {
   SignIn,
   UserCircleMinus,
   UserCirclePlus,
+  UserMinus,
   UserPlus,
 } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
@@ -91,6 +92,16 @@ function eventView(e: AuthEventRow): { icon: Icon; text: string; tone: 'ok' | 'w
       return { icon: UserCircleMinus, text: `${actor} deactivated ${who}`, tone: 'bad' }
     case 'user_reactivated':
       return { icon: UserCirclePlus, text: `${actor} reactivated ${who}`, tone: 'ok' }
+    case 'user_deleted': {
+      // The account is gone, so the feed is the only place that says what went with it.
+      const workouts = typeof e.detail?.workouts === 'number' ? e.detail.workouts : 0
+      const held = workouts > 0 ? ` and its ${workouts.toLocaleString('en-US')} workout${workouts === 1 ? '' : 's'}` : ''
+      return {
+        icon: UserMinus,
+        text: `${actor} deleted account ${who}${str(e.detail?.role) === 'admin' ? ' (admin)' : ''}${held}`,
+        tone: 'bad',
+      }
+    }
     case 'user_read_only_on':
       return { icon: ShieldCheck, text: `${actor} made ${who} read-only`, tone: 'warn' }
     case 'user_read_only_off':

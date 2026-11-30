@@ -218,6 +218,22 @@ export function useSetUserActive() {
   })
 }
 
+/** Removes a deactivated account for good, with everything stored for it. */
+export function useDeleteUser() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/api/admin/users/${id}`),
+    onSuccess: (_data, id) => {
+      qc.removeQueries({ queryKey: ['admin-user-tokens', id] })
+      // A deleted admin's invitations went with them.
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: ['admin-users'] }),
+        qc.invalidateQueries({ queryKey: ['admin-invites'] }),
+      ])
+    },
+  })
+}
+
 export function useAdminUserTokens(userId: string | null) {
   return useQuery({
     queryKey: ['admin-user-tokens', userId],

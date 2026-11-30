@@ -48,7 +48,7 @@ def test_list_users_shape(client_admin, user_a):
     alice = next(r for r in rows if r["username"] == "alice")
     assert set(alice) == {
         "id", "username", "displayName", "role", "isActive", "readOnly", "tokenCount", "lastSeenAt",
-        "lastWorkoutSyncAt", "lastHealthDate",
+        "lastWorkoutSyncAt", "lastHealthDate", "workoutCount",
         "dataConsent", "dataConsentUpdatedAt", "dataConsentReportedAt",
     }
     assert alice["role"] == "user"
