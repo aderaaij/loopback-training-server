@@ -1,4 +1,4 @@
-import { DownloadSimple } from '@phosphor-icons/react'
+import { ArrowSquareOut, DownloadSimple } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { api } from '../lib/api'
 import { COACH_CLIENTS, buildCoachSetup, coachUrl, signsIn } from '../lib/coachSetup'
@@ -114,7 +114,9 @@ export function ConnectCoachModal({ onClose }: { onClose: () => void }) {
               where you can remove it.
             </p>
           )}
-          <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
+          {/* Wraps, so a third button goes on a line of its own on a phone
+              rather than squeezing all three labels onto two lines each. */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 18 }}>
             <button className="btn-ghost" style={{ flex: 1 }} onClick={onClose}>
               Done
             </button>
@@ -127,6 +129,20 @@ export function ConnectCoachModal({ onClose }: { onClose: () => void }) {
               />
             )}
             {setup.extension && <DownloadExtensionButton />}
+            {setup.openLink && (
+              // A new tab, so the dashboard stays open for the sign-in that
+              // Claude sends the athlete back here for.
+              <a
+                className="btn-accent"
+                style={{ flex: 1, minWidth: 150, textDecoration: 'none' }}
+                href={setup.openLink.href}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ArrowSquareOut size={15} />
+                {setup.openLink.label}
+              </a>
+            )}
           </div>
         </>
       ) : (

@@ -23,6 +23,12 @@ System screen.
   registry checks. `glama.json` lets the maintainer claim the listing on
   Glama, which re-publishes the registry. Nothing changes in the server
   itself.
+- **Open in Claude.** Connecting Claude (web, phone, desktop) started with
+  finding "Add custom connector" in Claude's settings and pasting the
+  server's address there. The dashboard's Connect dialog now has an **Open in
+  Claude** button that opens that form with the name and the address filled
+  in. Claude still shows the form and you still add the connector yourself;
+  the by-hand steps remain as the fallback.
 
 ## [0.1.35] — 2026-11-29
 

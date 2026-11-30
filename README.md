@@ -519,10 +519,10 @@ Why the config looks like this: the token goes in `env` and is referenced as `${
 
 claude.ai and the Claude phone apps cannot be given a token. They sign in instead, with OAuth: you paste the server's address, approve the connection in the Loopback dashboard, and Claude is handed a token of its own.
 
-1. In Claude, open **Settings → Connectors** and choose **Add custom connector**.
-2. Paste your server's address followed by `/mcp` (the dashboard shows it under **Settings → AI coach → Connect**, in the entry for Claude) and add it.
-3. Click **Connect**. Your browser opens the Loopback dashboard, which asks you to sign in if you are not, and then whether to let Claude act as your coach. Choose **Allow**.
-4. Ask in a new chat: *"What did I run this week?"*
+1. In the Loopback dashboard, open **Settings → AI coach → Connect**, pick the entry for Claude and click **Open in Claude**. Claude opens its **Add custom connector** form with the name and your server's address filled in. Add it.
+   By hand it is the same form: in Claude, **Settings → Connectors → Add custom connector**, then paste your server's address followed by `/mcp` (the dashboard shows it in that same entry).
+2. Click **Connect**. Your browser opens the Loopback dashboard, which asks you to sign in if you are not, and then whether to let Claude act as your coach. Choose **Allow**.
+3. Ask in a new chat: *"What did I run this week?"*
 
 That is the whole setup for Claude. The connector belongs to your Claude account, so it is there in the Claude phone apps and in Claude Desktop too, with nothing to repeat on them. (In Claude Desktop you can also start from its own **Settings → Connectors**; it is the same connector.)
 
