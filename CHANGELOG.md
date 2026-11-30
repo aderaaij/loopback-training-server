@@ -38,6 +38,13 @@ System screen.
 
 ### Changed
 
+- **The MCP Registry listing is titled "Loopback Running Coach".** It was
+  "Loopback Server", which in a list of MCP servers says nothing about
+  running and reads like a network tool. Its description now says what an
+  assistant does through it: reads Apple Health history, writes plans and
+  sends workouts to Apple Watch. The registry name
+  (`io.github.aderaaij/loopback-training-server`) is unchanged, so nothing
+  that points at the listing breaks. Goes out with the next release.
 - **Three coach tools say more about themselves.** `get_workout_splits`,
   `list_plans` and `get_plan_workouts` had descriptions of a line or two. They
   now tell an assistant when to use the tool instead of the ones next to it,
