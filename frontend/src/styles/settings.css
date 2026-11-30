@@ -286,6 +286,53 @@
 .pair-hint-warn {
   color: var(--amber);
 }
+/* What someone else needs before an address opens for them: a short list
+   under the address it is about. */
+.reach-needs {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-input);
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+.reach-needs-title {
+  font-weight: 600;
+  color: var(--amber);
+}
+.reach-needs ol {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.reach-needs li + li {
+  margin-top: 5px;
+}
+/* The thing itself stands out: one of them is a host and a port that go into
+   a rule somewhere else, and a tailnet name is one long word. */
+.reach-needs li strong {
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+/* The same list for the person invited, to send along with the link. */
+.reach-send {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-input);
+  color: var(--muted);
+}
+.reach-send button {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: transparent;
+  cursor: pointer;
+}
 .pair-done {
   display: flex;
   flex-direction: column;

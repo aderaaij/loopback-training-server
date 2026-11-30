@@ -13,6 +13,7 @@ from pydantic import BaseModel
 
 from app import oauth
 from app.config import Settings, get_settings
+from app.mcp_mount import MCP_ENABLED
 
 router = APIRouter()
 
@@ -32,11 +33,18 @@ class RuntimeConfigOut(BaseModel):
     # whose coach endpoint is public and whose dashboard is not (see
     # app/oauth.py), where an assistant in the cloud needs the public one.
     coachUrl: str | None = None
+    # Where an assistant sends the athlete to sign in and approve it, or null
+    # when the coach is switched off. Usually the dashboard's own address;
+    # when it is another one, the dashboard names it, since a device that can
+    # open the dashboard cannot always open that one.
+    coachSignInOrigin: str | None = None
 
 
 @router.get("", response_model=RuntimeConfigOut)
 def get_runtime_config(request: Request, settings: Annotated[Settings, Depends(get_settings)]) -> dict[str, object]:
+    origin = oauth.public_origin(request.scope)
     return {
         "map": settings.map_tiles,
-        "coachUrl": oauth.coach_url_for_dashboard(oauth.public_origin(request.scope)),
+        "coachUrl": oauth.coach_url_for_dashboard(origin),
+        "coachSignInOrigin": oauth.sign_in_origin_for_dashboard(origin) if MCP_ENABLED else None,
     }

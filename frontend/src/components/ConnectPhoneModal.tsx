@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { ApiError } from '../lib/api'
 import { checkPhoneAddress, onApplePhone, pairingLink } from '../lib/phonePairing'
 import { usePairingStatus } from '../lib/queries'
+import { phoneHint, reachOf } from '../lib/reach'
 import type { useCreatePairingCode } from '../lib/queries'
 import type { AuthUser } from '../lib/types'
 import { ErrorNote, Modal } from './ui'
@@ -169,8 +170,7 @@ export function ConnectPhoneModal({
         onChange={(e) => setAddress(e.target.value)}
       />
       <div className={target.problem ? 'pair-hint pair-hint-warn' : 'pair-hint'}>
-        {target.problem ??
-          'The phone connects to this address, so it has to be able to reach it: on the same network, or with your VPN on.'}
+        {target.problem ?? phoneHint(reachOf(target.url))}
       </div>
 
       <button className="btn-ghost" style={{ width: '100%', marginTop: 20 }} onClick={onClose}>
