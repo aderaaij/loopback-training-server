@@ -189,13 +189,32 @@ async def get_workout_context(workout_id: str) -> dict | list:
 @text_result
 async def get_workout_splits(workout_id: str) -> dict | list:
     """
-    Get per-split data for a workout (e.g. per-km or per-mile splits).
+    Get a recorded workout's per-kilometre splits: pace, heart rate, cadence
+    and elevation for each kilometre. Read-only.
+
+    Use it to read pacing across a run: an even effort, a fade, a negative
+    split, heart rate drifting up at the same pace. For the steps of a
+    structured session (warmup, work, recovery) use get_workout_activities
+    instead, because a kilometre boundary cuts across intervals and averages
+    work and rest together. get_workout_heartrate has the whole heart rate
+    curve, get_workout_detail the workout's totals.
 
     Args:
-        workout_id: UUID of the workout.
+        workout_id: UUID of the workout, the `id` from get_recent_runs.
 
     Returns:
-        List of split objects extracted from the workout's data.splits field.
+        List of splits in order, one per kilometre plus a shorter last one
+        for the remainder, each with: index, distance (m), duration (s,
+        paused time left out), pace (s/km), startDate, endDate, and where
+        recorded averageHeartRate (bpm), averageCadence (steps/min),
+        averagePower (W), elevationGain and elevationLoss (m).
+
+        Splits are cut from the GPS route, always by kilometre whatever units
+        the athlete uses. A workout without a route (treadmill, strength) has
+        none: the list is then empty, or holds the workout's pause/resume and
+        segment events instead, so an entry without `pace` is not a split.
+        An id that is not one of the athlete's workouts returns
+        {"error": ...}.
     """
     try:
         return await client.get_workout_splits(workout_id)

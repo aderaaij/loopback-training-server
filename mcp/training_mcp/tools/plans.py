@@ -112,20 +112,32 @@ async def list_plans(
     status: PlanStatus | None = None,
     activity_type: str | None = None,
 ) -> dict | list:
-    """List training plans.
+    """List the athlete's training plans, each with its progress. Read-only.
+
+    Use it to find a plan's id, or to see which blocks exist besides the
+    current one: earlier ones (completed, abandoned, archived) and upcoming
+    ones. At the start of a conversation get_plan_context already returns the
+    active plan, and with an id in hand get_plan returns that one plan.
 
     Args:
-        status: Filter by status — "active", "upcoming", "completed",
-            "archived" or "abandoned". "upcoming" is a block built ahead of
-            its start date: its sessions still show in the calendar and
-            schedule checks, but it is not the plan the athlete is on.
-        activity_type: Filter by activity type (e.g. "running").
+        status: Only plans in this status — "active", "upcoming", "completed",
+            "archived" or "abandoned". Omit for every status. "upcoming" is a
+            block built ahead of its start date: its sessions still show in
+            the calendar and schedule checks, but it is not the plan the
+            athlete is on.
+        activity_type: Only plans whose activity_type is exactly this string,
+            as it was given to create_plan: "running", "cycling", or
+            "strength" for a gym cycle. Omit for every activity. Given
+            together with status, a plan has to match both.
 
     Returns:
-        List of plans, newest first. Each carries computed `progress` and
-        `finishable` — see get_plan for their semantics (progress counts
-        queued runs and scheduled strength sessions alike; finishable=true
-        means offer a wrap-up).
+        Every matching plan, most recently created first. There is no limit
+        and no paging (an athlete has a handful of plans); an empty list
+        means none match. Each is the object get_plan returns: id, name,
+        activity_type, status, start_date, end_date, description, metadata,
+        and the computed `progress` and `finishable` — see get_plan for their
+        semantics (progress counts queued runs and scheduled strength
+        sessions alike; finishable=true means offer a wrap-up).
     """
     try:
         return await client.list_plans(status=status, activity_type=activity_type)
@@ -184,13 +196,34 @@ async def update_plan(
 @plans_router.tool
 @text_result
 async def get_plan_workouts(plan_id: str) -> dict | list:
-    """Get all queued workouts belonging to a plan.
+    """List the workouts queued for the Apple Watch under one plan, in every
+    status. Read-only.
+
+    Use it to review or revise a plan's sessions: what was prescribed, what
+    is still to come, what was completed or skipped. For nearby questions:
+    get_training_calendar is the dated view of a window of days, runs and
+    gym days together; list_queued_workouts is the queue whatever the plan,
+    including sessions that belong to none; get_pending_workouts is only
+    what the phone has not picked up yet. A strength plan's gym sessions are
+    not queued workouts and are not listed here; see get_plan_schedule.
 
     Args:
-        plan_id: UUID of the plan.
+        plan_id: UUID of the plan, the `id` from list_plans or from the plan
+            in get_plan_context.
 
     Returns:
-        List of queued workouts for this plan.
+        All of the plan's queue items, with no limit, in the order they were
+        created (oldest first). That need not be the order they are scheduled
+        in: sort by scheduled_date to read them as a calendar. Each has: id,
+        activity_type, title, description, workout_data (the full
+        composition), plan_id, status, scheduled_date, created_at,
+        fetched_at, completed_at.
+
+        status is "pending" (waiting for the phone), "fetched" (the phone has
+        it), "synced" (on the watch), "completed" or "skipped"; completed and
+        skipped sessions stay in the list. An empty list means the plan has
+        nothing queued. An id that is not one of the athlete's plans returns
+        {"error": ...}.
     """
     try:
         return await client.get_plan_workouts(plan_id)
