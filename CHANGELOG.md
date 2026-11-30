@@ -53,6 +53,16 @@ System screen.
   description said "per-km or per-mile"; splits are always per kilometre.
   Nothing changes in what the tools return.
 
+### Fixed
+
+- **The README's restore steps work on a server that holds data.** The one
+  command it gave loads a dump into the database as it is, which only works
+  when the database is empty: loaded into one with data in it, nearly every
+  statement fails and nothing is put back. The steps now stop the server and
+  empty the database first. "Going back" says which dump to use and in which
+  order, and warns that an older version left running on a newer database
+  writes a new `-premigrate` dump at every restart.
+
 ## [0.1.36] — 2026-11-30
 
 ### Added

@@ -207,11 +207,19 @@ If the server ends up publicly reachable: login is rate-limited (5/min per clien
 
 The server backs itself up. A nightly `pg_dump` (03:30 container time by default) is written into the `BACKUP_HOST_DIR` mount (default `./backups`), keeping the newest 30 dumps; if the server was off at backup time it catches up shortly after starting. Upgrades that include database migrations take an extra dump right before migrating. The admin **System** screen reports backup freshness (green < 26 h old) and has a **Back up now** button. Tune with `BACKUP_TIME`, `BACKUP_KEEP`, and `TZ` in `.env`.
 
-The dumps are plain `pg_dump | gzip` files — point `BACKUP_HOST_DIR` at (or sync it to) somewhere off-machine and you're covered. One caveat for NAS setups: the **database volume itself must live on local disk** — Postgres data over NFS/SMB is the classic self-hoster corruption trap; syncing the dump directory to the NAS is the safe way to get backups off-machine. Restore with:
+The dumps are plain `pg_dump | gzip` files — point `BACKUP_HOST_DIR` at (or sync it to) somewhere off-machine and you're covered. One caveat for NAS setups: the **database volume itself must live on local disk** — Postgres data over NFS/SMB is the classic self-hoster corruption trap; syncing the dump directory to the NAS is the safe way to get backups off-machine.
+
+**Restoring.** A dump holds the whole database and loads into an empty one, so restoring empties the database first, and everything stored since the dump was made is gone afterwards:
 
 ```bash
-gunzip -c <dump>.sql.gz | docker exec -i postgres__training-api psql -U training-api training-api
+docker compose stop app
+docker exec postgres__training-api dropdb -U training-api training-api
+docker exec postgres__training-api createdb -U training-api training-api
+gunzip -c backups/<dump>.sql.gz | docker exec -i postgres__training-api psql -U training-api training-api
+docker compose up -d
 ```
+
+The first line stops the server so nothing writes while the dump loads, the next two empty the database, and the last starts the server again, which brings a dump from an older version up to date. Do not skip the two in the middle: loaded into a database that still holds data, nearly every statement fails because the tables are already there, nothing is put back, and `psql` does not say so at the end. One line of output is expected, `ERROR:  unrecognized configuration parameter "transaction_timeout"`: the dump is written by a newer `pg_dump` than the PostgreSQL 16 it is loaded into, and that setting is all that is lost. On a new machine the steps are the same after a first `docker compose up -d`, and there is no admin account to create, since the accounts are in the dump.
 
 Prefer to manage backups yourself? Set `BACKUP_ENABLED=false`, mount the directory read-only (`:ro` in an override file), and run something like this on the host — the System screen reports freshness on whatever `training-api-*.sql.gz` files it finds either way:
 
@@ -244,7 +252,7 @@ docker compose pull && docker compose up -d
 
 Database migrations run automatically on startup, and an upgrade with pending migrations dumps the database first (see [Backups](#backups)). The running version is reported by `GET /api/health` and on the admin **System** screen. Versioning is semantic, with the usual 0.x caveat: **breaking changes bump the minor version** until 1.0, so `0.1 → 0.2` deserves a changelog read while `0.1.x → 0.1.y` is always safe.
 
-Going back is not the same as upgrading in reverse. After a release that changed the database, an older version refuses to start on it (the log says it cannot locate a revision), so setting `IMAGE_TAG` back is not enough: restore the backup from before the upgrade as well.
+Going back is not the same as upgrading in reverse. After a release that changed the database, an older version refuses to start on it (the log says it cannot locate a revision), so setting `IMAGE_TAG` back is not enough: the backup from before the upgrade has to go back as well. Set `IMAGE_TAG` to the older version, then follow the restore steps under [Backups](#backups) with the dump the upgrade made, the `…-premigrate.sql.gz` file with the time of the upgrade in its name. Their last line starts the server on the version you set. Do not leave an older version running on the newer database in the meantime: it restarts over and over, and every restart writes another `-premigrate` dump, of the newer database, which pushes your older dumps out once there are more than `BACKUP_KEEP`.
 
 ## Configuration
 
