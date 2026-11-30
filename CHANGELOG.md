@@ -14,6 +14,18 @@ System screen.
 
 ### Added
 
+- **Delete an account.** Until now an account could only be deactivated: it
+  stayed in the list for good and kept its username, so the name could not be
+  given to anyone else. **Users** now shows **Delete** next to **Reactivate**
+  on a deactivated account. It removes the account with everything stored for
+  it (workouts, health data, plans, notes, shoes, fuelling, tokens), cannot be
+  undone, and frees the username for a new account or an invitation. Only a
+  deactivated account can be deleted, so nobody is signed in to it while it
+  goes, and an admin cannot delete the account they are using. The System
+  feed records who deleted which account and how many workouts it held.
+  Backups made earlier still contain the account until newer ones replace
+  them. `DELETE /api/admin/users/{id}` is the route; an account that is still
+  active gets a 409.
 - **A record for the MCP Registry.** `server.json` describes the coach
   endpoint for [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io),
   the list MCP clients and directories read: the Docker image, and
@@ -29,6 +41,15 @@ System screen.
   Claude** button that opens that form with the name and the address filled
   in. Claude still shows the form and you still add the connector yourself;
   the by-hand steps remain as the fallback.
+
+### Changed
+
+- **A restart no longer re-creates a deleted first admin.** With
+  `BOOTSTRAP_ADMIN_PASSWORD` left in `.env`, the server made the
+  `BOOTSTRAP_ADMIN_USERNAME` account at every start when it did not exist.
+  That was only ever a fresh install; now it can also be an account another
+  admin deleted. The account is made only while no admin has a password,
+  which is the same rule the first-run setup screen follows.
 
 ### Fixed
 

@@ -1,9 +1,9 @@
 """Admin endpoints (the dashboard Users + System screens).
 
 User management mirrors the `app.cli` verbs (list-users / create-user /
-set-password) plus deactivate/reactivate, invitation links (app/invites.py),
-per-user token inspection/revoke, the auth-events activity feed, and system
-status (backups, DB size). camelCase
+set-password) plus deactivate/reactivate and delete, invitation links
+(app/invites.py), per-user token inspection/revoke, the auth-events activity
+feed, and system status (backups, DB size). camelCase
 on the wire like the auth router. Every route is guarded by the router-level
 admin dependency.
 """
@@ -59,6 +59,10 @@ class AdminUserOut(_CamelModel):
     # the most recent day with health metrics.
     last_workout_sync_at: datetime | None = None
     last_health_date: date | None = None
+    # How many workouts the account holds: what the dashboard names before it
+    # deletes an account. A number, never content. Like the two above, only
+    # the list fills it in.
+    workout_count: int = 0
     # Which data categories this user shares with the coach. Both stamps null =
     # the app has never reported, so the permissive default is in force —
     # the state worth seeing, since a failed push is otherwise silent.
@@ -182,9 +186,12 @@ def list_users(db: DbSession) -> list[AdminUserOut]:
     ).all()
     # Separate aggregates (not joins) — joining three one-to-many tables at
     # once would fan out the token stats.
-    workout_sync = dict(
-        db.execute(select(Workout.user_id, func.max(Workout.created_at)).group_by(Workout.user_id)).all()
-    )
+    workouts = {
+        user_id: (latest, count)
+        for user_id, latest, count in db.execute(
+            select(Workout.user_id, func.max(Workout.created_at), func.count(Workout.id)).group_by(Workout.user_id)
+        ).all()
+    }
     health_date = dict(
         db.execute(
             select(DailyHealthMetrics.user_id, func.max(DailyHealthMetrics.date)).group_by(
@@ -195,7 +202,7 @@ def list_users(db: DbSession) -> list[AdminUserOut]:
     out = []
     for user, count, seen in rows:
         row = _to_out(user, count, seen)
-        row.last_workout_sync_at = workout_sync.get(user.id)
+        row.last_workout_sync_at, row.workout_count = workouts.get(user.id, (None, 0))
         row.last_health_date = health_date.get(user.id)
         out.append(row)
     return out
@@ -274,6 +281,41 @@ def update_user(user_id: uuid.UUID, body: UpdateUserRequest, admin: CurrentAdmin
     db.commit()
     count, seen = _token_stats(db, user.id)
     return _to_out(user, count, seen)
+
+
+@router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_user(user_id: uuid.UUID, admin: CurrentAdmin, db: DbSession) -> None:
+    """Remove an account for good, with everything stored for it.
+
+    Only an account that was deactivated first. Deactivating is the step that
+    can be taken back, and it has already signed every device out, so no phone
+    is uploading into the rows while they go. It also means an admin cannot
+    delete the account they are signed in with, though that gets its own
+    answer below.
+
+    The database does the removing. Every table that holds an athlete's data
+    points at `users` with ON DELETE CASCADE, and the audit trail keeps its
+    rows with the name as text (SET NULL): `test_user_delete.py` fails when a
+    new table has a link that would refuse the delete instead. Deleting an
+    admin takes the invitations they made with them (`invites.created_by`).
+
+    Backups made earlier still hold the account until they are rotated out.
+    """
+    user = _get_user_or_404(db, user_id)
+    if user.id == admin.id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot delete your own account")
+    if user.is_active:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Deactivate the account first")
+    workout_count = db.scalar(select(func.count(Workout.id)).where(Workout.user_id == user.id)) or 0
+    # No user_id on the event: the row it would point at is gone a line later.
+    record_auth_event(
+        db, "user_deleted", username=user.username, actor_user_id=admin.id,
+        detail={"role": user.role, "workouts": workout_count},
+    )
+    # A statement, not db.delete(user): the session would first load the
+    # account's tokens to delete them one by one, which the cascade does anyway.
+    db.execute(delete(User).where(User.id == user.id))
+    db.commit()
 
 
 # ── per-user tokens ──

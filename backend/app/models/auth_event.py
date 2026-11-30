@@ -22,7 +22,8 @@ class AuthEvent(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     # login_success / login_failed / login_rate_limited / password_changed /
     # password_reset / token_created / token_revoked / user_created /
-    # user_deactivated / user_reactivated / setup_completed / token_rejected /
+    # user_deactivated / user_reactivated / user_deleted / setup_completed /
+    # token_rejected /
     # pairing_failed (a QR code for the phone app that was no longer good)
     event: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
     username: Mapped[str | None] = mapped_column(Text, nullable=True)

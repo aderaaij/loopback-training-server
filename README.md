@@ -81,7 +81,11 @@ One instance serves a household: a handful of accounts, all data scoped per user
 
 An account can still be made by hand (**Users → Create by hand**, where you choose the username and the password and pass them on). That is how another admin is added: an invitation only ever makes an ordinary account.
 
-Passwords, per-device tokens (revoke one stolen device without touching the rest), and deactivation are all managed in the dashboard. Changing or resetting an admin's password, or deactivating that admin, also cancels the invitations they made that are still waiting. The same operations exist as a CLI fallback:
+Passwords, per-device tokens (revoke one stolen device without touching the rest), and deactivation are all managed in the dashboard. Changing or resetting an admin's password, or deactivating that admin, also cancels the invitations they made that are still waiting.
+
+A deactivated account keeps its data and its username and can be reactivated. To remove one for good, deactivate it and then choose **Delete** on its row: the account goes with everything stored for it, the username becomes free again, and it cannot be undone. Backups made before that still contain the account until newer ones replace them (see [Backups](#backups)).
+
+Creating accounts, setting passwords and making tokens also exist as a CLI fallback:
 
 ```bash
 docker compose exec app python -m app.cli --help
@@ -210,7 +214,7 @@ Everything is configured through environment variables in the root `.env` (read 
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `BOOTSTRAP_ADMIN_PASSWORD` | *(unset)* | Headless alternative to the browser setup screen: pre-sets the first-run admin password. Applied only while the admin has none, so rotating it later is a no-op |
+| `BOOTSTRAP_ADMIN_PASSWORD` | *(unset)* | Headless alternative to the browser setup screen: pre-sets the first-run admin password. Applied only while the admin has none, so rotating it later is a no-op. If that account was deleted and another admin exists, it is not made again |
 | `BOOTSTRAP_ADMIN_USERNAME` | `admin` | First-run admin username |
 | `POSTGRES_PASSWORD` / `POSTGRES_USER` / `POSTGRES_DB` | `training-api` | Database credentials (not published outside the compose network; also fed to the app as `DATABASE_URL`) |
 | `API_PORT` | `8001` | Host port for the API + dashboard |
@@ -296,6 +300,7 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 | `POST` | `/api/admin/invites` | Make an invitation: `{id, code, displayName, createdBy, createdAt, expiresAt}` (optional `displayName` says who it is for). Good once, for seven days. The `code` is shown only here; the dashboard puts it in a link to its own page, `<address>/join#code=<code>` |
 | `DELETE` | `/api/admin/invites/{id}` | Withdraw an invitation that is still waiting |
 | `PATCH` | `/api/admin/users/{id}` | Activate/deactivate (deactivation revokes all tokens), or make read-only with `{"readOnly": true}`: the account can then be read and every change is refused with a 403 (not for admins) |
+| `DELETE` | `/api/admin/users/{id}` | Delete an account for good, with all its data. Only a deactivated account (409 otherwise), never your own (400) |
 | `POST` | `/api/admin/users/{id}/password` | Reset a user's password |
 | `GET` | `/api/admin/users/{id}/tokens` | List a user's tokens |
 | `DELETE` | `/api/admin/users/{id}/tokens/{tid}` | Revoke a single token (one stolen device) |

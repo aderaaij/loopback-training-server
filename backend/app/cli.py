@@ -35,14 +35,21 @@ def _prompt_password() -> str:
     return pw
 
 
+def _has_working_admin(db) -> bool:
+    # The same question first-run setup asks (_setup_required in routes/auth.py).
+    return db.scalar(select(User.id).where(User.role == "admin", User.password_hash.is_not(None)).limit(1)) is not None
+
+
 def cmd_bootstrap(_args: argparse.Namespace) -> None:
     settings = get_settings()
     password = settings.bootstrap_admin_password
     username = settings.bootstrap_admin_username.strip().lower()
     if not password:
         with SessionLocal() as db:
-            user = db.scalar(select(User).where(User.username == username))
-        if user is None or user.password_hash is None:
+            # Not "does this account have a password": another admin may have
+            # deleted it, and then there is no setup left to finish.
+            setup_open = not _has_working_admin(db)
+        if setup_open:
             print(
                 f"bootstrap: admin '{username}' has no password yet — open the dashboard in a browser\n"
                 "           to finish first-run setup (create the admin account there). Alternatively,\n"
@@ -54,7 +61,13 @@ def cmd_bootstrap(_args: argparse.Namespace) -> None:
         return
     with SessionLocal() as db:
         user = db.scalar(select(User).where(User.username == username))
-        if user is None:
+        if user is None and _has_working_admin(db):
+            # Since accounts can be deleted, a missing account is no longer
+            # only a fresh install: it may have been removed on purpose, by
+            # an admin who is still there. A restart must not bring it back
+            # with the password that is still in .env.
+            print(f"bootstrap: no account '{username}', and another admin is set up: nothing to do.")
+        elif user is None:
             db.add(User(username=username, role="admin", display_name="Admin", password_hash=hash_password(password)))
             db.commit()
             print(f"bootstrap: created admin '{username}'.")

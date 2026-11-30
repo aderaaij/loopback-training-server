@@ -123,6 +123,8 @@ export interface AdminUserRow {
   // most recent day that has health metrics. Null for admins — they have no data.
   lastWorkoutSyncAt: string | null
   lastHealthDate: string | null
+  /** How many workouts the account holds. Named before the account is deleted. */
+  workoutCount: number
   // Which data categories this athlete shares with the coach (the MCP filters
   // its tool list against this). `dataConsentReportedAt` null = the app has
   // never reported, so the permissive default is in force — worth seeing,
