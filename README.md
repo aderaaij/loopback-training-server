@@ -645,6 +645,7 @@ node --test backend/tests/desktop_extension/relay.test.js
    ```
 
 3. The [Docker workflow](.github/workflows/docker-publish.yml) builds and publishes `ghcr.io/aderaaij/loopback-training-server:{0.1.0, 0.1}`.
+4. The same workflow then lists the release in the [MCP Registry](https://registry.modelcontextprotocol.io) from `server.json`. It fills in the version and the image tag from the git tag, so that file needs no bump. If this job fails the image is still published; the registry simply keeps showing the previous release.
 
 ### Project Structure
 

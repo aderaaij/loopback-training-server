@@ -10,6 +10,20 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Added
+
+- **A record for the MCP Registry.** `server.json` describes the coach
+  endpoint for [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io),
+  the list MCP clients and directories read: the Docker image, and
+  `https://{host}/mcp` with the address of your own server to fill in, since
+  there is no hosted Loopback. From the next release on, the release workflow
+  publishes it. The image carries a label with the record's name, which the
+  registry checks. `glama.json` lets the maintainer claim the listing on
+  Glama, which re-publishes the registry. Nothing changes in the server
+  itself.
+
 ## [0.1.35] — 2026-11-29
 
 ### Added
