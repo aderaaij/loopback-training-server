@@ -151,6 +151,25 @@ def coach_url_for_dashboard(origin: str) -> str | None:
     return None
 
 
+def sign_in_origin_for_dashboard(origin: str) -> str:
+    """Where an assistant sends the athlete to sign in, for a dashboard opened at `origin`.
+
+    The dashboard's own address on most servers. It is another one when the
+    server was told its public address, or where its approval page lives. A
+    device that opens the dashboard does not reach that address by that
+    alone, so the dashboard names it before the athlete finds out the hard
+    way.
+    """
+    settings = get_settings()
+    if settings.public_url:
+        coach = settings.public_url
+    elif settings.oauth_authorization_port:
+        coach = on_port(origin, None)
+    else:
+        coach = origin
+    return approval_origin(coach)
+
+
 def protected_resource_metadata(origin: str) -> dict[str, Any]:
     return {
         "resource": origin + MCP_PATH,

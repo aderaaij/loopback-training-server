@@ -681,6 +681,16 @@ coach's four paths only). Things worth not re-deriving:
   documents themselves are never rewritten: asked on 8443 the server describes the 8443
   entrance, or a client on the tailnet would be told a resource address that is not the
   one it was given.
+- **What a new person's device needs is said in the dashboard, from the address alone**
+  (`frontend/src/lib/reach.ts`): a Tailscale address, a private one, or a name, which is
+  left alone because a public name asks nothing of anybody and cannot be told apart from
+  one that only resolves on a VPN. A link to a server a device cannot reach opens no
+  page at all, so the invite dialog is the only place this can be said. The approval
+  page's address is served as `coachSignInOrigin` in `/api/config`
+  (`sign_in_origin_for_dashboard`); it is the dashboard's own unless `PUBLIC_URL` or
+  `OAUTH_AUTHORIZATION_ORIGIN` says otherwise, and only then do the invite and Connect
+  dialogs name it and try it from the browser. The app has the same test of what a
+  Tailscale address is (`ServerReach.swift`): change the two together.
 - **It is its own container on the compose network, not a sidecar in the app's network
   namespace**, for the reason given for Caddy above; `serve.json` proxies to `app:8001`.
   It runs Tailscale's userspace networking (the image's default), so it needs no

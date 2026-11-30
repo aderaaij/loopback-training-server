@@ -12,6 +12,30 @@ System screen.
 
 ## [Unreleased]
 
+### Added
+
+- **An invitation says what the invited person needs before the link opens.**
+  A link to a server someone's device cannot reach opens nothing, not even a
+  page that says why, and on a tailnet with access rules of its own "they are
+  on the tailnet" is not enough. For a Tailscale address, **Users → Invite
+  someone** now lists what it takes above the QR code: Tailscale on each of
+  their devices, a place on the tailnet, and access to the name and port in
+  the link. For a private address (`192.168.…`, `10.…`, a `.local` name) it
+  says their device has to be on that network, or on a VPN that leads to it.
+  Their part of either can be copied as a note with the link, and goes along
+  when the link is shared. A public address (built-in HTTPS, a Cloudflare
+  Tunnel, a reverse proxy) asks nothing of them and gets no list. The QR code
+  dialog for the phone app says the same about the phone. README: "What each
+  person needs", for every way of exposing the server.
+- **The dashboard names the address an assistant signs you in at, and tries
+  it.** On a server whose sign-in page is at another address than the
+  dashboard (`PUBLIC_URL`, `OAUTH_AUTHORIZATION_ORIGIN`), connecting Claude
+  could end on an empty page for a device that reaches the dashboard and not
+  that address. The dialog now names the address, says whether the device it
+  is open on gets an answer there, and the invitation dialog lists it as one
+  more address to give access to. `GET /api/config` gained
+  `coachSignInOrigin` for this. Servers with one address see no change.
+
 ### Changed
 
 - **Three coach tools say more about themselves.** `get_workout_splits`,

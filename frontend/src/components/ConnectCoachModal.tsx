@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { api } from '../lib/api'
 import { COACH_CLIENTS, buildCoachSetup, coachUrl, signsIn } from '../lib/coachSetup'
 import type { CoachClientId } from '../lib/coachSetup'
-import { useMintToken, useRuntimeConfig } from '../lib/queries'
+import { useCanReach, useMintToken, useRuntimeConfig } from '../lib/queries'
+import { separateSignIn } from '../lib/reach'
 import { CopyButton } from './CopyButton'
 import { ErrorNote, Modal } from './ui'
 
@@ -55,6 +56,13 @@ export function ConnectCoachModal({ onClose }: { onClose: () => void }) {
   const signIn = signsIn(client)
   const url = signIn ? (config.data?.coachUrl ?? ownUrl) : ownUrl
   const setup = signIn ? buildCoachSetup(client, url, '') : token ? buildCoachSetup(client, url, token) : null
+  // The assistant sends the athlete to the server to sign in. On a server
+  // whose sign-in page is at another address than this dashboard, a device
+  // that got this far may still get nothing there, and the browser says
+  // nothing about why. So the address is named, and tried from here.
+  const signInOrigin = config.data?.coachSignInOrigin ?? null
+  const signInAt = signIn ? separateSignIn(signInOrigin, window.location.origin) : null
+  const signInReach = useCanReach(signInAt ? signInOrigin : null)
   const locked = token != null || mint.isPending
 
   return (
@@ -93,6 +101,22 @@ export function ConnectCoachModal({ onClose }: { onClose: () => void }) {
             ))}
           </ol>
           {setup.note && <p className="connect-note">{setup.note}</p>}
+          {signInAt && (
+            <p className="connect-note" style={{ marginTop: 0 }}>
+              To sign in, Claude sends you to{' '}
+              <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-3)' }}>{signInAt.host}</span> on port{' '}
+              {signInAt.port}, which is not the address this dashboard is open at. The device you approve on has to
+              be able to reach it.{' '}
+              {signInReach.data === true && <span style={{ color: 'var(--green)' }}>This one can.</span>}
+              {signInReach.data === false && (
+                <span style={{ color: 'var(--amber)' }}>
+                  This one got no answer from it just now. Ask whoever runs the server to give this device access to
+                  that address first
+                  {signInAt.kind === 'tailnet' ? ': on Tailscale, a rule for that address and port.' : '.'}
+                </span>
+              )}
+            </p>
+          )}
           {setup.snippet != null && <div className="cli-box connect-snippet">{setup.snippet}</div>}
           {!setup.snippetHasToken && token && (
             <div

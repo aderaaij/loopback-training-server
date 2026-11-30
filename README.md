@@ -75,7 +75,7 @@ For headless or scripted installs, set `BOOTSTRAP_ADMIN_PASSWORD` in `.env` befo
 One instance serves a household: a handful of accounts, all data scoped per user, and no open registration — nobody gets an account without the admin.
 
 1. As `admin`, open **Users → Invite someone**. You get a link, which you can copy, share, or show as a QR code to someone next to you. It works once and for seven days, and you can withdraw it under **Waiting invitations** until it is used. The admin account itself has no training screens, so for your own training **invite yourself**: the dialog has a link that opens the invitation in the browser you are in.
-2. Whoever opens the link picks **their own username and password** and is signed in to the dashboard at once, on a page that walks them through the next two steps. The admin never sees the password. The link opens the dashboard, so it works where the dashboard does: the device opening it has to be able to reach the server (same network, or your VPN on), and the address in the link is the one your dashboard is open at unless you change it in the dialog.
+2. Whoever opens the link picks **their own username and password** and is signed in to the dashboard at once, on a page that walks them through the next two steps. The admin never sees the password. The link opens the dashboard, so it works where the dashboard does: the device opening it has to be able to reach the server (same network, or your VPN on), and the address in the link is the one your dashboard is open at unless you change it in the dialog. A link to a server their device cannot reach opens nothing at all, not even a page that says why, so check what your way of exposing the server asks of them before you send it: nothing for a public address, a good deal for a tailnet or another VPN (see [What each person needs](#what-each-person-needs)). The dialog reads the address in the link and lists what it can tell from it.
 3. Each athlete connects the **[iOS app](https://github.com/aderaaij/loopback-training-app)** ([TestFlight beta](https://testflight.apple.com/join/fV73tucs)). The quick way is a QR code: in the dashboard, open **Settings → Phone app → Show QR code**, then tap **Scan QR Code** on the app's sign-in screen and point it at the screen. Nothing is typed: the app shows the account and the server it is about to connect to, and on your say-so gets a token of its own. The code works once and for five minutes, and the address in it is the one the dashboard is open at, so open the dashboard at an address the phone can reach too (not `localhost`), or correct the address shown under the code. Typing the server URL, username and password into the app works as before.
 4. Optional AI-coach access: each athlete connects their own assistant from the dashboard (**Settings → AI coach → Connect**; see [MCP Server](#mcp-server)).
 
@@ -148,6 +148,22 @@ The server then has two entrances, both at `loopback.<your-tailnet>.ts.net`:
 
 Install Tailscale on each phone and point the app at the first address.
 
+#### Adding a person on Tailscale
+
+Everything a person does with the server happens on the first address: opening their invitation, connecting the app, the app's syncing, and signing in to approve an assistant. So each device they use has to get there, and three things have to be true for that:
+
+1. **Tailscale on each of their devices**, installed, signed in and switched on. That is the phone the app runs on, and whatever they open the invitation on.
+2. **A place on your tailnet.** In the Tailscale admin console, invite them on the **Users** page, or share the server's device with them from the **Machines** page (for someone with a tailnet of their own, who then sees that one device and nothing else of yours).
+3. **Access to the server's device on TCP port 8443.** A tailnet starts out letting every device reach every other, and then there is nothing to do. If yours has rules of its own (the **Access controls** page), being on the tailnet is not enough: add a rule for them. As a grant, with the Tailscale IP address of the server's device from the Machines page:
+
+   ```json
+   { "src": ["sam@example.com"], "dst": ["100.101.102.103"], "ip": ["tcp:8443"] }
+   ```
+
+When one of the three is missing, nothing says which: the invitation link does not load, the app reports that it could not reach the server, and an assistant's sign-in page stays empty. The dashboard therefore says it up front: **Users → Invite someone** lists the three with the name and the port from the link.
+
+Each name on your tailnet is a device with rules of its own. If the server can also be reached under another one (Tailscale on the host itself next to the add-on, say), hand out one address, or give people access to both. With `PUBLIC_URL` set to the add-on's address (`https://loopback.<your-tailnet>.ts.net`), a dashboard opened under the other name knows where assistants send people to sign in, lists that address in the invitation dialog as well, and checks it from the device before someone sets off to connect Claude.
+
 Only the coach is public, and it answers nothing without a token. What reaches the server from the internet is listed in [`deploy/tailscale/serve.json`](deploy/tailscale/serve.json): `/mcp`, `/oauth/token` and two small documents that tell an assistant where to sign in. Tailscale answers every other path itself with a 404, so the dashboard, the API and every page that takes a password stay on your tailnet. Signing in to approve an assistant happens on the first address, in your own browser. The page behind an [invitation link](#4-add-your-household) is one of those pages: someone you invite has to be on your tailnet before the link opens for them.
 
 Two settings in your tailnet make this work, both in the Tailscale admin console and both one-time: [HTTPS certificates](https://tailscale.com/kb/1153/enabling-https) (with MagicDNS), and [Funnel](https://tailscale.com/kb/1223/funnel) allowed for the device, which is what makes the second address public. Without Funnel the first address works all the same and only assistants in the cloud cannot connect.
@@ -158,6 +174,26 @@ The add-on also closes plain-HTTP port 8001 to everything but the host itself, a
 
 - **Tailscale on the host, without the add-on:** install Tailscale on the server and each phone; clients use `http://<machine-name>:8001` inside the tailnet and nothing is exposed to the internet. `tailscale serve --bg --https 8443 8001` adds HTTPS. An assistant in the cloud cannot connect to such a server; that is what the add-on above is for.
 - **Cloudflare Tunnel:** also works from behind a home router, with a domain on Cloudflare. Be aware that Cloudflare terminates the TLS connection, so it can read the health data passing through; with Caddy or Tailscale it is only ever decrypted on your own machine. [`deploy/demo/docker-compose.public.yml`](deploy/demo/docker-compose.public.yml) shows the pattern.
+
+### What each person needs
+
+The way you expose the server decides what has to be in place on the devices of the people you invite, before their invitation link opens at all. A link to a server a device cannot reach opens nothing, not even a page that says why, so this is worth a look before you send one.
+
+| The server's address is | Each of their devices needs | You arrange |
+|---|---|---|
+| Public: built-in HTTPS, a Cloudflare Tunnel, a reverse proxy of your own | Nothing | Nothing |
+| On Tailscale | Tailscale installed, signed in and switched on | A place on your tailnet, and access to the server's port: [Adding a person on Tailscale](#adding-a-person-on-tailscale) |
+| On another VPN (WireGuard, ZeroTier and the like) | That VPN set up and switched on | Their device as a peer, let through to the server's address and port |
+| On your home network and nowhere else | To be on that network | Nothing. Their phone syncs only at home |
+
+"Their devices" is the phone the app runs on, and whatever they open the invitation or approve an assistant on.
+
+Two things hold whichever row is yours:
+
+- **No login page in front of the server.** Cloudflare Access, Authelia, a proxy's own password and the like stop the phone app and every assistant: those can sign in to Loopback and to nothing else. Loopback has its own accounts, and nobody gets one without you; let its address through.
+- **A certificate their devices trust**, when the address starts with `https`. Certificates from Let's Encrypt (the built-in HTTPS), Tailscale and Cloudflare are trusted everywhere. One your server signed itself, or one from a certificate authority of your own, has to be installed and trusted on each device first: without that a browser warns, and the app does not connect.
+
+The dashboard says what it can tell from the address when you invite someone (**Users → Invite someone**): for a Tailscale address the list above with the name and the port filled in, for a private address (`192.168.…`, `10.…`, a `.local` name) that their device has to be on that network or on a VPN that leads to it. For both it offers the invited person's part as a note to send with the link. A public name gets no list, since it asks nothing of them. On the phone, the app's sign-in screen says the same when nothing answers at a Tailscale address.
 - **Your own reverse proxy:** put nginx / Traefik / Caddy with a real certificate in front and forward to `127.0.0.1:8001`. Set `FORWARDED_ALLOW_IPS` in `.env` to the address the proxy connects from, or every client shares one rate limit (see [Configuration](#configuration)).
 - **LAN only:** fine for trying it out, but a phone that leaves the house stops syncing.
 

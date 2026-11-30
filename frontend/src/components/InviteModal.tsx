@@ -1,10 +1,12 @@
 import { ShareNetwork } from '@phosphor-icons/react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useState } from 'react'
+import { copyText } from '../lib/clipboard'
 import { fmtDay } from '../lib/format'
 import { inviteLink } from '../lib/invite'
 import { checkPhoneAddress } from '../lib/phonePairing'
-import { useCreateInvite } from '../lib/queries'
+import { useCreateInvite, useRuntimeConfig } from '../lib/queries'
+import { inviteNeeds, inviteNote, reachOf, separateSignIn } from '../lib/reach'
 import { CopyButton } from './CopyButton'
 import { ErrorNote, Modal } from './ui'
 
@@ -18,6 +20,8 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
   const create = useCreateInvite()
   const [name, setName] = useState('')
   const [address, setAddress] = useState(() => window.location.origin)
+  const [noteCopied, setNoteCopied] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const config = useRuntimeConfig()
 
   const invite = create.data
 
@@ -77,6 +81,12 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
   // also when that is localhost, which no other device could use.
   const linkHere = inviteLink(window.location.origin, invite.code)
   const canShare = typeof navigator.share === 'function'
+  // A link to a server their device cannot reach opens nothing, not even a
+  // page that says why. So what the address asks of them is said here, to the
+  // one person who can arrange it, and offered as a note to send along.
+  const reach = reachOf(target.url)
+  const needs = inviteNeeds(reach, separateSignIn(config.data?.coachSignInOrigin, window.location.origin, target.url))
+  const note = link && needs.length > 0 ? inviteNote(reach, fmtDay(invite.expiresAt)) : null
 
   return (
     <Modal onClose={onClose} width={460}>
@@ -87,6 +97,39 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
         Send them this link, or let them scan the code with their phone&apos;s camera. It opens a page where they pick
         a username and a password.
       </div>
+
+      {needs.length > 0 && (
+        <div className="reach-needs" style={{ margin: '0 0 18px' }}>
+          <div className="reach-needs-title">
+            {reach?.kind === 'tailnet'
+              ? 'This is a Tailscale address. Before the link opens for them, they need:'
+              : 'This is a private address. Before the link opens for them, they need:'}
+          </div>
+          <ol>
+            {needs.map((need) => (
+              <li key={need.lead}>
+                <strong>{need.lead}</strong> {need.body}
+              </li>
+            ))}
+          </ol>
+          {note && link && (
+            <div className="reach-send">
+              <span>Their part of this, written for them:</span>
+              <button
+                onClick={() =>
+                  void copyText(`${note}\n${link}`).then((ok) => setNoteCopied(ok ? 'copied' : 'failed'))
+                }
+              >
+                {noteCopied === 'copied'
+                  ? 'Copied'
+                  : noteCopied === 'failed'
+                    ? 'Could not copy'
+                    : 'Copy the link with instructions'}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className={link ? 'pair-qr' : 'pair-qr pair-qr-off'}>
         {link ? (
@@ -109,7 +152,11 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
                 className="btn-ghost"
                 style={{ flex: 1 }}
                 // Cancelling the share sheet rejects, which is not an error.
-                onClick={() => void navigator.share({ title: 'Loopback invitation', url: link }).catch(() => {})}
+                onClick={() =>
+                  void navigator
+                    .share({ title: 'Loopback invitation', ...(note ? { text: note } : {}), url: link })
+                    .catch(() => {})
+                }
               >
                 <ShareNetwork size={15} />
                 Share…
@@ -129,11 +176,16 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
         autoCapitalize="off"
         autoCorrect="off"
         value={address}
-        onChange={(e) => setAddress(e.target.value)}
+        onChange={(e) => {
+          setAddress(e.target.value)
+          setNoteCopied('idle')
+        }}
       />
       <div className={target.problem ? 'pair-hint pair-hint-warn' : 'pair-hint'}>
         {target.problem ??
-          'The link opens this dashboard, so their device has to be able to reach this address: on the same network, or with your VPN on.'}
+          (needs.length > 0
+            ? 'The link opens this dashboard, so their device has to be able to reach this address. What that takes is listed above.'
+            : 'The link opens this dashboard, so their device has to be able to reach this address. A public address asks nothing more of them. One that only works on your network or VPN needs their device on it.')}
       </div>
 
       <p className="connect-warn" style={{ marginTop: 16 }}>

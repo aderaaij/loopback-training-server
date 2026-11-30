@@ -166,6 +166,11 @@ export interface RuntimeConfig {
   map: MapConfig
   /** The coach endpoint's public address, when the server was told it; else the dashboard's own origin is used. */
   coachUrl: string | null
+  /**
+   * Where an assistant sends the athlete to sign in and approve it; null when
+   * the coach is switched off. Usually the address the dashboard is open at.
+   */
+  coachSignInOrigin: string | null
 }
 
 // ── workouts (snake_case) ──

@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, api } from './api'
 import { toDateKey, addDays } from './format'
+import { canAsk, canReach } from './reach'
 import type {
   AdminTokenRow,
   AdminUserRow,
@@ -288,6 +289,20 @@ export function useRuntimeConfig() {
     queryFn: () => api.get<RuntimeConfig>('/api/config'),
     staleTime: Infinity,
     gcTime: Infinity,
+  })
+}
+
+// Whether this browser gets an answer from another address of the server:
+// undefined while asking, and for an address it is not allowed to ask.
+export function useCanReach(origin: string | null) {
+  return useQuery({
+    queryKey: ['can-reach', origin],
+    queryFn: () => canReach(origin ?? ''),
+    enabled: origin != null && canAsk(origin),
+    // Asked again each time: access to an address is what someone goes off to fix.
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
   })
 }
 
