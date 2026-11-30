@@ -133,6 +133,20 @@ It is set through the admin API only (`readOnly` on create and PATCH), by
 and has no switch. The status is 403 and never 401, for the same reason as everywhere
 else: a 401 signs the dashboard and the app out.
 
+**MCP Registry record (2026-11-29):** `server.json` at the repository root is the
+coach's entry in registry.modelcontextprotocol.io. Three things have to agree, and
+`backend/tests/test_registry_manifest.py` checks them: its `name`, the
+`io.modelcontextprotocol.server.name` label in `backend/Dockerfile` (the registry reads
+it from the image to prove the record's author owns the image), and the image the
+`oci` package points at. The remote is `https://{host}/mcp` with `host` as a declared
+variable, because every user has their own address. The `registry` job in
+`docker-publish.yml` publishes on a `v*` tag, signing in with the workflow's own
+identity (`login github-oidc`, no secret) and writing the tag's version into the file
+first, so **`server.json`'s version in the repository lags and is not bumped by
+hand**. The description may not exceed 100 characters. `glama.json` only names the
+maintainer, for claiming the listing on glama.ai; Glama builds the standalone coach in
+`mcp/` (`uv run start`, stdio), which lists its tools without a server to talk to.
+
 ## Development
 
 ```bash

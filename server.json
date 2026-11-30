@@ -1,0 +1,63 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.aderaaij/loopback-training-server",
+  "title": "Loopback Server",
+  "description": "Self-hosted running coach: your Apple Health training data, plans and Apple Watch workouts.",
+  "websiteUrl": "https://loopback.ardenlab.dev/",
+  "repository": {
+    "url": "https://github.com/aderaaij/loopback-training-server",
+    "source": "github"
+  },
+  "version": "0.1.35",
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/aderaaij/loopback-training-server:0.1.35",
+      "transport": {
+        "type": "streamable-http",
+        "url": "http://localhost:8001/mcp",
+        "headers": [
+          {
+            "name": "Authorization",
+            "description": "A coach token from the dashboard (Settings, AI coach, Connect). Leave it out to sign in with OAuth instead, as Claude and ChatGPT do.",
+            "value": "Bearer {token}",
+            "isSecret": true,
+            "variables": {
+              "token": {
+                "description": "Coach token from your Loopback dashboard, starting with tapi_",
+                "isSecret": true
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://{host}/mcp",
+      "variables": {
+        "host": {
+          "description": "The address of your own Loopback Server, without https://, such as loopback.example.com. There is no hosted Loopback: install the server first (see the repository).",
+          "isRequired": true,
+          "placeholder": "loopback.example.com"
+        }
+      },
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "A coach token from the dashboard (Settings, AI coach, Connect). Leave it out to sign in with OAuth instead, as Claude and ChatGPT do.",
+          "value": "Bearer {token}",
+          "isSecret": true,
+          "variables": {
+            "token": {
+              "description": "Coach token from your Loopback dashboard, starting with tapi_",
+              "isSecret": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
