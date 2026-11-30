@@ -3,11 +3,13 @@
 [![CI](https://github.com/aderaaij/loopback-training-server/actions/workflows/ci.yml/badge.svg)](https://github.com/aderaaij/loopback-training-server/actions/workflows/ci.yml)
 [![Docker image](https://github.com/aderaaij/loopback-training-server/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/aderaaij/loopback-training-server/actions/workflows/docker-publish.yml)
 
-The self-hosted backend behind **Loopback – Run Coach**, an iOS running app. It stores workout history, queues structured workouts for delivery to Apple Watch via WorkoutKit, manages training plans and daily health metrics, and serves an authenticated web dashboard for athletes and admins.
+**A self-hosted running coach for Claude, ChatGPT or another AI assistant.** Loopback Server keeps your runs, sleep and recovery data from Apple Health, holds your training plans, and queues structured workouts for delivery to Apple Watch. The assistant you already use connects to its built-in MCP endpoint and coaches you from that history. A web dashboard shows the same data to athletes and admins.
+
+It is the server half of **Loopback – Running Coach**, an open-source app for iPhone and Apple Watch.
 
 **Website: [loopback.ardenlab.dev](https://loopback.ardenlab.dev/)**
 
-Built with FastAPI, PostgreSQL, SQLAlchemy, and React. Includes a built-in MCP (Model Context Protocol) endpoint so an AI assistant can act as your running coach over the same data.
+Built with FastAPI, PostgreSQL, SQLAlchemy, and React. The MCP (Model Context Protocol) endpoint is part of the same container and needs no setup of its own.
 
 > **This is the server half of a two-part system — you also need the [Loopback iOS app](https://github.com/aderaaij/loopback-training-app).** The app is what feeds the server: it syncs Apple HealthKit workouts and daily health metrics to it, and installs queued workouts on Apple Watch. The server runs fine on its own (API, dashboard, MCP), but without the app nothing puts data in or gets workouts onto your watch. The app installs from the **[public TestFlight beta](https://testflight.apple.com/join/fV73tucs)** (iOS 26), or builds from source.
 
@@ -450,7 +452,7 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 
 ## MCP Server
 
-The server ships with an [MCP](https://modelcontextprotocol.io) endpoint that exposes training data to AI assistants (e.g., Claude), so one can act as your running coach. **It is part of the same container and needs no setup**: wherever the dashboard is reachable, the coach is at `/mcp` on the same address.
+The server ships with an [MCP](https://modelcontextprotocol.io) endpoint that exposes training data to AI assistants (Claude or ChatGPT, for example), so one can act as your running coach. **It is part of the same container and needs no setup**: wherever the dashboard is reachable, the coach is at `/mcp` on the same address.
 
 ```
 http://<machine-name>:8001/mcp

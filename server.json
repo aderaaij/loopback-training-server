@@ -1,8 +1,8 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.aderaaij/loopback-training-server",
-  "title": "Loopback Server",
-  "description": "Self-hosted running coach: your Apple Health training data, plans and Apple Watch workouts.",
+  "title": "Loopback Running Coach",
+  "description": "Self-hosted running coach: reads Apple Health history, writes plans, sends workouts to Apple Watch.",
   "websiteUrl": "https://loopback.ardenlab.dev/",
   "repository": {
     "url": "https://github.com/aderaaij/loopback-training-server",
