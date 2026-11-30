@@ -30,6 +30,21 @@ System screen.
   in. Claude still shows the form and you still add the connector yourself;
   the by-hand steps remain as the fallback.
 
+### Fixed
+
+- **Signing out and in as someone else showed the previous account.** The
+  dashboard kept what it had loaded in the browser tab: Settings named the
+  previous account and listed its tokens, and the training screens showed its
+  workouts, until each screen fetched again. The server only ever answered
+  for the account that was signed in, and reloading the page cleared it. The
+  dashboard now forgets everything it loaded when a session ends or starts.
+- **A second tab did not notice the first one signing out or in.** A browser
+  holds one session for all its tabs, so after signing in as someone else in
+  one tab, another tab still named the earlier account while everything it
+  fetched and saved from then on was the new account's. Every tab now follows:
+  signing out in one signs the others out, and signing in shows the new
+  account in all of them.
+
 ## [0.1.35] — 2026-11-29
 
 ### Added
