@@ -8,9 +8,12 @@ the Postgres version in use.
 import gzip
 
 import pytest
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from sqlalchemy import text
 
 import app.backup as backup_module
-from app.backup import BackupError, _pg_uri, run_backup
+from app.backup import BackupError, _has_revision, _pg_uri, pre_migrate, run_backup
 from app.config import get_settings
 
 TEST_DB_NAME = "training_api_test"
@@ -93,3 +96,62 @@ def test_backup_endpoint_unavailable_dir_is_503(backup_settings, tmp_path, clien
 
 def test_backup_endpoint_rejects_non_admin(client_a):
     assert client_a.post("/api/admin/backup").status_code == 403
+
+
+# --- the dump before migrations (start.sh runs it ahead of `alembic upgrade`) ---
+
+
+@pytest.fixture()
+def migrations():
+    return ScriptDirectory.from_config(Config(str(backup_module.Path(backup_module.__file__).resolve().parent.parent / "alembic.ini")))
+
+
+@pytest.fixture()
+def database_revision(engine):
+    """Gives the test database the table a migrated one has, holding one
+    revision. The test schema is built from the models, so it has none."""
+
+    def put(revision: str) -> None:
+        with engine.begin() as c:
+            c.execute(text("CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) NOT NULL PRIMARY KEY)"))
+            c.execute(text("DELETE FROM alembic_version"))
+            c.execute(text("INSERT INTO alembic_version VALUES (:r)"), {"r": revision})
+
+    yield put
+    with engine.begin() as c:
+        c.execute(text("DROP TABLE IF EXISTS alembic_version"))
+
+
+def test_has_revision_knows_its_own_and_no_others(migrations):
+    assert _has_revision(migrations, migrations.get_current_head())
+    assert not _has_revision(migrations, "ffffffffffff")
+
+
+def test_pre_migrate_dumps_when_migrations_are_pending(backup_settings, database_revision, migrations, tmp_path, capsys):
+    backup_settings()
+    database_revision(migrations.get_revision(migrations.get_current_head()).down_revision)
+    pre_migrate()
+    dumps = list(tmp_path.glob("training-api-*-premigrate.sql.gz"))
+    assert len(dumps) == 1, capsys.readouterr().out
+
+
+def test_pre_migrate_leaves_a_database_at_head_alone(backup_settings, database_revision, migrations, tmp_path, capsys):
+    backup_settings()
+    database_revision(migrations.get_current_head())
+    pre_migrate()
+    assert list(tmp_path.glob("*.sql.gz")) == []
+    assert "already at head" in capsys.readouterr().out
+
+
+def test_pre_migrate_takes_no_dump_of_a_database_from_a_newer_version(
+    backup_settings, database_revision, tmp_path, capsys
+):
+    """An older version started on a newer database restarts in a loop. It
+    must not dump at every start: each dump would be a copy of the newer
+    database, and would prune the one from before the upgrade in the end."""
+    backup_settings()
+    database_revision("ffffffffffff")
+    pre_migrate()
+    assert list(tmp_path.glob("*.sql.gz")) == []
+    out = capsys.readouterr().out
+    assert "ffffffffffff" in out and "newer version" in out
