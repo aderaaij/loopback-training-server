@@ -10,7 +10,7 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
-## [Unreleased]
+## [0.1.37] — 2026-12-05
 
 ### Added
 
@@ -73,7 +73,6 @@ System screen.
   alone every case with more than one candidate. A watch is not tidied:
   where the bug left a session there twice, delete the copy that is not
   wanted with `delete_scheduled_workout`.
-
 - **The README's restore steps work on a server that holds data.** The one
   command it gave loads a dump into the database as it is, which only works
   when the database is empty: loaded into one with data in it, nearly every
