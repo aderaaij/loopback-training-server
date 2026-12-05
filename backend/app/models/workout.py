@@ -46,6 +46,12 @@ class Workout(Base):
     # `body` figure under data consent, like the daily one.
     vo2_max: Mapped[float | None] = mapped_column(Float, nullable=True)
     data: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    # How this workout differed from the session it counts for, and what the
+    # athlete said about it: the phone works out the first, the athlete gives
+    # the second (app/schemas/workout.py, PlanDeviationRead). Null for a
+    # workout that matched its session or counts for none. It describes the
+    # link in plan_workout_id, so it is cleared whenever that changes.
+    plan_deviation: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

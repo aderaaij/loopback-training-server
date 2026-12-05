@@ -14,6 +14,8 @@ from app.models.shoe import Shoe
 from app.models.workout import Workout
 from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id
 from app.schemas.workout import (
+    PlanDeviationRead,
+    PlanDeviationUpdate,
     WorkoutContextQueueItem,
     WorkoutContextRead,
     WorkoutCreate,
@@ -87,6 +89,10 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
         # A link the athlete made or removed by hand outlives a re-upload,
         # which only carries the app's automatic match.
         if not existing.plan_link_manual:
+            if existing.plan_workout_id != session_id:
+                # Whatever was noted about the old session says nothing
+                # about the new one.
+                existing.plan_deviation = None
             existing.plan_workout_id = session_id
         existing.effort_score = payload.effort_score
         existing.estimated_effort_score = payload.estimated_effort_score
@@ -97,7 +103,8 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
         existing.data = payload.data
         # shoe_id and shoe_confirmed are left alone: the app re-uploads
         # workouts, and that must not undo a pair the athlete picked or took
-        # off, nor forget that they did.
+        # off, nor forget that they did. plan_deviation likewise: it comes in
+        # through its own endpoint.
         db.commit()
         db.refresh(existing)
         return existing
@@ -295,6 +302,7 @@ def _context(db: DbSession, user, workout: Workout) -> WorkoutContextRead:
         queue_item=queue_item,
         plan=plan,
         feedback=feedback,
+        plan_deviation=workout.plan_deviation,
     )
 
 
@@ -360,11 +368,16 @@ def set_workout_plan_link(workout_id: uuid.UUID, body: WorkoutPlanLinkUpdate, db
         for other in displaced:
             other.plan_workout_id = None
             other.plan_link_manual = True
+            other.plan_deviation = None
         item.status = "completed"
         item.completed_at = workout.end_date
 
     workout.plan_workout_id = item.id if item is not None else None
     workout.plan_link_manual = True
+    if workout.plan_workout_id != previous_id:
+        # It compared the workout with the session it has just left. The
+        # phone compares again for the new one.
+        workout.plan_deviation = None
     db.flush()
 
     if previous_id is not None and previous_id != workout.plan_workout_id:
@@ -373,6 +386,64 @@ def set_workout_plan_link(workout_id: uuid.UUID, body: WorkoutPlanLinkUpdate, db
     db.commit()
     db.refresh(workout)
     return _context(db, user, workout)
+
+
+@router.put("/{workout_id}/plan-deviation", response_model=PlanDeviationRead)
+def set_workout_plan_deviation(workout_id: uuid.UUID, body: PlanDeviationUpdate, db: DbSession, user: CurrentUser):
+    """Record how a workout differed from the session it counts for, and
+    the athlete's reason once they have given one.
+
+    The phone makes the comparison, against the session as the watch ran it,
+    and sends it after every upload of the workout, so this is an upsert. An
+    answer already stored stays when the body carries none, unless the kind
+    of difference changed: the old answer was about something else. The
+    stored record comes back, which is how the phone learns of an answer it
+    does not hold itself.
+
+    409 for a workout that counts for no session: there is nothing for it to
+    differ from.
+    """
+    workout = get_owned(db, Workout, workout_id, user)
+    if workout.plan_workout_id is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Workout counts for no planned session")
+
+    now = datetime.now(timezone.utc)
+    previous = workout.plan_deviation or {}
+    same = previous.get("kind") == body.kind and previous.get("difference") == body.difference
+    kept = previous if same else {}
+    record = PlanDeviationRead(
+        kind=body.kind,
+        difference=body.difference,
+        measure=body.measure,
+        planned=round(body.planned, 1),
+        actual=round(body.actual, 1),
+        estimated=body.estimated,
+        steps_planned=body.steps_planned,
+        steps_completed=body.steps_completed,
+        session_name=body.session_name,
+        reason=kept.get("reason"),
+        note=kept.get("note"),
+        detected_at=kept.get("detected_at") or now,
+        answered_at=kept.get("answered_at"),
+    )
+    if body.reason is not None and (body.reason, body.note) != (record.reason, record.note):
+        record.reason = body.reason
+        record.note = body.note
+        record.answered_at = now
+
+    workout.plan_deviation = record.model_dump(mode="json")
+    db.commit()
+    return record
+
+
+@router.delete("/{workout_id}/plan-deviation", status_code=status.HTTP_204_NO_CONTENT)
+def clear_workout_plan_deviation(workout_id: uuid.UUID, db: DbSession, user: CurrentUser):
+    """Forget the difference noted for a workout, answer included: the phone
+    compared again and the workout now matches its session. Nothing to clear
+    is not an error."""
+    workout = get_owned(db, Workout, workout_id, user)
+    workout.plan_deviation = None
+    db.commit()
 
 
 @router.put("/{workout_id}/shoe", response_model=WorkoutList)
