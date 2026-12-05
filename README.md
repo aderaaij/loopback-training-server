@@ -744,7 +744,7 @@ node --test backend/tests/desktop_extension/relay.test.js
 
 To the people who have made the server better:
 
-- [@johnzanussi](https://github.com/johnzanussi) built a good part of the dashboard's calendar: entries marked as completed, missed or skipped ([#28](https://github.com/aderaaij/loopback-training-server/pull/28)), an icon for days with a conflict ([#29](https://github.com/aderaaij/loopback-training-server/pull/29)), the setting for the first day of the week ([#30](https://github.com/aderaaij/loopback-training-server/pull/30)) and a click on an entry to see its details ([#34](https://github.com/aderaaij/loopback-training-server/pull/34)). Also metric and imperial units on the dashboard ([#9](https://github.com/aderaaij/loopback-training-server/pull/9)) and the CARTO API key in the Docker configuration ([#8](https://github.com/aderaaij/loopback-training-server/pull/8)).
+- [@johnzanussi](https://github.com/johnzanussi) added to the dashboard's calendar: entries marked as completed, missed or skipped ([#28](https://github.com/aderaaij/loopback-training-server/pull/28)), an icon for days with a conflict ([#29](https://github.com/aderaaij/loopback-training-server/pull/29)), the setting for the first day of the week ([#30](https://github.com/aderaaij/loopback-training-server/pull/30)) and a click on an entry to see its details ([#34](https://github.com/aderaaij/loopback-training-server/pull/34)). Also metric and imperial units on the dashboard ([#9](https://github.com/aderaaij/loopback-training-server/pull/9)) and the CARTO API key in the Docker configuration ([#8](https://github.com/aderaaij/loopback-training-server/pull/8)).
 
 The [app](https://github.com/aderaaij/loopback-training-app#thanks) has its own list.
 
