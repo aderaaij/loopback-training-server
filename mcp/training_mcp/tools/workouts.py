@@ -42,7 +42,41 @@ async def get_recent_runs(
         duration, total_distance, total_energy_burned, source, plan_workout_id,
         shoe_id, shoe_confirmed, effort_score, estimated_effort_score,
         end_heart_rate, heart_rate_after_1min, heart_rate_after_2min, vo2_max,
-        created_at.
+        plan_deviation, created_at.
+
+        - plan_deviation: set when the run did not match the planned session
+          it counts for (plan_workout_id), otherwise null. The athlete's
+          phone compares the run with the session as the watch ran it, and
+          asks them why. Keys:
+            kind: "shorter" (stopped before the session was done), "longer"
+              (kept running after its last step) or "different".
+            difference: for "different" only. "structure": the run carries
+              none of the session's steps, so the intervals were not run with
+              the watch. "pace": the steps were run, most of the hard ones
+              well slower than their target.
+            measure, planned, actual: "distance" in metres or "time" in
+              seconds. planned is what the session's steps add up to; actual
+              is how much of that was done for "shorter", and the whole run
+              otherwise. estimated true means the session mixes distance and
+              time steps and was added up at this run's average pace.
+            steps_planned, steps_completed: steps of the session with repeats
+              counted out, and how many were finished. Null when the run has
+              no step records.
+            session_name: the session's name on the watch.
+            reason, note, answered_at: the athlete's answer; reason is null
+              until they give one. For "shorter": pain, ill, tired, time,
+              weather, too_hard, other. For "longer": felt_good, company,
+              route, make_up, forgot_to_stop (the extra is not training),
+              other. For "different": eased_off, pain, by_feel, terrain,
+              company, watch_trouble, did_it_anyway (they ran the session
+              without the watch's steps), other. note is their own words.
+            detected_at: when the phone first noted it.
+          Read the reason before judging the run or changing the plan: a run
+          cut short by pain or illness is a different matter from one cut
+          short for time. Null reason means not answered yet, so ask. Null
+          plan_deviation means the run matched, or was never compared (an
+          older app, or a run linked to no session); it is not proof the
+          session was followed.
 
         - shoe_id: the pair of shoes the athlete has on this workout; look it
           up in get_shoes. Null means no pair was recorded, not barefoot.
@@ -134,6 +168,10 @@ async def get_workout_detail(workout_id: str) -> dict | list:
         end_heart_rate, heart_rate_after_1min and heart_rate_after_2min give
         the heart rate recovery after the workout, and vo2_max the estimate
         Health recorded for it; see get_recent_runs for how to read them.
+
+        plan_deviation says how the run differed from its planned session
+        (shorter, longer, different) and why, in the athlete's words; null
+        when it matched. Its keys are described under get_recent_runs.
     """
     try:
         return await client.get_workout(workout_id, include_samples=False)
@@ -147,15 +185,15 @@ async def get_workout_detail(workout_id: str) -> dict | list:
 async def get_workout_context(workout_id: str) -> dict | list:
     """
     Get the server-held plan linkage for a recorded workout: the queued session
-    it fulfilled, the training plan behind that session, and any missed-workout
-    feedback filed against it.
+    it fulfilled, the training plan behind that session, any missed-workout
+    feedback filed against it, and how the run differed from the session.
 
     Args:
         workout_id: UUID of the workout (same id as get_recent_runs /
                     get_workout_detail return).
 
     Returns:
-        Object with workout_id, plan_workout_id, plan_link_manual, and three
+        Object with workout_id, plan_workout_id, plan_link_manual, and four
         nullable keys:
         - queue_item: title, description, activity_type, live status (e.g.
           "completed", "skipped"), scheduled_date, plan_id, the workout_data
@@ -163,8 +201,13 @@ async def get_workout_context(workout_id: str) -> dict | list:
         - plan: id, name, activity_type, status, start_date, end_date.
         - feedback: reason, reason_note, action (move/adjust/skip), new_date,
           scheduled_date, dismissed, created_at. Survives queue-item deletion.
+        - plan_deviation: how the run differed from the session (kind
+          shorter / longer / different, planned against actual) and the
+          athlete's reason and note. Null when the run matched. Keys as
+          under get_recent_runs. It is there even when queue_item is null
+          because the session was replaced or deleted since.
 
-        All three null (with plan_workout_id null) means an unplanned run —
+        All four null (with plan_workout_id null) means an unplanned run —
         that's normal, not an error.
 
         plan_link_manual true means the athlete linked this workout to the
@@ -176,7 +219,8 @@ async def get_workout_context(workout_id: str) -> dict | list:
 
     Useful when reviewing a completed workout: compare what was planned
     (queue_item.workout_data) against what happened, and see what the athlete
-    said about the session.
+    said about the session. plan_deviation.reason is their own account of why
+    the two differ; go by it before guessing from the figures.
     """
     try:
         return await client.get_workout_context(workout_id)
