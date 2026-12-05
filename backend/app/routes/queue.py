@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.auth import CurrentUser
 from app.database import DbSession
@@ -31,6 +31,32 @@ def _scheduled_date_from_data(workout_data: dict | None) -> datetime | None:
         return datetime.fromisoformat(raw.replace("Z", "+00:00"))
     except ValueError:
         return None
+
+
+def queue_item_for_session_id(db, user_id: uuid.UUID, session_id: uuid.UUID) -> WorkoutQueue | None:
+    """The queue item a session id from the phone stands for.
+
+    That id is the queue item's own: the app puts a session on the watch
+    under the id this server hands it, and names it again when a run counts
+    for it. An edit sent under the other id the coach can read, the one
+    inside the stored composition, used to put the session on the watch
+    under that one, and sessions edited then are still on watches. So an id
+    that names no queue item is also looked for inside the compositions. It
+    counts when exactly one of the athlete's items carries it; two is a
+    guess, and nobody is served by a guess about which session a run was.
+    """
+    item = db.get(WorkoutQueue, session_id)
+    if item is not None:
+        return item if item.user_id == user_id else None
+    carrying = db.scalars(
+        select(WorkoutQueue)
+        .where(
+            WorkoutQueue.user_id == user_id,
+            func.lower(WorkoutQueue.workout_data["id"].astext) == str(session_id),
+        )
+        .limit(2)
+    ).all()
+    return carrying[0] if len(carrying) == 1 else None
 
 
 @router.get("/pending", response_model=list[QueueItemRead])

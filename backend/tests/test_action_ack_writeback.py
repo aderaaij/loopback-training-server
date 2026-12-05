@@ -82,7 +82,8 @@ def test_edit_ack_writes_composition_back(client_a):
     aid = action(client_a, qid)
     assert client_a.delete(f"/api/workouts/actions/{aid}").status_code == 200
     item = get_item(client_a, qid)
-    assert item["workout_data"] == NEW_COMP
+    # The edit as sent, under the session's own id (test_session_inner_id.py).
+    assert item["workout_data"] == {**NEW_COMP, "id": qid}
     assert item["scheduled_date"].startswith("2026-07-22")
     # Action is gone.
     assert client_a.get("/api/workouts/actions").json() == []
