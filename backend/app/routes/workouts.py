@@ -12,7 +12,7 @@ from app.models.plan import Plan
 from app.models.queue import WorkoutQueue
 from app.models.shoe import Shoe
 from app.models.workout import Workout
-from app.routes.queue import _scheduled_date_from_data
+from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id
 from app.schemas.workout import (
     WorkoutContextQueueItem,
     WorkoutContextRead,
@@ -49,6 +49,15 @@ def _default_shoe_id(db: DbSession, user, payload: WorkoutCreate) -> uuid.UUID |
     return shoe.id if started >= shoe.created_at else None
 
 
+def _session_id(db, user, sent: uuid.UUID | None) -> uuid.UUID | None:
+    """The session an upload says a workout counts for, as the queue knows
+    it. An id that names nothing here is kept as sent, as it always was."""
+    if sent is None:
+        return None
+    item = queue_item_for_session_id(db, user.id, sent)
+    return item.id if item is not None else sent
+
+
 def _for_coach(workout: Workout, consent: ConsentScope, schema):
     """The workout as this caller may see it. Workouts are always shared, but
     VO2 max is a `body` figure: a coach-scoped read by an athlete who withholds
@@ -66,6 +75,7 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
     existing = db.get(Workout, payload.id)
     if existing and existing.user_id != user.id:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Workout id belongs to another user")
+    session_id = _session_id(db, user, payload.plan_workout_id)
     if existing:
         existing.activity_type = payload.activity_type
         existing.start_date = payload.start_date
@@ -77,7 +87,7 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
         # A link the athlete made or removed by hand outlives a re-upload,
         # which only carries the app's automatic match.
         if not existing.plan_link_manual:
-            existing.plan_workout_id = payload.plan_workout_id
+            existing.plan_workout_id = session_id
         existing.effort_score = payload.effort_score
         existing.estimated_effort_score = payload.estimated_effort_score
         existing.end_heart_rate = payload.end_heart_rate
@@ -102,7 +112,7 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
         total_distance=payload.total_distance,
         total_energy_burned=payload.total_energy_burned,
         source=payload.source,
-        plan_workout_id=payload.plan_workout_id,
+        plan_workout_id=session_id,
         effort_score=payload.effort_score,
         estimated_effort_score=payload.estimated_effort_score,
         end_heart_rate=payload.end_heart_rate,

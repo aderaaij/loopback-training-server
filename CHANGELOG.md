@@ -55,6 +55,25 @@ System screen.
 
 ### Fixed
 
+- **An edited session could come loose from its run.** A queued session has
+  its own id, and the composition stored with it carries a second one
+  inside; `list_queued_workouts` shows both. An edit the coach sent under the
+  inner id replaced nothing on the watch: it put the edited session there as
+  a second copy, under an id no queue item has. The run that fulfilled the
+  copy then showed no planned session, and the session itself stayed open
+  and came up as missed. Now an action is addressed to the id
+  the watch has the session under, whichever of the two was used (the
+  phone's last report of what is on the watch decides, and the queue item's
+  own id when there is no report), and an edit's replacement keeps that id.
+  An upload naming an inner id counts for the session that carries it, so
+  sessions edited before the fix link up when they are run. Migration
+  `f5a6b7c8d9e0` repairs the past: a workout whose session id matches no
+  queue item is pointed at the one item of the same athlete that carries the
+  id, and that session is marked completed at the workout's end. It leaves
+  alone every case with more than one candidate. A watch is not tidied:
+  where the bug left a session there twice, delete the copy that is not
+  wanted with `delete_scheduled_workout`.
+
 - **The README's restore steps work on a server that holds data.** The one
   command it gave loads a dump into the database as it is, which only works
   when the database is empty: loaded into one with data in it, nearly every

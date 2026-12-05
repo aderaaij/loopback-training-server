@@ -6,12 +6,63 @@ from sqlalchemy import select
 from app.auth import CurrentUser
 from app.database import DbSession
 from app.models.action import WorkoutAction
+from app.models.inventory import WorkoutInventory
 from app.models.queue import WorkoutQueue
-from app.routes.queue import _scheduled_date_from_data
+from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id
 from app.schemas.action import ActionCreate, ActionRead
 from app.tenancy import get_owned
 
 router = APIRouter()
+
+
+def _inner_id(item: WorkoutQueue) -> uuid.UUID | None:
+    raw = (item.workout_data or {}).get("id")
+    try:
+        return uuid.UUID(str(raw)) if raw else None
+    except ValueError:
+        return None
+
+
+def _id_on_watch(db, user, sent: uuid.UUID) -> uuid.UUID:
+    """The id the watch has a session under, for an action that names the
+    session by either of the two ids the coach can read.
+
+    A queue item has its own id, and its composition carries another one
+    inside. The app schedules a session under the first, and takes an
+    action's workout id at its word: an edit sent under the inner id removed
+    nothing, and put a second copy of the session on the watch under an id
+    no queue item has. The run that fulfilled it then counted for nothing
+    and the session read as missed.
+
+    So the id is settled here. Whichever of the two the phone last reported
+    on the watch is the one; sessions edited before this was fixed are there
+    under the inner id. With both reported, the action goes where it was
+    sent. With neither (nothing reported yet), it is the queue item's own,
+    which is where a session is put.
+    """
+    item = queue_item_for_session_id(db, user.id, sent)
+    if item is None:
+        return sent
+    ids = {item.id, _inner_id(item) or item.id}
+    reported = set(
+        db.scalars(
+            select(WorkoutInventory.id).where(WorkoutInventory.user_id == user.id, WorkoutInventory.id.in_(ids))
+        ).all()
+    )
+    if len(reported) == 1:
+        return reported.pop()
+    if sent in reported:
+        return sent
+    return item.id
+
+
+def _new_action(db, user, payload: ActionCreate) -> WorkoutAction:
+    """The action, addressed to the id the watch has, with an edit's
+    replacement under that same id: the app schedules a composition under
+    the composition's own, so the two must not differ."""
+    target = _id_on_watch(db, user, payload.workout_id)
+    composition = None if payload.composition is None else {**payload.composition, "id": str(target)}
+    return WorkoutAction(user_id=user.id, workout_id=target, action=payload.action, composition=composition)
 
 
 @router.get("", response_model=list[ActionRead])
@@ -22,12 +73,7 @@ def get_pending_actions(db: DbSession, user: CurrentUser):
 
 @router.post("", response_model=ActionRead, status_code=status.HTTP_201_CREATED)
 def create_action(payload: ActionCreate, db: DbSession, user: CurrentUser):
-    action = WorkoutAction(
-        user_id=user.id,
-        workout_id=payload.workout_id,
-        action=payload.action,
-        composition=payload.composition,
-    )
+    action = _new_action(db, user, payload)
     db.add(action)
     db.commit()
     db.refresh(action)
@@ -38,12 +84,7 @@ def create_action(payload: ActionCreate, db: DbSession, user: CurrentUser):
 def create_actions_batch(payload: list[ActionCreate], db: DbSession, user: CurrentUser):
     actions = []
     for item in payload:
-        action = WorkoutAction(
-            user_id=user.id,
-            workout_id=item.workout_id,
-            action=item.action,
-            composition=item.composition,
-        )
+        action = _new_action(db, user, item)
         db.add(action)
         actions.append(action)
     db.commit()
@@ -58,8 +99,10 @@ def acknowledge_action(action_id: uuid.UUID, db: DbSession, user: CurrentUser):
     # The app acks an action only after applying it on the watch — mirror the
     # confirmed change onto the queue item so validation, /context, and future
     # edits don't keep reading pre-action state.
-    item = db.get(WorkoutQueue, action.workout_id)
-    if item is not None and item.user_id == user.id:
+    # By the id the watch has it under, which is not always the queue
+    # item's own (see _id_on_watch).
+    item = queue_item_for_session_id(db, user.id, action.workout_id)
+    if item is not None:
         if action.action == "edit" and action.composition is not None:
             # `title` is a column, `displayName` a key inside workout_data —
             # writing only the blob left the list title describing the *old*
