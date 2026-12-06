@@ -151,6 +151,17 @@ async def run_scheduler() -> None:
             logger.exception("backup (scheduled) failed unexpectedly")
 
 
+def _has_revision(script, revision: str) -> bool:
+    """Whether this version's migrations include `revision`. False for the
+    revision of a database that a newer version has migrated."""
+    from alembic.util.exc import CommandError
+
+    try:
+        return script.get_revision(revision) is not None
+    except CommandError:
+        return False
+
+
 def pre_migrate() -> None:
     """Dump before pending migrations run. Warn-don't-block: never raises."""
     settings = get_settings()
@@ -177,9 +188,24 @@ def pre_migrate() -> None:
             engine.dispose()
 
         cfg = Config(str(Path(__file__).resolve().parent.parent / "alembic.ini"))
-        head = ScriptDirectory.from_config(cfg).get_current_head()
+        script = ScriptDirectory.from_config(cfg)
+        head = script.get_current_head()
         if current == head:
             print("pre-migration backup: skipped (schema already at head)")
+            return
+        if current is not None and not _has_revision(script, current):
+            # The database is ahead of this version, not behind it: nothing is
+            # about to migrate, the migration step after this one refuses the
+            # database and the container restarts. A dump here would be taken
+            # at every one of those restarts, each a copy of the newer
+            # database under a "premigrate" name, and each pruning the oldest
+            # dump, until the one from before the upgrade is gone.
+            print(
+                f"pre-migration backup: skipped (the database is at revision {current}, which this version "
+                "does not have: a newer version of the server changed it, and this one cannot start on it. "
+                "Set IMAGE_TAG to that newer version again, or restore the backup from before the upgrade: "
+                'README "Releases & upgrading")'
+            )
             return
         path = run_backup(f"pre-migrate {current} -> {head}", tag="premigrate")
         print(f"pre-migration backup: {path.name} ({current} -> {head})")

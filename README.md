@@ -252,7 +252,7 @@ docker compose pull && docker compose up -d
 
 Database migrations run automatically on startup, and an upgrade with pending migrations dumps the database first (see [Backups](#backups)). The running version is reported by `GET /api/health` and on the admin **System** screen. Versioning is semantic, with the usual 0.x caveat: **breaking changes bump the minor version** until 1.0, so `0.1 → 0.2` deserves a changelog read while `0.1.x → 0.1.y` is always safe.
 
-Going back is not the same as upgrading in reverse. After a release that changed the database, an older version refuses to start on it (the log says it cannot locate a revision), so setting `IMAGE_TAG` back is not enough: the backup from before the upgrade has to go back as well. Set `IMAGE_TAG` to the older version, then follow the restore steps under [Backups](#backups) with the dump the upgrade made, the `…-premigrate.sql.gz` file with the time of the upgrade in its name. Their last line starts the server on the version you set. Do not leave an older version running on the newer database in the meantime: it restarts over and over, and every restart writes another `-premigrate` dump, of the newer database, which pushes your older dumps out once there are more than `BACKUP_KEEP`.
+Going back is not the same as upgrading in reverse. After a release that changed the database, an older version refuses to start on it (the log says it cannot locate a revision), so setting `IMAGE_TAG` back is not enough: the backup from before the upgrade has to go back as well. Set `IMAGE_TAG` to the older version, then follow the restore steps under [Backups](#backups) with the dump the upgrade made, the `…-premigrate.sql.gz` file with the time of the upgrade in its name. Their last line starts the server on the version you set. Do not leave an older version running on the newer database in the meantime: it cannot start, and restarts over and over. Versions up to 0.1.38 also write another `-premigrate` dump at every one of those restarts, of the newer database, which pushes your older dumps out once there are more than `BACKUP_KEEP`; later versions say in the log what is wrong and take no dump.
 
 ## Configuration
 
@@ -364,6 +364,8 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 | `GET` | `/api/workouts/{id}/splits` | Get per-split breakdown |
 | `GET` | `/api/workouts/{id}/heartrate` | Get heart rate samples |
 | `PUT` | `/api/workouts/{id}/shoe` | Assign a pair of shoes to a workout (`{"shoeId": null}` takes it off) |
+| `PUT` | `/api/workouts/{id}/plan-deviation` | Record how a workout differed from its planned session (`kind`, `measure`, `planned`, `actual`) and the athlete's `reason` and `note`; sent by the phone app |
+| `DELETE` | `/api/workouts/{id}/plan-deviation` | Forget that record (the workout matches its session after all) |
 | `DELETE` | `/api/workouts/{id}` | Delete a workout |
 | `GET` | `/api/shoes` | List pairs of shoes with their mileage (meters), in use first |
 | `POST` | `/api/shoes` | Add a pair (`name`, `startDistance`, `targetDistance`, `isDefault`) |

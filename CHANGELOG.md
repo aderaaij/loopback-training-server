@@ -22,6 +22,39 @@ System screen.
   the range holds fewer than two readings. Frontend only; the API already returns
   the field.
 
+### Fixed
+
+- **An older version no longer fills the backup directory when it is started
+  on a newer database.** Going back a version without restoring leaves the
+  older one unable to start, and Docker restarts it over and over. At every
+  start it took a "pre-migration" dump, because the database's revision was
+  not its own: on a test server, seven in thirteen seconds, each a copy of
+  the newer database under a `-premigrate` name. Each also pruned the oldest
+  dump beyond `BACKUP_KEEP`, so in time the real dump from before the upgrade
+  was gone, and with it the way back. The server now takes that dump only
+  when the database is behind it, and when the database is ahead it says so
+  in the log, with what to do. This helps when going back *to* a version
+  that has the fix; versions up to 0.1.38 behave as before.
+
+## [0.1.38] — 2026-12-06
+
+### Added
+
+- **The coach sees why a run did not match the plan.** A run that was cut
+  short, carried on after the session's last step, or was run without the
+  planned intervals now carries a `plan_deviation` on the workout: how it
+  differed (`shorter`, `longer`, `different`), planned against actual, and
+  the athlete's own reason and note. The phone app compares the run with the
+  session as the watch ran it and asks the athlete afterwards; the server
+  keeps both. The coach reads it in `get_recent_runs`, `get_workout_detail`
+  and `get_workout_context` without an extra call, and the dashboard shows it
+  on a workout's planned-session card. New: `PUT` and
+  `DELETE /api/workouts/{id}/plan-deviation` for the app, and a nullable
+  `plan_deviation` on the workout list, detail and context responses. It is
+  cleared when a workout is linked to another session or to none. Needs an
+  app build that sends it; older builds change nothing. Migration
+  `e4f5a6b7c8d9` adds one nullable column.
+
 ## [0.1.37] — 2026-12-05
 
 ### Added

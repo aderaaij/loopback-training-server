@@ -336,7 +336,9 @@ function Vo2Chart({ days }: { days: HealthMetricsDay[] }) {
   const H = 150
   const line = linePath(values, { w: W, h: H, pad: 0.25, connectGaps: true })
   const last = present[present.length - 1]
-  const change = last - present[0]
+  // Round first, then take the sign: -0.04 must not print "−0.0".
+  const change = Math.round((last - present[0]) * 10) / 10
+  const changeText = change === 0 ? '0.0' : `${change > 0 ? '+' : '−'}${Math.abs(change).toFixed(1)}`
   const px = (i: number) => (days.length > 1 ? (i * W) / (days.length - 1) : W / 2)
 
   return (
@@ -344,8 +346,7 @@ function Vo2Chart({ days }: { days: HealthMetricsDay[] }) {
       <div className="chart-head">
         <SectionLabel>VO2 max</SectionLabel>
         <span className="mono-meta">
-          {last.toFixed(1)} · {change >= 0 ? '+' : '−'}
-          {Math.abs(change).toFixed(1)}
+          {last.toFixed(1)} · {changeText}
         </span>
       </div>
       <div className="chart-hover" {...hover.bind}>
