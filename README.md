@@ -364,6 +364,8 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 | `GET` | `/api/workouts/{id}/splits` | Get per-split breakdown |
 | `GET` | `/api/workouts/{id}/heartrate` | Get heart rate samples |
 | `PUT` | `/api/workouts/{id}/shoe` | Assign a pair of shoes to a workout (`{"shoeId": null}` takes it off) |
+| `PUT` | `/api/workouts/{id}/plan-deviation` | Record how a workout differed from its planned session (`kind`, `measure`, `planned`, `actual`) and the athlete's `reason` and `note`; sent by the phone app |
+| `DELETE` | `/api/workouts/{id}/plan-deviation` | Forget that record (the workout matches its session after all) |
 | `DELETE` | `/api/workouts/{id}` | Delete a workout |
 | `GET` | `/api/shoes` | List pairs of shoes with their mileage (meters), in use first |
 | `POST` | `/api/shoes` | Add a pair (`name`, `startDistance`, `targetDistance`, `isDefault`) |
@@ -739,6 +741,16 @@ node --test backend/tests/desktop_extension/relay.test.js
         ├── tools/              # MCP tool definitions
         └── services/           # API client
 ```
+
+## Thanks
+
+To the people who have made the server better:
+
+- [@johnzanussi](https://github.com/johnzanussi) added to the dashboard's calendar: entries marked as completed, missed or skipped ([#28](https://github.com/aderaaij/loopback-training-server/pull/28)), an icon for days with a conflict ([#29](https://github.com/aderaaij/loopback-training-server/pull/29)), the setting for the first day of the week ([#30](https://github.com/aderaaij/loopback-training-server/pull/30)) and a click on an entry to see its details ([#34](https://github.com/aderaaij/loopback-training-server/pull/34)). Also metric and imperial units on the dashboard ([#9](https://github.com/aderaaij/loopback-training-server/pull/9)) and the CARTO API key in the Docker configuration ([#8](https://github.com/aderaaij/loopback-training-server/pull/8)).
+
+The [app](https://github.com/aderaaij/loopback-training-app#thanks) has its own list.
+
+A bug report or an idea is as welcome as code: [open an issue](https://github.com/aderaaij/loopback-training-server/issues), or see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

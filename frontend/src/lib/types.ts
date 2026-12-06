@@ -187,8 +187,29 @@ export interface WorkoutListItem {
   plan_workout_id: string | null
   effort_score: number | null
   estimated_effort_score: number | null
+  /** Set when the run did not match the session it counts for. */
+  plan_deviation?: PlanDeviation | null
   created_at: string
   updated_at: string
+}
+
+/** How a run differed from its planned session, as the phone worked it out,
+ *  and what the athlete said about it. `planned` and `actual` are metres for
+ *  the "distance" measure and seconds for "time". */
+export interface PlanDeviation {
+  kind: string // shorter | longer | different
+  difference: string | null // for "different": structure | pace
+  measure: string // distance | time
+  planned: number
+  actual: number
+  estimated: boolean
+  steps_planned: number | null
+  steps_completed: number | null
+  session_name: string | null
+  reason: string | null // null until the athlete answers
+  note: string | null
+  detected_at: string
+  answered_at: string | null
 }
 
 export interface WorkoutRead extends WorkoutListItem {
@@ -204,6 +225,7 @@ export interface WorkoutContext {
   queue_item: WorkoutContextQueueItem | null
   plan: WorkoutContextPlan | null
   feedback: WorkoutContextFeedback | null
+  plan_deviation?: PlanDeviation | null
 }
 
 export interface WorkoutContextQueueItem {

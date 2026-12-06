@@ -43,6 +43,7 @@ import {
 } from '../lib/queries'
 import type {
   CompositionStep,
+  PlanDeviation,
   RoutePoint,
   TimedSample,
   WorkoutComposition,
@@ -295,11 +296,41 @@ const FEEDBACK_ACTION_LABEL: Record<string, string> = {
   adjust: 'Adjusted',
 }
 
-function PlanLinkCard({ context }: { context: WorkoutContext }) {
+/** The words the phone app sends for why a run differed from its session. */
+const DEVIATION_REASON_LABEL: Record<string, string> = {
+  pain: 'Pain or injury',
+  ill: 'Felt ill',
+  tired: 'Tired',
+  time: 'Ran out of time',
+  weather: 'Weather',
+  too_hard: 'Too hard',
+  felt_good: 'Felt good',
+  company: 'Ran with others',
+  route: 'Route was longer',
+  make_up: 'Making up for a missed run',
+  forgot_to_stop: 'Forgot to stop the watch',
+  eased_off: 'Eased off',
+  by_feel: 'Ran by feel',
+  terrain: 'Terrain or route',
+  watch_trouble: 'Watch trouble',
+  did_it_anyway: "Did it without the watch's steps",
+  other: 'Other',
+}
+
+function deviationSummary(d: PlanDeviation, units: Units): string {
+  const amount = (v: number) => (d.measure === 'distance' ? fmtDistance(v, units) : fmtDuration(v))
+  const approx = d.estimated ? 'about ' : ''
+  if (d.kind === 'shorter') return `Shorter than planned: ${amount(d.actual)} of ${approx}${amount(d.planned)}`
+  if (d.kind === 'longer') return `Longer than planned: ${amount(d.actual)}, planned ${approx}${amount(d.planned)}`
+  return d.difference === 'pace' ? 'Most paced steps run slower than their target' : 'Run without the planned steps'
+}
+
+function PlanLinkCard({ context, units }: { context: WorkoutContext; units: Units }) {
   const qi = context.queue_item
   const fb = context.feedback
   const plan = context.plan
-  if (!qi && !fb) return null
+  const deviation = context.plan_deviation
+  if (!qi && !fb && !deviation) return null
 
   return (
     <div className="chart-card" style={{ background: 'var(--card)' }}>
@@ -331,6 +362,16 @@ function PlanLinkCard({ context }: { context: WorkoutContext }) {
           {FEEDBACK_ACTION_LABEL[fb.action] ?? fb.action} — {fb.reason}
           {fb.reason_note ? ` · ${fb.reason_note}` : ''}
           {fb.new_date ? ` → ${fmtDayYear(fb.new_date)}` : ''}
+        </div>
+      )}
+      {deviation && (
+        <div style={{ fontSize: 13, marginTop: qi || fb ? 10 : 4, lineHeight: 1.5 }}>
+          <div style={{ color: 'var(--amber)' }}>{deviationSummary(deviation, units)}</div>
+          <div style={{ color: 'var(--muted)' }}>
+            {deviation.reason
+              ? `${DEVIATION_REASON_LABEL[deviation.reason] ?? deviation.reason}${deviation.note ? ` · ${deviation.note}` : ''}`
+              : 'No reason given yet'}
+          </div>
         </div>
       )}
     </div>
@@ -562,7 +603,7 @@ export function WorkoutDetail() {
         </div>
       )}
 
-      {context && <PlanLinkCard context={context} />}
+      {context && <PlanLinkCard context={context} units={units} />}
 
       {queueItem?.workout_data && (
         <PlannedVsActual

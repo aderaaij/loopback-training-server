@@ -1,8 +1,8 @@
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 _KNOWN_FIELDS = {
@@ -48,6 +48,77 @@ class WorkoutCreate(BaseModel):
         return values
 
 
+class PlanDeviationRead(BaseModel):
+    """How a workout differed from the session it counts for, and what the
+    athlete said about it. Stored as is in `workout.plan_deviation`.
+
+    `planned` and `actual` are metres when `measure` is "distance" and seconds
+    when it is "time". `planned` is what the session's steps add up to.
+    `actual` is how much of that was done for a run that came up short, and
+    the whole run for the other kinds.
+    """
+
+    kind: str  # shorter | longer | different
+    # For "different" only: "structure" (the run has none of the session's
+    # steps) or "pace" (the steps were run, the hard ones well under target).
+    difference: str | None = None
+    measure: str  # distance | time
+    planned: float
+    actual: float
+    # The session mixes distance and time steps, so its distance steps were
+    # turned into time at this run's average pace.
+    estimated: bool = False
+    # Steps of the session, repeats counted out, and how many were finished.
+    # Null when the workout carries no record of steps.
+    steps_planned: int | None = None
+    steps_completed: int | None = None
+    session_name: str | None = None
+    # The athlete's answer. Null until they have given one.
+    reason: str | None = None
+    note: str | None = None
+    detected_at: datetime
+    answered_at: datetime | None = None
+
+
+class PlanDeviationUpdate(BaseModel):
+    """Body of PUT /api/workouts/{id}/plan-deviation, sent by the phone.
+
+    The comparison is always sent whole. `reason` and `note` are the
+    athlete's answer and are sent once there is one; left out, an answer
+    already stored stays.
+    """
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    kind: Literal["shorter", "longer", "different"]
+    difference: Literal["structure", "pace"] | None = None
+    measure: Literal["distance", "time"]
+    planned: float = Field(gt=0)
+    actual: float = Field(ge=0)
+    estimated: bool = False
+    steps_planned: int | None = Field(default=None, alias="stepsPlanned", ge=0)
+    steps_completed: int | None = Field(default=None, alias="stepsCompleted", ge=0)
+    session_name: str | None = Field(default=None, alias="sessionName", max_length=200)
+    # A short word the app chooses ("pain", "felt_good"). Not a closed list
+    # here, so the app can add one without a server release.
+    reason: str | None = Field(default=None, pattern=r"^[a-z][a-z_]{0,39}$")
+    note: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("note")
+    @classmethod
+    def blank_note_is_none(cls, value: str | None) -> str | None:
+        value = value.strip() if value else None
+        return value or None
+
+    @model_validator(mode="after")
+    def check_shape(self):
+        if (self.kind == "different") != (self.difference is not None):
+            raise ValueError("difference goes with kind \"different\", and only with it")
+        if self.note is not None and self.reason is None:
+            raise ValueError("a note needs a reason")
+        return self
+
+
 class WorkoutRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -69,6 +140,7 @@ class WorkoutRead(BaseModel):
     heart_rate_after_1min: float | None = None
     heart_rate_after_2min: float | None = None
     vo2_max: float | None = None
+    plan_deviation: PlanDeviationRead | None = None
     data: dict
     created_at: datetime
     updated_at: datetime
@@ -95,6 +167,7 @@ class WorkoutList(BaseModel):
     heart_rate_after_1min: float | None = None
     heart_rate_after_2min: float | None = None
     vo2_max: float | None = None
+    plan_deviation: PlanDeviationRead | None = None
     created_at: datetime
 
 
@@ -164,6 +237,9 @@ class WorkoutContextRead(BaseModel):
     queue_item: WorkoutContextQueueItem | None
     plan: WorkoutContextPlan | None
     feedback: WorkoutContextFeedback | None
+    # How the workout differed from this session, and the athlete's reason.
+    # Null when it matched, or was never compared.
+    plan_deviation: PlanDeviationRead | None = None
 
 
 class WorkoutSummary(BaseModel):

@@ -51,7 +51,9 @@ async def list_queued_workouts(
     List all queued workouts, including ones already synced to Apple Watch.
 
     Use this to find the UUID of a workout that has been synced, so you can
-    issue edit or delete actions against it.
+    issue edit or delete actions against it. That UUID is the item's own
+    `id`. The `id` inside its `workout_data` is a different one and not the
+    session's.
 
     Args:
         status: Optional filter — "pending", "fetched", "synced",
