@@ -33,6 +33,10 @@ def backup_settings(engine, tmp_path, monkeypatch):
                 "database_url": _swap_db(get_settings().db_uri, TEST_DB_NAME),
                 "db_host": None,
                 "backup_dir": str(tmp_path),
+                # Whatever the machine running the tests has in its
+                # environment: a BACKUP_ENABLED=false there would make
+                # pre_migrate skip before it looks at the database.
+                "backup_enabled": True,
                 **over,
             }
         )
