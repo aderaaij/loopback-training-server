@@ -364,6 +364,8 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 | `GET` | `/api/workouts/{id}/splits` | Get per-split breakdown |
 | `GET` | `/api/workouts/{id}/heartrate` | Get heart rate samples |
 | `PUT` | `/api/workouts/{id}/shoe` | Assign a pair of shoes to a workout (`{"shoeId": null}` takes it off) |
+| `PUT` | `/api/workouts/{id}/plan-deviation` | Record how a workout differed from its planned session (`kind`, `measure`, `planned`, `actual`) and the athlete's `reason` and `note`; sent by the phone app |
+| `DELETE` | `/api/workouts/{id}/plan-deviation` | Forget that record (the workout matches its session after all) |
 | `DELETE` | `/api/workouts/{id}` | Delete a workout |
 | `GET` | `/api/shoes` | List pairs of shoes with their mileage (meters), in use first |
 | `POST` | `/api/shoes` | Add a pair (`name`, `startDistance`, `targetDistance`, `isDefault`) |

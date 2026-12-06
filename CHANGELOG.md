@@ -10,6 +10,25 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Added
+
+- **The coach sees why a run did not match the plan.** A run that was cut
+  short, carried on after the session's last step, or was run without the
+  planned intervals now carries a `plan_deviation` on the workout: how it
+  differed (`shorter`, `longer`, `different`), planned against actual, and
+  the athlete's own reason and note. The phone app compares the run with the
+  session as the watch ran it and asks the athlete afterwards; the server
+  keeps both. The coach reads it in `get_recent_runs`, `get_workout_detail`
+  and `get_workout_context` without an extra call, and the dashboard shows it
+  on a workout's planned-session card. New: `PUT` and
+  `DELETE /api/workouts/{id}/plan-deviation` for the app, and a nullable
+  `plan_deviation` on the workout list, detail and context responses. It is
+  cleared when a workout is linked to another session or to none. Needs an
+  app build that sends it; older builds change nothing. Migration
+  `e4f5a6b7c8d9` adds one nullable column.
+
 ## [0.1.37] — 2026-12-05
 
 ### Added
