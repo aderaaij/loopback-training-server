@@ -10,6 +10,22 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Fixed
+
+- **An older version no longer fills the backup directory when it is started
+  on a newer database.** Going back a version without restoring leaves the
+  older one unable to start, and Docker restarts it over and over. At every
+  start it took a "pre-migration" dump, because the database's revision was
+  not its own: on a test server, seven in thirteen seconds, each a copy of
+  the newer database under a `-premigrate` name. Each also pruned the oldest
+  dump beyond `BACKUP_KEEP`, so in time the real dump from before the upgrade
+  was gone, and with it the way back. The server now takes that dump only
+  when the database is behind it, and when the database is ahead it says so
+  in the log, with what to do. This helps when going back *to* a version
+  that has the fix; versions up to 0.1.38 behave as before.
+
 ## [0.1.38] — 2026-12-06
 
 ### Added
