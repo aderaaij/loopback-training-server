@@ -8,6 +8,14 @@ import { useAuth } from '../lib/auth'
 import { clientLabel, fmtDayYear, relTime } from '../lib/format'
 import { useChangePassword, useLiveness, useMe, useMintToken, useRevokeToken } from '../lib/queries'
 import type { ApiTokenInfo } from '../lib/types'
+import {
+  LANGUAGE_CHOICES,
+  LANGUAGE_NAMES,
+  type LanguageChoice,
+  setLanguageChoice,
+  t,
+  useLanguageChoice,
+} from '../lib/language'
 import { UNITS, type Units, setUnits, useUnits } from '../lib/units'
 import { WEEK_STARTS, type WeekStart, setWeekStart, useWeekStart } from '../lib/weekStart'
 import '../styles/settings.css'
@@ -265,6 +273,9 @@ export function Settings() {
   const revoke = useRevokeToken()
   const units = useUnits()
   const weekStart = useWeekStart()
+  const languageChoice = useLanguageChoice()
+  // Built while rendering, not at module scope: "Automatic" is itself translated.
+  const languageLabels: Record<LanguageChoice, string> = { auto: t('Automatic'), ...LANGUAGE_NAMES }
   const [revoking, setRevoking] = useState<ApiTokenInfo | null>(null)
   const [confirmLogout, setConfirmLogout] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
@@ -328,6 +339,26 @@ export function Settings() {
           </div>
         </div>
         <PreferenceToggle values={WEEK_STARTS} labels={WEEK_START_LABELS} value={weekStart} onChange={setWeekStart} />
+      </div>
+
+      <div style={{ marginBottom: 12 }}>
+        <SectionLabel>{t('Language')}</SectionLabel>
+      </div>
+      <div className="profile-card">
+        <div style={{ flex: 1, minWidth: 160 }}>
+          <div className="display" style={{ fontSize: 16, fontWeight: 600 }}>
+            {t('Dashboard language')}
+          </div>
+          <div className="mono-meta" style={{ marginTop: 3 }}>
+            {t('kept in this browser · the phone app follows iOS')}
+          </div>
+        </div>
+        <PreferenceToggle
+          values={LANGUAGE_CHOICES}
+          labels={languageLabels}
+          value={languageChoice}
+          onChange={setLanguageChoice}
+        />
       </div>
 
       {/* The same two cards a new account is shown on its first page (Welcome.tsx). */}

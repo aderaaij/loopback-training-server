@@ -1,3 +1,4 @@
+import { currentLocale, t } from './language'
 import type { Units } from './units'
 import type { WeekStart } from './weekStart'
 
@@ -5,13 +6,52 @@ import type { WeekStart } from './weekStart'
  * Formatting helpers. Backend units: duration seconds, distance meters, pace
  * seconds-per-km, weight kg, energy kcal. The API stays metric; the helpers
  * below that take `units` convert for display only.
+ *
+ * Numbers and the names of months and weekdays follow the dashboard's language
+ * (lib/language.ts) through `Intl`. The layout of a date stays ours: `Intl`
+ * only supplies the names, so "30 JUN" does not become "30/06".
  */
 
 const M_PER_MI = 1609.344
 const LB_PER_KG = 2.2046226218
 
-const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
-const DOWS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
+// Building an Intl formatter is slow next to using one, and charts format hundreds of labels.
+const numberFormats = new Map<string, Intl.NumberFormat>()
+const nameFormats = new Map<string, Intl.DateTimeFormat>()
+
+/**
+ * A number in the dashboard's language: "5.25" or "5,25". No thousands
+ * separator unless asked for, as `toFixed` had none.
+ */
+export function fmtNumber(value: number, digits = 0, grouping = false): string {
+  const key = `${currentLocale()}:${digits}:${grouping}`
+  let format = numberFormats.get(key)
+  if (!format) {
+    format = new Intl.NumberFormat(currentLocale(), {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+      useGrouping: grouping,
+    })
+    numberFormats.set(key, format)
+  }
+  return format.format(value)
+}
+
+/**
+ * Three-letter upper-case name from `Intl`: "JUN", "THU", and in Portuguese
+ * "JUN", "QUI". Cut to three because some languages have no short form of
+ * their own ("quinta").
+ */
+function shortName(d: Date, part: 'month' | 'weekday'): string {
+  const locale = currentLocale()
+  const key = `${locale}:${part}`
+  let format = nameFormats.get(key)
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { [part]: 'short' })
+    nameFormats.set(key, format)
+  }
+  return format.format(d).replace('.', '').slice(0, 3).toLocaleUpperCase(locale)
+}
 
 export function fmtDuration(seconds: number | null | undefined): string {
   if (seconds == null || !Number.isFinite(seconds)) return '—'
@@ -58,7 +98,7 @@ export const distanceShortUnit = (units: Units) => (units === 'imperial' ? ' mi'
 
 export function fmtDistance(meters: number | null | undefined, units: Units, digits = 2): string {
   if (meters == null || !Number.isFinite(meters)) return '—'
-  return `${distanceValue(meters, units).toFixed(digits)} ${distanceUnit(units)}`
+  return `${fmtNumber(distanceValue(meters, units), digits)} ${distanceUnit(units)}`
 }
 
 /** km or mi → meters; null for anything else (meters included, which callers keep as is). */
@@ -103,7 +143,7 @@ export function weightValue(kg: number, units: Units): number {
 
 export function fmtWeight(kg: number | null | undefined, units: Units, digits = 1): string {
   if (kg == null || !Number.isFinite(kg)) return '—'
-  return `${weightValue(kg, units).toFixed(digits)} ${weightUnit(units)}`
+  return `${fmtNumber(weightValue(kg, units), digits)} ${weightUnit(units)}`
 }
 
 /** Pace from seconds-per-km → "6:29" per km, or per mile when imperial. */
@@ -128,7 +168,7 @@ export function paceOf(durationSec: number | null | undefined, meters: number | 
 
 export function fmtKcal(kcal: number | null | undefined): string {
   if (kcal == null || !Number.isFinite(kcal)) return '—'
-  return `${Math.round(kcal).toLocaleString('en-US')} kcal`
+  return `${fmtNumber(Math.round(kcal), 0, true)} kcal`
 }
 
 /** "30 JUN" style. */
@@ -136,7 +176,7 @@ export function fmtDay(iso: string | null | undefined): string {
   if (!iso) return '—'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}`
+  return `${d.getDate()} ${shortName(d, 'month')}`
 }
 
 /** "30 JUN 2026" style. */
@@ -144,7 +184,7 @@ export function fmtDayYear(iso: string | null | undefined): string {
   if (!iso) return '—'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
+  return `${d.getDate()} ${shortName(d, 'month')} ${d.getFullYear()}`
 }
 
 /** "THU 2 JUL · 07:00" style. */
@@ -152,10 +192,9 @@ export function fmtDowDayTime(iso: string | null | undefined): string {
   if (!iso) return '—'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
-  const dow = DOWS[(d.getDay() + 6) % 7]
   const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
   const time = d.getHours() === 0 && d.getMinutes() === 0 ? '' : ` · ${hm}`
-  return `${dow} ${d.getDate()} ${MONTHS[d.getMonth()]}${time}`
+  return `${shortName(d, 'weekday')} ${d.getDate()} ${shortName(d, 'month')}${time}`
 }
 
 export function fmtTime(iso: string | null | undefined): string {
@@ -166,16 +205,16 @@ export function fmtTime(iso: string | null | undefined): string {
 }
 
 export function relTime(iso: string | null | undefined): string {
-  if (!iso) return 'never'
+  if (!iso) return t('never')
   const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return 'never'
+  if (Number.isNaN(d.getTime())) return t('never')
   const mins = Math.floor((Date.now() - d.getTime()) / 60000)
-  if (mins < 1) return 'now'
-  if (mins < 60) return `${mins}m ago`
+  if (mins < 1) return t('now')
+  if (mins < 60) return t('{n}m ago', { n: mins })
   const hours = Math.floor(mins / 60)
-  if (hours < 24) return `${hours}h ago`
+  if (hours < 24) return t('{n}h ago', { n: hours })
   const days = Math.floor(hours / 24)
-  if (days < 30) return `${days}d ago`
+  if (days < 30) return t('{n}d ago', { n: days })
   return fmtDay(iso)
 }
 
@@ -199,7 +238,7 @@ export function fmtBytes(n: number | null | undefined): string {
     v /= 1024
     i++
   } while (v >= 1024 && i < units.length - 1)
-  return `${v >= 100 ? Math.round(v) : v.toFixed(1)} ${units[i]}`
+  return `${v >= 100 ? Math.round(v) : fmtNumber(v, 1)} ${units[i]}`
 }
 
 /** Local YYYY-MM-DD (calendar math must not go through UTC). */

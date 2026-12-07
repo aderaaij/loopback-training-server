@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { Layout } from './components/Layout'
 import { PageHeaderProvider } from './components/PageHeader'
 import { AuthProvider, useAuth } from './lib/auth'
+import { useLanguage } from './lib/language'
 import { Calendar } from './screens/Calendar'
 import { Health } from './screens/Health'
 import { Join } from './screens/Join'
@@ -43,11 +44,15 @@ function AthleteOnly() {
 }
 
 export default function App() {
+  // Keyed by the language, so every screen starts over when it changes: t() is
+  // a plain function, and nothing else would re-render what was already drawn
+  // (lib/language.ts has the reasoning).
+  const language = useLanguage()
   return (
     <AuthProvider>
       <PageHeaderProvider>
         <BrowserRouter>
-          <Routes>
+          <Routes key={language}>
             <Route path="/login" element={<Login />} />
             {/* The page behind an invitation link: whoever opens it has no account yet. */}
             <Route path="/join" element={<Join />} />
