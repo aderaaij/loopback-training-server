@@ -10,7 +10,7 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
-## [0.1.39] — 2026-12-06
+## [Unreleased]
 
 ### Added
 
@@ -21,6 +21,14 @@ System screen.
   dropping to zero, and hover snaps to the nearest one. The chart is left out when
   the range holds fewer than two readings. Frontend only; the API already returns
   the field.
+
+### Fixed
+
+- **The Weight chart's fill stays under its line.** When the selected range did
+  not start or end on a weigh-in, the fill ran on to the bottom corners of the
+  chart, past both ends of the line.
+
+## [0.1.39] — 2026-12-06
 
 ### Fixed
 
