@@ -143,9 +143,14 @@ export function linePath(
   return { path, min, max }
 }
 
+/** Close a `linePath` down to the baseline under the line's own first and
+ *  last points, so a series that starts or stops short of the chart's edges
+ *  (sparse readings) fills only beneath itself, not out to the corners. */
 export function areaFromLine(path: string, w: number, h: number): string {
   if (!path) return ''
-  return `${path} L${w} ${h} L0 ${h} Z`
+  const xs = [...path.matchAll(/[ML]\s*(-?\d+(?:\.\d+)?)\s/g)].map((m) => m[1])
+  if (xs.length === 0) return `${path} L${w} ${h} L0 ${h} Z`
+  return `${path} L${xs[xs.length - 1]} ${h} L${xs[0]} ${h} Z`
 }
 
 export function GridLines({ w, h, rows = 3 }: { w: number; h: number; rows?: number }) {

@@ -128,6 +128,15 @@ function nearestWeighIn(days: HealthMetricsDay[], from: number): number | null {
   return null
 }
 
+/** Index of the day nearest `from` that has a reading, searching outwards. */
+function nearestReading(days: HealthMetricsDay[], from: number, has: (d: HealthMetricsDay) => boolean): number | null {
+  for (let r = 0; r < days.length; r++) {
+    if (from - r >= 0 && has(days[from - r])) return from - r
+    if (from + r < days.length && has(days[from + r])) return from + r
+  }
+  return null
+}
+
 /** One drawn bar: a night, or a week of nights averaged. */
 type SleepBar = {
   key: string
@@ -313,6 +322,59 @@ function WeightChart({ days }: { days: HealthMetricsDay[] }) {
   )
 }
 
+function Vo2Chart({ days }: { days: HealthMetricsDay[] }) {
+  // Apple records VO2 max only on some outdoor runs, so most days are empty.
+  // The line bridges them (connectGaps) instead of dropping to zero, and hover
+  // snaps to the nearest real reading in full-day index space, like Weight.
+  const values = days.map((d) => d.vo2_max)
+  const present = values.filter((v): v is number => v != null)
+  const hover = useChartHover(days.length, 'point')
+  const at = hover.index != null ? nearestReading(days, hover.index, (d) => d.vo2_max != null) : null
+  const hovered = at != null ? days[at] : null
+  if (present.length < 2) return null
+  const W = 480
+  const H = 150
+  const line = linePath(values, { w: W, h: H, pad: 0.25, connectGaps: true })
+  const last = present[present.length - 1]
+  // Round first, then take the sign: -0.04 must not print "−0.0".
+  const change = Math.round((last - present[0]) * 10) / 10
+  const changeText = change === 0 ? '0.0' : `${change > 0 ? '+' : '−'}${Math.abs(change).toFixed(1)}`
+  const px = (i: number) => (days.length > 1 ? (i * W) / (days.length - 1) : W / 2)
+
+  return (
+    <div className="chart-card">
+      <div className="chart-head">
+        <SectionLabel>VO2 max</SectionLabel>
+        <span className="mono-meta">
+          {last.toFixed(1)} · {changeText}
+        </span>
+      </div>
+      <div className="chart-hover" {...hover.bind}>
+        <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+          <GridLines w={W} h={H} rows={2} />
+          <path d={areaFromLine(line.path, W, H)} fill="color-mix(in srgb, var(--green) 10%, transparent)" />
+          <path d={line.path} fill="none" stroke="var(--green)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          {hovered && at != null && (
+            <>
+              <Crosshair x={px(at)} h={H} />
+              <circle cx={px(at)} cy={yFor(hovered.vo2_max!, line, H)} r={4}
+                fill="var(--green)" stroke="var(--card-deep)" strokeWidth="2" />
+            </>
+          )}
+        </svg>
+        <ChartTooltip index={at} count={days.length} mode="point">
+          {hovered && (
+            <>
+              <span className="tip-date">{fmtDay(hovered.date)}</span>
+              <TipRow color="var(--green)" label="VO2 max" value={`${hovered.vo2_max!.toFixed(1)} ml/kg/min`} />
+            </>
+          )}
+        </ChartTooltip>
+      </div>
+    </div>
+  )
+}
+
 type StepBar = { key: string; label: string; days: number; steps: number; active: number | null }
 
 function stepBars(days: HealthMetricsDay[], weekly: boolean): StepBar[] {
@@ -437,6 +499,7 @@ export function Health() {
           <SleepChart days={days} range={range} />
           <WeightChart days={days} />
           <StepsChart days={days} range={range} />
+          <Vo2Chart days={days} />
         </div>
       )}
 

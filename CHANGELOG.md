@@ -10,6 +10,24 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Added
+
+- **The Health screen draws VO2 max.** A line of the `vo2_max` the app already
+  syncs, over the selected range, with the latest value and the change across the
+  range in its header. Apple records VO2 max only on some outdoor runs, so most
+  days have no reading: the line joins the readings that exist rather than
+  dropping to zero, and hover snaps to the nearest one. The chart is left out when
+  the range holds fewer than two readings. Frontend only; the API already returns
+  the field.
+
+### Fixed
+
+- **The Weight chart's fill stays under its line.** When the selected range did
+  not start or end on a weigh-in, the fill ran on to the bottom corners of the
+  chart, past both ends of the line.
+
 ## [0.1.39] — 2026-12-06
 
 ### Fixed
