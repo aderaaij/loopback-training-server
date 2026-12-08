@@ -41,6 +41,7 @@ FREQUENCY_JUMP = 2
 TAPER_FINAL_WEEK_SHARE = 0.6
 DEFAULT_EASY_SPEED_MS = 2.6  # ~6:25/km — conservative recreational easy pace
 HARD_SPEED_FACTOR = 1.05
+METERS_PER_MILE = 1609.344
 
 _SEVERITY_ORDER = {"critical": 0, "warn": 1, "info": 2}
 
@@ -92,7 +93,14 @@ def _step_volume(step: dict, easy_speed: float) -> tuple[float, float, bool]:
         return 0.0, 0.0, True  # open/absent goal — unknown volume
     unit = goal.get("unit")
     if goal.get("type") == "distance":
-        meters = value * 1000 if unit in ("kilometers", "km") else value
+        # The coach writes miles for an athlete on imperial units (the units
+        # hint in get_plan_context asks for it); anything else is meters.
+        if unit in ("kilometers", "km"):
+            meters = value * 1000
+        elif unit in ("miles", "mi"):
+            meters = value * METERS_PER_MILE
+        else:
+            meters = value
         speed, _ = _step_speed(step, easy_speed)
         return meters, meters / speed, False
     if goal.get("type") == "time":

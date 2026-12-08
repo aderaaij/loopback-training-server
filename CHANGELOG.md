@@ -10,6 +10,19 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Fixed
+
+- **Plan validation counts a distance goal written in miles.** A goal in miles
+  was read as that many meters, so a 3-mile run counted as 3 m. The coach is
+  told to write miles for an athlete on imperial units, so for those athletes
+  the planned weekly distance came out near zero and the checks on ramp rate,
+  long-run share, volume without a baseline and the plan's `max_weekly_km`
+  never fired, neither from `validate_plan` nor when a workout was queued.
+  Goals in kilometers and meters were read correctly. Nothing stored changes:
+  the checks are worked out on each call.
+
 ## [0.1.40] — 2026-12-07
 
 ### Added
