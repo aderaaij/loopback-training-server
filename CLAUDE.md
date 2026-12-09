@@ -54,12 +54,26 @@ cd frontend
 npm run dev        # Vite dev server on :5173, proxies /api → localhost:8001
 npx tsc -b         # typecheck
 npm run build      # production build (also run inside the Docker build)
+npm run i18n       # what each translation is missing or no longer uses (a report, not a gate)
 ```
 
 **Wire-casing warning:** the API's JSON casing is inconsistent per resource — auth,
 feedback and calendar are camelCase; workouts, queue, plans and health-metrics are
 snake_case; plan-notes are mixed. `frontend/src/lib/types.ts` mirrors this exactly on
 purpose. Don't "normalize" one side without the other.
+
+**Dashboard text goes through `t()`.** Write it in English and wrap it:
+`t('Daily steps')`, `t('Last synced {when}', { when })`, and
+`tn('{n} workout', '{n} workouts', n)` for counted text (all from
+`frontend/src/lib/language.ts`). The English text is the key, so a feature needs no
+catalog edit: the translations in `frontend/src/lib/locales/` catch up separately, and
+text without one shows in English. Call `t()` while rendering or in a handler, never at
+module scope: a label built when the file loads keeps the language it loaded in. Don't
+glue a sentence together from translated pieces or pick a plural by hand; give `t()`
+the whole sentence with `{placeholders}`. Screens are being converted one pull request
+at a time, so many still hold bare English text: wrap what you add or change, and leave
+the rest of the screen to its own PR. Text the API sends (`detail` in an error) stays
+English.
 
 **Charts are hand-rolled SVG in `components/charts.tsx`** (no charting library), and
 every one stretches a fixed viewBox to the container with `preserveAspectRatio="none"`.
