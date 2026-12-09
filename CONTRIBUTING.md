@@ -61,6 +61,14 @@ approve the run, so don't worry if no checks appear straight away.
   that preserves current behaviour. Document it in the root `.env.example`,
   the README "Configuration" table, and pass it through in
   `docker-compose.yml`.
+- **Dashboard text goes through `t()`.** Write it in English and wrap it:
+  `t('Daily steps')`, `t('Last synced {when}', { when })`, and
+  `tn('{n} workout', '{n} workouts', n)` for counted text (all from
+  `frontend/src/lib/language.ts`). The English text is the key, so there is no
+  catalog to edit for a feature; translations in
+  `frontend/src/lib/locales/` catch up separately, and `npm run i18n` (in
+  `frontend/`) lists what they are missing. Call `t()` while rendering, not at
+  module scope.
 - **Schema changes go through Alembic.** Create the migration with
   `make create_migration m="..."` and commit it with the model change.
 - **Dependencies are installed from the lockfiles.** If you change

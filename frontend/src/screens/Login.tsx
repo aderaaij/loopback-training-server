@@ -5,6 +5,7 @@ import type { FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { t } from '../lib/language'
 import type { LoginResponse, SetupStatus } from '../lib/types'
 import '../styles/login.css'
 
@@ -49,7 +50,7 @@ export function Login() {
   async function onSubmitLogin(e: FormEvent) {
     e.preventDefault()
     if (!username.trim() || !password) {
-      setError('Invalid username or password')
+      setError(t('Invalid username or password'))
       return
     }
     setBusy(true)
@@ -59,10 +60,10 @@ export function Login() {
       navigate(target, { replace: true })
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
-        setError('Too many attempts — wait a minute and try again')
+        setError(t('Too many attempts — wait a minute and try again'))
       } else {
         // The backend deliberately returns one indistinguishable message.
-        setError('Invalid username or password')
+        setError(t('Invalid username or password'))
       }
     } finally {
       setBusy(false)
@@ -72,15 +73,15 @@ export function Login() {
   async function onSubmitSetup(e: FormEvent) {
     e.preventDefault()
     if (!username.trim()) {
-      setError('Pick a username')
+      setError(t('Pick a username'))
       return
     }
     if (password.length < 8) {
-      setError('Password must be at least 8 characters')
+      setError(t('Password must be at least 8 characters'))
       return
     }
     if (password !== confirm) {
-      setError('Passwords do not match')
+      setError(t('Passwords do not match'))
       return
     }
     setBusy(true)
@@ -99,13 +100,13 @@ export function Login() {
         setMode('login')
         setPassword('')
         setConfirm('')
-        setError('Setup is already complete — sign in instead')
+        setError(t('Setup is already complete — sign in instead'))
       } else if (err instanceof ApiError && err.status === 429) {
-        setError('Too many attempts — wait a minute and try again')
+        setError(t('Too many attempts — wait a minute and try again'))
       } else if (err instanceof ApiError) {
         setError(err.detail)
       } else {
-        setError('Setup failed — is the server reachable?')
+        setError(t('Setup failed — is the server reachable?'))
       }
     } finally {
       setBusy(false)
@@ -146,19 +147,20 @@ export function Login() {
           />
           <div>
             <div className="brand-name">Loopback</div>
-            <div className="brand-sub">SELF-HOSTED TRAINING</div>
+            <div className="brand-sub">{t('SELF-HOSTED TRAINING')}</div>
           </div>
         </div>
 
         {mode === 'setup' && (
           <>
-            <div className="login-heading">Create your admin account</div>
+            <div className="login-heading">{t('Create your admin account')}</div>
             <div className="login-note">
-              Fresh install — this account manages members and settings. Athletes, yourself
-              included, get their own account from an invitation link you make afterwards.
+              {t(
+                'Fresh install — this account manages members and settings. Athletes, yourself included, get their own account from an invitation link you make afterwards.',
+              )}
             </div>
 
-            <div className="login-field-label">Username</div>
+            <div className="login-field-label">{t('Username')}</div>
             <input
               className="login-input"
               type="text"
@@ -167,7 +169,7 @@ export function Login() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
             />
-            <div className="login-field-label">Display name (optional)</div>
+            <div className="login-field-label">{t('Display name (optional)')}</div>
             <input
               className="login-input"
               type="text"
@@ -176,7 +178,7 @@ export function Login() {
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
             />
-            <div className="login-field-label">Password</div>
+            <div className="login-field-label">{t('Password')}</div>
             <input
               className="login-input"
               type="password"
@@ -184,7 +186,7 @@ export function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <div className="login-field-label">Confirm password</div>
+            <div className="login-field-label">{t('Confirm password')}</div>
             <input
               className="login-input"
               type="password"
@@ -197,19 +199,19 @@ export function Login() {
             {errorNote}
 
             <button className="login-submit" type="submit" disabled={busy}>
-              {busy ? 'Creating account…' : 'Create admin account'}
+              {busy ? t('Creating account…') : t('Create admin account')}
             </button>
 
             <div className="login-foot">
               <LockKey size={14} />
-              This screen closes for good once the admin account exists
+              {t('This screen closes for good once the admin account exists')}
             </div>
           </>
         )}
 
         {mode === 'login' && (
           <>
-            <div className="login-field-label">Username</div>
+            <div className="login-field-label">{t('Username')}</div>
             <input
               className="login-input"
               type="text"
@@ -218,7 +220,7 @@ export function Login() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
             />
-            <div className="login-field-label">Password</div>
+            <div className="login-field-label">{t('Password')}</div>
             <input
               className="login-input"
               type="password"
@@ -231,12 +233,12 @@ export function Login() {
             {errorNote}
 
             <button className="login-submit" type="submit" disabled={busy}>
-              {busy ? 'Signing in…' : 'Sign in'}
+              {busy ? t('Signing in…') : t('Sign in')}
             </button>
 
             <div className="login-foot">
               <LockKey size={14} />
-              New here? Ask your household admin for an invitation link
+              {t('New here? Ask your household admin for an invitation link')}
             </div>
           </>
         )}

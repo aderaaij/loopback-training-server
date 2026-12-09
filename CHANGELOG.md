@@ -10,6 +10,22 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Added
+
+- **The dashboard can be translated, and Portuguese is the first language.** It
+  follows the browser's language list, taking the first language it has, and
+  **Settings → Language** overrides that for this browser. English is the source
+  and the fallback: a text without a translation shows in English, so a screen
+  can be partly English after a feature lands. Translated so far: the sign-in
+  and first-run setup screen, and the language setting itself. Numbers and the
+  names of months and weekdays that go through the shared formatters follow the
+  language too ("8,10 km", "7 DEZ"); the layout of dates is unchanged. Frontend
+  only, no setting on the server. For contributors: text goes through `t()` from
+  `frontend/src/lib/language.ts`, catalogs live in `frontend/src/lib/locales/`,
+  and `npm run i18n` lists what is missing or no longer used.
+
 ## [0.1.41] — 2026-12-08
 
 ### Fixed
