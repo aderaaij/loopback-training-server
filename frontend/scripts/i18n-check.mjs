@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Compares the text the screens wrap in t() / tn() with each catalog in
+ * Compares the text the screens wrap in t() / tn() / tx() with each catalog in
  * src/lib/locales/, and lists:
  *   - text without a translation (it shows in English until it has one),
  *   - translations whose English is no longer in the code,
@@ -49,15 +49,17 @@ for (const file of sourceFiles(src)) {
   const visit = (node) => {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
       const name = node.expression.text
-      if (name === 't' || name === 'tn') {
+      if (name === 't' || name === 'tn' || name === 'tx') {
         const { line } = sf.getLineAndCharacterOfPosition(node.getStart())
         const where = `${relative(root, file)}:${line + 1}`
         const [first, second, third] = node.arguments
         if (!insideFunction(node)) problems.push(`${where}  ${name}() runs when the file loads; call it while rendering`)
-        if (name === 't') {
+        if (name !== 'tn') {
+          // tx(text, tags, params, context) has its context one place later.
+          const contextArg = name === 'tx' ? node.arguments[3] : third
           const text = literal(first)
-          const context = third ? literal(third) : undefined
-          if (text === null || context === null) problems.push(`${where}  t() with text or context that is not a plain string`)
+          const context = contextArg ? literal(contextArg) : undefined
+          if (text === null || context === null) problems.push(`${where}  ${name}() with text or context that is not a plain string`)
           else if (context) note(used.contexts, `${context}\u0000${text}`, where)
           else note(used.strings, text, where)
         } else {

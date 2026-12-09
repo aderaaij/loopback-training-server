@@ -2,6 +2,7 @@ import { Warning } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { statusChip } from '../lib/activity'
+import { t } from '../lib/language'
 
 export function SectionLabel({ children }: { children: ReactNode }) {
   return <span className="section-label">{children}</span>
@@ -21,7 +22,7 @@ export function ConflictPill() {
   return (
     <span className="conflict-pill">
       <Warning size={12} weight="fill" />
-      Conflict
+      {t('Conflict')}
     </span>
   )
 }
@@ -72,7 +73,7 @@ export function Loading({ label }: { label?: string }) {
 }
 
 export function ErrorNote({ error }: { error: unknown }) {
-  const msg = error instanceof Error ? error.message : 'Something went wrong'
+  const msg = error instanceof Error ? error.message : t('Something went wrong')
   return (
     <div className="error-note">
       <Warning size={16} weight="fill" />
@@ -124,7 +125,7 @@ export function ConfirmDialog({
       <div style={{ fontSize: 13.5, color: 'var(--text-3)', lineHeight: 1.55, margin: '10px 0 22px' }}>{body}</div>
       <div style={{ display: 'flex', gap: 10 }}>
         <button className="btn-ghost" style={{ flex: 1, justifyContent: 'center' }} onClick={onCancel}>
-          Cancel
+          {t('Cancel')}
         </button>
         <button
           className={danger ? 'btn-danger-outline' : 'btn-accent'}
@@ -132,7 +133,7 @@ export function ConfirmDialog({
           disabled={busy}
           onClick={onConfirm}
         >
-          {busy ? 'Working…' : confirmLabel}
+          {busy ? t('Working…') : confirmLabel}
         </button>
       </div>
     </Modal>

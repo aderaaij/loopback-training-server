@@ -14,6 +14,8 @@ import {
   type LanguageChoice,
   setLanguageChoice,
   t,
+  tn,
+  tx,
   useLanguageChoice,
 } from '../lib/language'
 import { UNITS, type Units, setUnits, useUnits } from '../lib/units'
@@ -21,10 +23,6 @@ import { WEEK_STARTS, type WeekStart, setWeekStart, useWeekStart } from '../lib/
 import '../styles/settings.css'
 
 const MIN_PASSWORD = 8
-
-// One label per value, typed by the value list, so a value can't be added without one.
-const UNIT_LABELS: Record<Units, string> = { metric: 'Metric', imperial: 'Imperial' }
-const WEEK_START_LABELS: Record<WeekStart, string> = { monday: 'Monday', sunday: 'Sunday' }
 
 /** A segmented choice between a preference's values. */
 function PreferenceToggle<T extends string>({
@@ -57,15 +55,19 @@ function tokenIcon(name: string): Icon {
   return Key
 }
 
-function tokenMeta(t: ApiTokenInfo): string {
-  const parts = [`created ${fmtDayYear(t.createdAt)}`, `last used ${relTime(t.lastUsedAt)}`]
-  const client = clientLabel(t.lastUserAgent)
+function tokenMeta(token: ApiTokenInfo): string {
+  const parts = [
+    t('created {date}', { date: fmtDayYear(token.createdAt) }),
+    t('last used {when}', { when: relTime(token.lastUsedAt) }),
+  ]
+  const client = clientLabel(token.lastUserAgent)
   if (client) parts.push(client)
-  if (t.expiresAt) {
-    const expired = new Date(t.expiresAt).getTime() < Date.now()
-    parts.push(`${expired ? 'expired' : 'expires'} ${fmtDayYear(t.expiresAt)}`)
+  if (token.expiresAt) {
+    const date = fmtDayYear(token.expiresAt)
+    const expired = new Date(token.expiresAt).getTime() < Date.now()
+    parts.push(expired ? t('expired {date}', { date }) : t('expires {date}', { date }))
   } else {
-    parts.push('no expiry')
+    parts.push(t('no expiry'))
   }
   return parts.join(' · ')
 }
@@ -84,15 +86,19 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
     return (
       <Modal onClose={onClose} width={420}>
         <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
-          Password changed
+          {t('Password changed')}
         </div>
         <div style={{ fontSize: 13, color: 'var(--text-3)', lineHeight: 1.55, margin: '10px 0 22px' }}>
           {revoked > 0
-            ? `${revoked} other ${revoked === 1 ? 'session was' : 'sessions were'} signed out. This device stays logged in.`
-            : 'No other sessions existed. This device stays logged in.'}
+            ? tn(
+                '{n} other session was signed out. This device stays logged in.',
+                '{n} other sessions were signed out. This device stays logged in.',
+                revoked,
+              )
+            : t('No other sessions existed. This device stays logged in.')}
         </div>
         <button className="btn-accent" style={{ width: '100%' }} onClick={onClose}>
-          Done
+          {t('Done')}
         </button>
       </Modal>
     )
@@ -101,13 +107,13 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal onClose={onClose} width={420}>
       <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
-        Change password
+        {t('Change password')}
       </div>
       <div style={{ fontSize: 12.5, color: 'var(--muted)', margin: '5px 0 20px' }}>
-        Changing it signs out every other session; this device stays logged in.
+        {t('Changing it signs out every other session; this device stays logged in.')}
       </div>
 
-      <div className="field-label">Current password</div>
+      <div className="field-label">{t('Current password')}</div>
       <input
         className="field-input"
         style={{ marginBottom: 14 }}
@@ -118,7 +124,7 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
         onChange={(e) => setCurrent(e.target.value)}
       />
 
-      <div className="field-label">New password (min {MIN_PASSWORD} characters)</div>
+      <div className="field-label">{t('New password (min {n} characters)', { n: MIN_PASSWORD })}</div>
       <input
         className="field-input"
         style={{ marginBottom: 14 }}
@@ -128,7 +134,7 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
         onChange={(e) => setNext(e.target.value)}
       />
 
-      <div className="field-label">Confirm new password</div>
+      <div className="field-label">{t('Confirm new password')}</div>
       <input
         className="field-input"
         type="password"
@@ -137,7 +143,7 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
         onChange={(e) => setConfirm(e.target.value)}
       />
       {mismatch && (
-        <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 6 }}>Passwords don't match.</div>
+        <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 6 }}>{t("Passwords don't match.")}</div>
       )}
 
       {change.error != null && (
@@ -148,7 +154,7 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
 
       <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
         <button className="btn-ghost" style={{ flex: 1 }} onClick={onClose}>
-          Cancel
+          {t('Cancel')}
         </button>
         <button
           className="btn-accent"
@@ -156,18 +162,19 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
           disabled={!valid || change.isPending}
           onClick={() => change.mutate({ currentPassword: current, newPassword: next })}
         >
-          {change.isPending ? 'Saving…' : 'Change password'}
+          {change.isPending ? t('Saving…') : t('Change password')}
         </button>
       </div>
     </Modal>
   )
 }
 
-const EXPIRY_CHOICES: { label: string; days: number | null }[] = [
-  { label: 'Never', days: null },
-  { label: '30 days', days: 30 },
-  { label: '90 days', days: 90 },
-  { label: '1 year', days: 365 },
+// A function, called while rendering, so the labels follow the language.
+const expiryChoices = (): { label: string; days: number | null }[] => [
+  { label: t('Never'), days: null },
+  { label: t('30 days'), days: 30 },
+  { label: t('90 days'), days: 90 },
+  { label: t('1 year'), days: 365 },
 ]
 
 function NewTokenModal({ onClose }: { onClose: () => void }) {
@@ -186,18 +193,23 @@ function NewTokenModal({ onClose }: { onClose: () => void }) {
     return (
       <Modal onClose={onClose} width={460}>
         <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
-          Token created
+          {t('Token created')}
         </div>
         <div style={{ fontSize: 12.5, color: 'var(--muted)', margin: '5px 0 14px' }}>
-          Copy it now — it's shown <strong style={{ color: 'var(--amber)' }}>only this once</strong> and can't be
-          retrieved later. Use it as <span style={{ fontFamily: 'var(--font-mono)' }}>Authorization: Bearer …</span>
+          {tx(
+            "Copy it now — it's shown <b>only this once</b> and can't be retrieved later. Use it as <code>Authorization: Bearer …</code>",
+            {
+              b: (text) => <strong style={{ color: 'var(--amber)' }}>{text}</strong>,
+              code: (text) => <span style={{ fontFamily: 'var(--font-mono)' }}>{text}</span>,
+            },
+          )}
         </div>
         <div className="cli-box" style={{ marginTop: 0, wordBreak: 'break-all', whiteSpace: 'pre-wrap', userSelect: 'all' }}>
           {mint.data.token}
         </div>
         <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
           <button className="btn-ghost" style={{ flex: 1 }} onClick={onClose}>
-            Done
+            {t('Done')}
           </button>
           <button
             className="btn-accent"
@@ -208,7 +220,7 @@ function NewTokenModal({ onClose }: { onClose: () => void }) {
             }}
           >
             {copied ? <Check size={15} weight="bold" /> : <Copy size={15} />}
-            {copied ? 'Copied' : 'Copy token'}
+            {copied ? t('Copied') : t('Copy token')}
           </button>
         </div>
       </Modal>
@@ -218,28 +230,30 @@ function NewTokenModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal onClose={onClose} width={460}>
       <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
-        New token
+        {t('New token')}
       </div>
       <div style={{ fontSize: 12.5, color: 'var(--muted)', margin: '5px 0 20px' }}>
-        For a script or integration of your own. It can do everything you can, so for an AI assistant use{' '}
-        <strong>Connect</strong> instead: that token works for the coach only.
+        {tx(
+          'For a script or integration of your own. It can do everything you can, so for an AI assistant use <b>Connect</b> instead: that token works for the coach only.',
+          { b: (text) => <strong>{text}</strong> },
+        )}
       </div>
 
-      <div className="field-label">Name</div>
+      <div className="field-label">{t('Name')}</div>
       <input
         className="field-input"
         style={{ marginBottom: 14 }}
-        placeholder="My script"
+        placeholder={t('My script')}
         autoFocus
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
 
-      <div className="field-label">Expires</div>
+      <div className="field-label">{t('Expires')}</div>
       <div style={{ display: 'flex', gap: 6 }}>
-        {EXPIRY_CHOICES.map((c) => (
+        {expiryChoices().map((c) => (
           <button
-            key={c.label}
+            key={c.days ?? 'never'}
             className={`filter-chip${expiryDays === c.days ? ' on' : ''}`}
             style={{ flex: 1 }}
             onClick={() => setExpiryDays(c.days)}
@@ -257,10 +271,10 @@ function NewTokenModal({ onClose }: { onClose: () => void }) {
 
       <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
         <button className="btn-ghost" style={{ flex: 1 }} onClick={onClose}>
-          Cancel
+          {t('Cancel')}
         </button>
         <button className="btn-accent" style={{ flex: 1 }} disabled={!name.trim() || mint.isPending} onClick={submit}>
-          {mint.isPending ? 'Creating…' : 'Create token'}
+          {mint.isPending ? t('Creating…') : t('Create token')}
         </button>
       </div>
     </Modal>
@@ -274,15 +288,21 @@ export function Settings() {
   const units = useUnits()
   const weekStart = useWeekStart()
   const languageChoice = useLanguageChoice()
-  // Built while rendering, not at module scope: "Automatic" is itself translated.
+  // Labels are built while rendering, not at module scope, so they follow the language.
   const languageLabels: Record<LanguageChoice, string> = { auto: t('Automatic'), ...LANGUAGE_NAMES }
+  // One label per value, typed by the value list, so a value can't be added without one.
+  const unitLabels: Record<Units, string> = { metric: t('Metric'), imperial: t('Imperial') }
+  const weekStartLabels: Record<WeekStart, string> = { monday: t('Monday'), sunday: t('Sunday') }
   const [revoking, setRevoking] = useState<ApiTokenInfo | null>(null)
   const [confirmLogout, setConfirmLogout] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
   const [mintingToken, setMintingToken] = useState(false)
   const liveness = useLiveness()
 
-  usePageHeader('Settings', data ? `${data.tokens.length} active tokens` : undefined)
+  usePageHeader(
+    t('Settings'),
+    data ? tn('{n} active token', '{n} active tokens', data.tokens.length) : undefined,
+  )
 
   const me = data?.user ?? user
   const initial = (me?.displayName || me?.username || '?').charAt(0).toUpperCase()
@@ -294,7 +314,7 @@ export function Settings() {
   return (
     <div className="settings-wrap screen">
       <div style={{ marginBottom: 12 }}>
-        <SectionLabel>Profile</SectionLabel>
+        <SectionLabel>{t('Profile')}</SectionLabel>
       </div>
       <div className="profile-card">
         <span className="avatar-lg">{initial}</span>
@@ -303,42 +323,44 @@ export function Settings() {
             {me?.displayName || me?.username}
           </div>
           <div className="mono-meta" style={{ marginTop: 3 }}>
-            {me?.username} · {me?.role === 'admin' ? 'Admin' : 'Member'}
+            {me?.username} · {me?.role === 'admin' ? t('Admin') : t('Member')}
           </div>
         </div>
         <button className="btn-ghost" style={{ padding: '9px 16px', fontSize: 13 }} onClick={() => setChangingPassword(true)}>
-          Change password
+          {t('Change password')}
         </button>
       </div>
 
       <div style={{ marginBottom: 12 }}>
-        <SectionLabel>Units</SectionLabel>
+        <SectionLabel>{t('Units')}</SectionLabel>
       </div>
       <div className="profile-card">
         <div style={{ flex: 1, minWidth: 160 }}>
           <div className="display" style={{ fontSize: 16, fontWeight: 600 }}>
-            Distance, pace &amp; weight
+            {t('Distance, pace & weight')}
           </div>
           <div className="mono-meta" style={{ marginTop: 3 }}>
-            {units === 'imperial' ? 'miles, min/mi, lb' : 'kilometers, min/km, kg'} · also used by the app and your coach
+            {t('{units} · also used by the app and your coach', {
+              units: units === 'imperial' ? t('miles, min/mi, lb') : t('kilometers, min/km, kg'),
+            })}
           </div>
         </div>
-        <PreferenceToggle values={UNITS} labels={UNIT_LABELS} value={units} onChange={setUnits} />
+        <PreferenceToggle values={UNITS} labels={unitLabels} value={units} onChange={setUnits} />
       </div>
 
       <div style={{ marginBottom: 12 }}>
-        <SectionLabel>Calendar</SectionLabel>
+        <SectionLabel>{t('Calendar')}</SectionLabel>
       </div>
       <div className="profile-card">
         <div style={{ flex: 1, minWidth: 160 }}>
           <div className="display" style={{ fontSize: 16, fontWeight: 600 }}>
-            Week starts on
+            {t('Week starts on')}
           </div>
           <div className="mono-meta" style={{ marginTop: 3 }}>
-            first day of the week on the calendar
+            {t('first day of the week on the calendar')}
           </div>
         </div>
-        <PreferenceToggle values={WEEK_STARTS} labels={WEEK_START_LABELS} value={weekStart} onChange={setWeekStart} />
+        <PreferenceToggle values={WEEK_STARTS} labels={weekStartLabels} value={weekStart} onChange={setWeekStart} />
       </div>
 
       <div style={{ marginBottom: 12 }}>
@@ -365,7 +387,7 @@ export function Settings() {
       {isAthlete && me && (
         <>
           <div style={{ marginBottom: 12 }}>
-            <SectionLabel>Phone app</SectionLabel>
+            <SectionLabel>{t('Phone app')}</SectionLabel>
           </div>
           <PhoneAppCard user={me} />
         </>
@@ -374,35 +396,35 @@ export function Settings() {
       {canConnectCoach && (
         <>
           <div style={{ marginBottom: 12 }}>
-            <SectionLabel>AI coach</SectionLabel>
+            <SectionLabel>{t('AI coach')}</SectionLabel>
           </div>
           <CoachCard />
         </>
       )}
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-        <SectionLabel>Devices &amp; tokens</SectionLabel>
+        <SectionLabel>{t('Devices & tokens')}</SectionLabel>
         <button
           className="btn-accent"
           style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 13px', fontSize: 12 }}
           onClick={() => setMintingToken(true)}
         >
           <Plus size={14} />
-          New token
+          {t('New token')}
         </button>
       </div>
 
       {error && <ErrorNote error={error} />}
-      {isLoading && <Loading label="Loading tokens…" />}
+      {isLoading && <Loading label={t('Loading tokens…')} />}
 
       {data && (
         <div className="token-list">
-          {data.tokens.map((t) => {
-            const TIcon = tokenIcon(t.name)
-            const isCurrent = t.id === tokenId
-            const expired = t.expiresAt != null && new Date(t.expiresAt).getTime() < Date.now()
+          {data.tokens.map((token) => {
+            const TIcon = tokenIcon(token.name)
+            const isCurrent = token.id === tokenId
+            const expired = token.expiresAt != null && new Date(token.expiresAt).getTime() < Date.now()
             return (
-              <div className="token-row" key={t.id}>
+              <div className="token-row" key={token.id}>
                 <span
                   className="icon-tile"
                   style={{ width: 36, height: 36, color: expired ? 'var(--faint)' : isCurrent ? 'var(--accent)' : 'var(--text-3)' }}
@@ -411,22 +433,25 @@ export function Settings() {
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="t-name">
-                    {t.name || 'Unnamed token'}
-                    {isCurrent && <span className="t-this">This device</span>}
-                    {t.scope === 'coach' && (
-                      <span className="t-coach" title="Works for the coach only: it cannot manage your account, your tokens or what you share.">
-                        Coach only
+                    {token.name || t('Unnamed token')}
+                    {isCurrent && <span className="t-this">{t('This device')}</span>}
+                    {token.scope === 'coach' && (
+                      <span
+                        className="t-coach"
+                        title={t('Works for the coach only: it cannot manage your account, your tokens or what you share.')}
+                      >
+                        {t('Coach only')}
                       </span>
                     )}
                   </div>
-                  <div className="t-meta">{tokenMeta(t)}</div>
+                  <div className="t-meta">{tokenMeta(token)}</div>
                 </div>
                 <button
                   className="t-action"
                   style={{ color: isCurrent ? 'var(--amber)' : 'var(--red)' }}
-                  onClick={() => (isCurrent ? setConfirmLogout(true) : setRevoking(t))}
+                  onClick={() => (isCurrent ? setConfirmLogout(true) : setRevoking(token))}
                 >
-                  {isCurrent ? 'Log out' : expired ? 'Remove' : 'Revoke'}
+                  {isCurrent ? t('Log out') : expired ? t('Remove') : t('Revoke')}
                 </button>
               </div>
             )
@@ -437,7 +462,7 @@ export function Settings() {
       <div style={{ marginTop: 26 }}>
         <button className="btn-danger-outline" style={{ padding: '12px 22px', fontSize: 14 }} onClick={() => setConfirmLogout(true)}>
           <SignOut size={17} />
-          Log out · revoke this session
+          {t('Log out · revoke this session')}
         </button>
       </div>
 
@@ -446,9 +471,11 @@ export function Settings() {
 
       {revoking && (
         <ConfirmDialog
-          title={`Revoke “${revoking.name || 'this token'}”?`}
-          body="The device using this token stops authenticating immediately. It can be re-added by logging in again on that device."
-          confirmLabel="Revoke"
+          title={t('Revoke “{name}”?', { name: revoking.name || t('this token') })}
+          body={t(
+            'The device using this token stops authenticating immediately. It can be re-added by logging in again on that device.',
+          )}
+          confirmLabel={t('Revoke')}
           busy={revoke.isPending}
           onCancel={() => setRevoking(null)}
           onConfirm={() =>
@@ -461,9 +488,9 @@ export function Settings() {
 
       {confirmLogout && (
         <ConfirmDialog
-          title="Log out?"
-          body="This revokes the web dashboard's token on the server and clears it from this browser."
-          confirmLabel="Log out"
+          title={t('Log out?')}
+          body={t("This revokes the web dashboard's token on the server and clears it from this browser.")}
+          confirmLabel={t('Log out')}
           onCancel={() => setConfirmLogout(false)}
           onConfirm={() => void logout()}
         />
