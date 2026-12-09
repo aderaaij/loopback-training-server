@@ -18,7 +18,7 @@ export const ptPT: Catalog = {
     '{n}d ago': 'há {n} d',
 
     // screens/Login.tsx
-    'SELF-HOSTED TRAINING': 'TREINO AUTO-ALOJADO',
+    'SELF-HOSTED TRAINING': 'TREINO EM SERVIDOR PRÓPRIO',
     'Invalid username or password': 'Utilizador ou palavra-passe inválidos',
     'Too many attempts — wait a minute and try again':
       'Demasiadas tentativas — é preciso esperar um minuto antes de tentar de novo',

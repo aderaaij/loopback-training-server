@@ -45,6 +45,8 @@ export function translate(catalog: Catalog | null, text: string, params?: Params
   return interpolate(found, params)
 }
 
+const pluralRules = new Map<string, Intl.PluralRules>()
+
 /**
  * Counted text: `one` and `other` are the English forms, `{n}` is the count.
  * `locale` picks the plural rule; the catalog is keyed by `one`.
@@ -57,10 +59,17 @@ export function translatePlural(
   n: number,
   params?: Params,
 ): string {
-  const rule = new Intl.PluralRules(locale).select(n)
   const forms = own(catalog?.plurals, one)
-  const found = forms ? (forms[rule] ?? forms.other) : undefined
-  return interpolate(found ?? (rule === 'one' ? one : other), { ...params, n })
+  // Without a translation the text is English, so English decides the form:
+  // the language's own rule would give "0 workout" where 0 is singular.
+  const english = n === 1 ? one : other
+  if (!forms) return interpolate(english, { ...params, n })
+  let rules = pluralRules.get(locale)
+  if (!rules) {
+    rules = new Intl.PluralRules(locale)
+    pluralRules.set(locale, rules)
+  }
+  return interpolate(forms[rules.select(n)] ?? forms.other ?? english, { ...params, n })
 }
 
 /**
