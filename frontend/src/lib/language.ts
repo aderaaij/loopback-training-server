@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { type Catalog, type Params, pickLanguage, translate, translatePlural } from './i18n'
+import { nl } from './locales/nl'
 import { ptPT } from './locales/pt-PT'
 
 /**
@@ -22,7 +23,7 @@ import { ptPT } from './locales/pt-PT'
  * Adding a language: a catalog in `locales/`, an entry in LANGUAGES, CATALOGS,
  * LOCALES and LANGUAGE_NAMES.
  */
-export const LANGUAGES = ['en', 'pt-PT'] as const
+export const LANGUAGES = ['en', 'nl', 'pt-PT'] as const
 export type Language = (typeof LANGUAGES)[number]
 
 /** What Settings offers: follow the browser, or one language. */
@@ -30,12 +31,16 @@ export const LANGUAGE_CHOICES = ['auto', ...LANGUAGES] as const
 export type LanguageChoice = (typeof LANGUAGE_CHOICES)[number]
 
 /** Each language under its own name, never translated. */
-export const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', 'pt-PT': 'Português' }
+export const LANGUAGE_NAMES: Record<Language, string> = {
+  en: 'English',
+  nl: 'Nederlands',
+  'pt-PT': 'Português',
+}
 
-const CATALOGS: Record<Language, Catalog | null> = { en: null, 'pt-PT': ptPT }
+const CATALOGS: Record<Language, Catalog | null> = { en: null, nl, 'pt-PT': ptPT }
 
 /** The locale `Intl` formats numbers, month and weekday names with. */
-const LOCALES: Record<Language, string> = { en: 'en-US', 'pt-PT': 'pt-PT' }
+const LOCALES: Record<Language, string> = { en: 'en-US', nl: 'nl-NL', 'pt-PT': 'pt-PT' }
 
 const KEY = 'loopback.language'
 

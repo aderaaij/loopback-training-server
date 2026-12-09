@@ -303,6 +303,9 @@ a:focus-visible {
 
 .seg-toggle {
   display: inline-flex;
+  /* More choices than fit (four languages on a phone) go onto a second row. */
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 4px;
   padding: 4px;
   border-radius: 13px;
@@ -310,6 +313,7 @@ a:focus-visible {
   border: 1px solid var(--border-strong);
 }
 .seg-toggle button {
+  flex: 1 1 auto;
   padding: 8px 16px;
   border-radius: 9px;
   font-size: 13px;

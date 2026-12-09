@@ -10,6 +10,22 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Added
+
+- **Dutch on the dashboard.** The second translation, covering the same ground
+  as Portuguese: the sign-in and first-run setup screen, and the language
+  setting. A browser set to Dutch (`nl`, also `nl-BE`) gets it on its own, and
+  **Settings → Language** offers it by name. The names of weekdays and months
+  follow ("WO 9 DEC"), and numbers take a comma ("8,10 km").
+
+### Fixed
+
+- **The language choice in Settings fits a phone screen.** With four choices the
+  row was wider than its card and ran off the side of a phone. The choices now
+  go onto a second row when they do not fit.
+
 ## [0.1.42] — 2026-12-09
 
 ### Added
