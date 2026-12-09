@@ -7,6 +7,8 @@ the real create-queue → validation path via TestClient.
 
 from datetime import date, datetime, time, timedelta, timezone
 
+import pytest
+
 from app.plan_validation import (
     HistoryRun,
     PlannedSession,
@@ -61,6 +63,21 @@ def test_distance_goal_easy_run():
         {"purpose": "work", "goal": {"type": "distance", "unit": "meters", "value": 8000}}]}]}
     s = session_from_composition(comp, TODAY, "easy 8k", easy_speed=3.0)
     assert s.distance_m == 8000 and not s.hard and not s.estimated
+
+
+def test_distance_goal_units():
+    # Miles are what the coach is told to write for an athlete on imperial units.
+    for unit, value, meters in (
+        ("miles", 3, 4828.032),
+        ("kilometers", 8, 8000),
+        ("meters", 8000, 8000),
+    ):
+        comp = {"blocks": [{"iterations": 1, "steps": [
+            {"purpose": "work", "goal": {"type": "distance", "unit": unit, "value": value}}]}]}
+        s = session_from_composition(comp, TODAY, "easy run", easy_speed=3.0)
+        assert s.distance_m == pytest.approx(meters), unit
+        assert s.duration_s == pytest.approx(meters / 3.0), unit
+        assert not s.estimated
 
 
 def test_time_goal_uses_easy_speed_and_flags_estimate():
@@ -330,6 +347,29 @@ def test_validate_endpoint_returns_weeks(client_a):
     body = r.json()
     assert body["plan_id"] == plan["id"]
     assert body["weeks"] and body["weeks"][0]["planned_km"] == 18.0
+
+
+def test_validate_counts_a_week_written_in_miles(client_a):
+    plan = client_a.post("/api/plans", json={
+        "name": "miles block", "activityType": "running",
+        "startDate": date.today().isoformat(),
+        "metadata": {"guardrails": {"max_weekly_km": 15}},
+    }).json()
+    monday = date.today() + timedelta(days=7 - date.today().weekday())
+    payloads = []
+    for day, miles in ((0, 3), (2, 4), (4, 6)):
+        payload = _run_payload(0, monday + timedelta(days=day), plan["id"])
+        payload["workoutData"]["blocks"][0]["steps"][0]["goal"] = {
+            "type": "distance", "unit": "miles", "value": miles}
+        payloads.append(payload)
+    r = client_a.post("/api/queue/batch", json=payloads)
+    assert r.status_code == 201
+    # 13 mi is 20.9 km: over the plan's cap, which 13 m never was
+    assert "guardrail_breach" in [w["code"] for w in r.json()["validation"]]
+
+    body = client_a.post(f"/api/plans/{plan['id']}/validate").json()
+    assert body["weeks"][0]["planned_km"] == 20.9
+    assert body["weeks"][0]["longest_km"] == 9.7
 
 
 def test_validate_is_tenant_scoped(client_a, client_b):
