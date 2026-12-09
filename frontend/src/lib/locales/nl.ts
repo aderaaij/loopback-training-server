@@ -6,9 +6,12 @@ import type { Catalog } from '../i18n'
  *
  * Style: "je", never "u". Where Dutch speakers use the English word it stays
  * English and is written the English way: dashboard, admin, admin account,
- * setup, token, server. The phone app's Dutch is the reference for words both
- * share ("Inloggen", "Zelfgehoste training"). Names stay as they are:
- * Loopback, Apple Health, Hevy, Claude, ChatGPT.
+ * setup, token, server, self-hosted. The phone app's Dutch is the reference
+ * for words both share ("Inloggen"). Names stay as they are: Loopback, Apple
+ * Health, Hevy, Claude, ChatGPT.
+ *
+ * A text that stays English on purpose is still listed, with the English as
+ * its translation, so `npm run i18n` does not report it as missing.
  */
 export const nl: Catalog = {
   strings: {
@@ -20,7 +23,7 @@ export const nl: Catalog = {
     '{n}d ago': '{n} d geleden',
 
     // screens/Login.tsx
-    'SELF-HOSTED TRAINING': 'ZELFGEHOSTE TRAINING',
+    'SELF-HOSTED TRAINING': 'SELF-HOSTED TRAINING', // kept in English
     'Invalid username or password': 'Onjuiste gebruikersnaam of onjuist wachtwoord',
     'Too many attempts — wait a minute and try again': 'Te veel pogingen — wacht een minuut en probeer het opnieuw',
     'Pick a username': 'Kies een gebruikersnaam',
