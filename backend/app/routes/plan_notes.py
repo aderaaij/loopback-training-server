@@ -4,9 +4,11 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import or_, select
 
+from app import local_day
 from app.auth import CurrentUser
 from app.data_consent import RECOVERY, CurrentConsent
 from app.database import DbSession
+from app.local_day import athlete_zone, today_for
 from app.models.plan import Plan
 from app.models.plan_note import PlanNote
 from app.models.user import User
@@ -148,6 +150,9 @@ def get_context(
         continuity_hint=hint,
         units=user.units,
         units_hint=_units_hint(user.units),
+        timezone=user.timezone,
+        today=today_for(user),
+        timezone_hint=_timezone_hint(user),
         setbacks=setbacks,
         setback_hint=setback_hint(setbacks),
     )
@@ -174,6 +179,32 @@ def _units_hint(units: str | None) -> str:
         "The athlete has not chosen display units. Use kilometers, min/km and kg "
         "unless they talk in miles; if they do, follow them and suggest setting "
         "Units to Miles in the app or dashboard settings."
+    )
+
+
+def _timezone_hint(user: User) -> str:
+    """What the coach should do about where the athlete is.
+
+    Every timestamp it reads is UTC and its own clock is the server's, so
+    without this it names the wrong day for an evening run in the Americas
+    and schedules a session at an hour that is yesterday on the watch.
+    """
+    if user.timezone is None:
+        return (
+            "No time zone is set for this athlete, so `today` and the days of planned "
+            "sessions are counted in UTC. A workout's `local_date` is still the athlete's "
+            "own day when the workout says where it was recorded (Apple Watch workouts do). "
+            "If they live far from UTC (the Americas, Asia, Oceania), suggest setting "
+            "Time zone under Settings in the dashboard; you cannot set it."
+        )
+    offset = local_day.now().astimezone(athlete_zone(user)).strftime("%z")
+    offset = f"{offset[:3]}:{offset[3:]}"
+    return (
+        f"The athlete lives in {user.timezone} (UTC{offset} now); `today` is the date there. "
+        "Timestamps you read are UTC: convert before you name a day or a time of day, or use "
+        "a workout's `local_date`. Write a session's scheduled_date as their local time with "
+        f"its offset, for example 07:00 as T07:00:00{offset}, and mind that the offset "
+        "changes with daylight saving time."
     )
 
 

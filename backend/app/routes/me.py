@@ -1,14 +1,14 @@
 """Self-service endpoints operating on the token's own user.
 
-Data consent and the display preferences (units, week start). camelCase on the wire like the other
-identity-shaped routes (auth, admin), not the snake_case of the data routes.
+Data consent, the display preferences (units, week start) and the athlete's time zone. camelCase on
+the wire like the other identity-shaped routes (auth, admin), not the snake_case of the data routes.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.alias_generators import to_camel
 from sqlalchemy import func
 
@@ -16,6 +16,7 @@ from app.auth import CurrentUser
 from app.auth_events import client_ip, record_auth_event
 from app.data_consent import consent_state, normalize
 from app.database import DbSession
+from app.local_day import today_for, zone
 
 router = APIRouter()
 
@@ -67,6 +68,27 @@ class WeekStartOut(_CamelModel):
     updated_at: datetime | None
 
 
+class TimezoneUpdate(_CamelModel):
+    # An IANA zone name ("America/New_York"), or null to go back to unset.
+    # Required either way: a body without it is a mistake, not a reset.
+    timezone: str | None
+
+    @field_validator("timezone")
+    @classmethod
+    def known_zone(cls, value: str | None) -> str | None:
+        if value is not None and zone(value) is None:
+            raise ValueError("not an IANA time zone name, such as Europe/Lisbon or America/New_York")
+        return value
+
+
+class TimezoneOut(_CamelModel):
+    # null = never set: days are counted in UTC, as before the setting.
+    timezone: str | None
+    updated_at: datetime | None
+    # The calendar day it is for this athlete now, in that zone (or UTC).
+    today: date
+
+
 def _out(user) -> DataConsentOut:
     domains, updated_at, reported_at = consent_state(user)
     return DataConsentOut(domains=domains, updated_at=updated_at, reported_at=reported_at)
@@ -82,6 +104,7 @@ def _out(user) -> DataConsentOut:
 _PATHS = ("/data-consent", "/data-consent/")
 _UNITS_PATHS = ("/units", "/units/")
 _WEEK_START_PATHS = ("/week-start", "/week-start/")
+_TIMEZONE_PATHS = ("/timezone", "/timezone/")
 
 
 @router.get(_PATHS[0], response_model=DataConsentOut)
@@ -190,3 +213,39 @@ def put_week_start(body: WeekStartUpdate, db: DbSession, user: CurrentUser) -> W
         db.commit()
         db.refresh(user)
     return WeekStartOut(week_start=user.week_start, updated_at=user.week_start_updated_at)
+
+
+def _timezone_out(user) -> TimezoneOut:
+    return TimezoneOut(timezone=user.timezone, updated_at=user.timezone_updated_at, today=today_for(user))
+
+
+@router.get(_TIMEZONE_PATHS[0], response_model=TimezoneOut)
+@router.get(_TIMEZONE_PATHS[1], response_model=TimezoneOut, include_in_schema=False)
+def get_timezone(user: CurrentUser) -> TimezoneOut:
+    """Where this athlete lives, as an IANA zone name, and what day it is there.
+
+    Not a display preference: it decides which calendar day a planned session,
+    a workout that names no zone of its own, and "today" belong to
+    (app/local_day.py). null means never set, which counts days in UTC. The
+    coach reads `today` here, since its own clock is the server's.
+    """
+    return _timezone_out(user)
+
+
+@router.put(_TIMEZONE_PATHS[0], response_model=TimezoneOut)
+@router.put(_TIMEZONE_PATHS[1], response_model=TimezoneOut, include_in_schema=False)
+def put_timezone(body: TimezoneUpdate, db: DbSession, user: CurrentUser) -> TimezoneOut:
+    """Set the athlete's zone, or clear it with `timezone: null`.
+
+    A name the server's zone database does not have is a 422, like an unknown
+    unit system. `updatedAt` moves only when the value changes. Nothing
+    stored is rewritten: days are worked out when they are read, so the
+    calendar, plan progress and the summaries follow at once, in both
+    directions.
+    """
+    if user.timezone != body.timezone or user.timezone_updated_at is None:
+        user.timezone = body.timezone
+        user.timezone_updated_at = func.now()
+        db.commit()
+        db.refresh(user)
+    return _timezone_out(user)

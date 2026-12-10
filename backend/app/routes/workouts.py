@@ -2,11 +2,12 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from app.auth import CurrentUser
 from app.data_consent import BODY, ConsentScope, CurrentConsent
 from app.database import DbSession
+from app.local_day import athlete_zone, period_start, workout_day
 from app.models.feedback import WorkoutFeedback
 from app.models.plan import Plan
 from app.models.queue import WorkoutQueue
@@ -60,6 +61,14 @@ def _session_id(db, user, sent: uuid.UUID | None) -> uuid.UUID | None:
     return item.id if item is not None else sent
 
 
+def _dated(workout: Workout, user) -> Workout:
+    """The workout with `local_date` on it: the calendar day it was done on,
+    in the zone it was recorded in or else the athlete's. Not stored, since
+    it follows the athlete's zone for a workout that names none."""
+    workout.local_date = workout_day(workout.start_date, workout.time_zone, athlete_zone(user))
+    return workout
+
+
 def _for_coach(workout: Workout, consent: ConsentScope, schema):
     """The workout as this caller may see it. Workouts are always shared, but
     VO2 max is a `body` figure: a coach-scoped read by an athlete who withholds
@@ -78,10 +87,15 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
     if existing and existing.user_id != user.id:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Workout id belongs to another user")
     session_id = _session_id(db, user, payload.plan_workout_id)
+    recorded_in = payload.recorded_in
     if existing:
         existing.activity_type = payload.activity_type
         existing.start_date = payload.start_date
         existing.end_date = payload.end_date
+        # A re-upload that names no zone says nothing about where the
+        # workout was recorded, so it leaves a zone already known alone.
+        if recorded_in is not None:
+            existing.time_zone = recorded_in
         existing.duration = payload.duration
         existing.total_distance = payload.total_distance
         existing.total_energy_burned = payload.total_energy_burned
@@ -107,7 +121,7 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
         # through its own endpoint.
         db.commit()
         db.refresh(existing)
-        return existing
+        return _dated(existing, user)
 
     workout = Workout(
         id=payload.id,
@@ -115,6 +129,7 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
         activity_type=payload.activity_type,
         start_date=payload.start_date,
         end_date=payload.end_date,
+        time_zone=recorded_in,
         duration=payload.duration,
         total_distance=payload.total_distance,
         total_energy_burned=payload.total_energy_burned,
@@ -132,7 +147,7 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
     db.add(workout)
     db.commit()
     db.refresh(workout)
-    return workout
+    return _dated(workout, user)
 
 
 @router.get("", response_model=list[WorkoutList])
@@ -162,7 +177,18 @@ def list_workouts(
         q = q.where(Workout.shoe_id == shoe_id)
 
     q = q.offset(offset).limit(limit)
-    return [_for_coach(w, consent, WorkoutList) for w in db.scalars(q).all()]
+    return [_for_coach(_dated(w, user), consent, WorkoutList) for w in db.scalars(q).all()]
+
+
+def _total(values: list[float | None]) -> float | None:
+    """Sum of the values that are there; None when none is, as SQL's SUM."""
+    present = [v for v in values if v is not None]
+    return sum(present) if present else None
+
+
+def _mean(values: list[float | None]) -> float | None:
+    present = [v for v in values if v is not None]
+    return sum(present) / len(present) if present else None
 
 
 @router.get("/summary", response_model=list[WorkoutSummary])
@@ -175,23 +201,26 @@ def workout_summary(
     start_before: datetime | None = None,
     limit: int | None = Query(default=None, ge=1, le=500),
 ):
-    trunc = func.date_trunc(period, Workout.start_date)
+    """Totals per week, month or year and activity type, newest first.
 
-    q = (
-        select(
-            trunc.label("period"),
-            Workout.activity_type,
-            func.count().label("count"),
-            func.sum(Workout.total_distance).label("total_distance"),
-            func.sum(Workout.duration).label("total_duration"),
-            func.avg(Workout.total_distance).label("avg_distance"),
-            func.avg(Workout.duration).label("avg_duration"),
-            func.sum(Workout.total_energy_burned).label("total_energy_burned"),
-        )
-        .where(Workout.user_id == user.id)
-        .group_by(trunc, Workout.activity_type)
-        .order_by(trunc.desc())
-    )
+    A workout counts in the period its own day falls in: the day in the zone
+    it was recorded in, or else in the athlete's (app/local_day.py). So the
+    periods are the athlete's weeks, Monday to Sunday, and not UTC's: a run
+    on Sunday evening in New York belongs to the week that is ending.
+    `period` is the first day of the period, written as the midnight
+    timestamp it has always been.
+
+    Grouped here and not with `date_trunc`, which can only cut every row in
+    one zone, and that zone would be the database session's.
+    """
+    q = select(
+        Workout.start_date,
+        Workout.time_zone,
+        Workout.activity_type,
+        Workout.total_distance,
+        Workout.duration,
+        Workout.total_energy_burned,
+    ).where(Workout.user_id == user.id)
 
     if activity_type:
         q = q.where(Workout.activity_type == activity_type)
@@ -199,26 +228,41 @@ def workout_summary(
         q = q.where(Workout.start_date >= start_after)
     if start_before:
         q = q.where(Workout.start_date <= start_before)
-    if limit:
-        # Rows are ordered newest-first, so a limit keeps the most recent
-        # (period × activity_type) rows and history stays reachable via
-        # start_before. Without it the response grows forever.
-        q = q.limit(limit)
 
-    rows = db.execute(q).all()
-    return [
-        WorkoutSummary(
-            period=str(row.period),
-            activity_type=row.activity_type,
-            count=row.count,
-            total_distance=round(row.total_distance, 1) if row.total_distance is not None else None,
-            total_duration=round(row.total_duration, 1) if row.total_duration is not None else None,
-            avg_distance=round(float(row.avg_distance), 1) if row.avg_distance else None,
-            avg_duration=round(float(row.avg_duration), 1) if row.avg_duration else None,
-            total_energy_burned=round(row.total_energy_burned, 1) if row.total_energy_burned is not None else None,
+    tz = athlete_zone(user)
+    groups: dict[tuple, list] = {}
+    for row in db.execute(q):
+        start = period_start(workout_day(row.start_date, row.time_zone, tz), period)
+        groups.setdefault((start, row.activity_type), []).append(row)
+
+    # Newest period first; a limit keeps the most recent
+    # (period × activity_type) rows and history stays reachable via
+    # start_before. Without it the response grows forever.
+    newest_first = sorted(groups.items(), key=lambda item: item[0][1])
+    newest_first.sort(key=lambda item: item[0][0], reverse=True)
+    if limit:
+        newest_first = newest_first[:limit]
+
+    out = []
+    for (start, activity), rows in newest_first:
+        total_distance = _total([r.total_distance for r in rows])
+        total_duration = _total([r.duration for r in rows])
+        avg_distance = _mean([r.total_distance for r in rows])
+        avg_duration = _mean([r.duration for r in rows])
+        total_energy = _total([r.total_energy_burned for r in rows])
+        out.append(
+            WorkoutSummary(
+                period=f"{start.isoformat()} 00:00:00+00:00",
+                activity_type=activity,
+                count=len(rows),
+                total_distance=round(total_distance, 1) if total_distance is not None else None,
+                total_duration=round(total_duration, 1) if total_duration is not None else None,
+                avg_distance=round(avg_distance, 1) if avg_distance else None,
+                avg_duration=round(avg_duration, 1) if avg_duration else None,
+                total_energy_burned=round(total_energy, 1) if total_energy is not None else None,
+            )
         )
-        for row in rows
-    ]
+    return out
 
 
 @router.get("/{workout_id}", response_model=WorkoutRead)
@@ -233,7 +277,7 @@ def get_workout(
     arrays in `data` (route GPS points, cadence, heart rate — ~600 kB for a
     GPS run) are replaced by a compact `data.samplesSummary`, and float noise
     is rounded away — root columns included, not just the blob."""
-    workout = get_owned(db, Workout, workout_id, user)
+    workout = _dated(get_owned(db, Workout, workout_id, user), user)
     if include_samples:
         return _for_coach(workout, consent, WorkoutRead)
     read = WorkoutRead.model_validate(workout)
@@ -462,7 +506,7 @@ def set_workout_shoe(
     workout.shoe_confirmed = True
     db.commit()
     db.refresh(workout)
-    return _for_coach(workout, consent, WorkoutList)
+    return _for_coach(_dated(workout, user), consent, WorkoutList)
 
 
 @router.delete("/{workout_id}", status_code=status.HTTP_204_NO_CONTENT)

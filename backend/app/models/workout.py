@@ -23,6 +23,11 @@ class Workout(Base):
     total_distance: Mapped[float | None] = mapped_column(Float, nullable=True)
     total_energy_burned: Mapped[float | None] = mapped_column(Float, nullable=True)
     source: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # The IANA zone the workout was recorded in, when the upload said which
+    # (an Apple Watch workout does, as HKTimeZone in its metadata). Its day
+    # is read in this zone; NULL falls back to the athlete's own
+    # (app/local_day.py). start_date and end_date stay instants.
+    time_zone: Mapped[str | None] = mapped_column(String(64), nullable=True)
     plan_workout_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
     # True once the athlete has linked or unlinked this workout by hand. From
     # then on plan_workout_id is theirs: an upload no longer writes it.
