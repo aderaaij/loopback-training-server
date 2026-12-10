@@ -19,6 +19,11 @@ System screen.
   setting. A browser set to Dutch (`nl`, also `nl-BE`) gets it on its own, and
   **Settings → Language** offers it by name. The names of weekdays and months
   follow ("WO 9 DEC"), and numbers take a comma ("8,10 km").
+- **Settings and the sidebar in Portuguese.** Settings with its dialogs (new
+  token, revoke, change password, log out), the sidebar and the read-only
+  banner go through the translation layer and are translated to Portuguese.
+  For contributors: `tx()` takes a sentence with an element inside it, such as
+  bold text, so a translation can move the words around it.
 
 ### Fixed
 
@@ -35,7 +40,7 @@ System screen.
   **Settings → Language** overrides that for this browser. English is the source
   and the fallback: a text without a translation shows in English, so a screen
   can be partly English after a feature lands. Translated so far: the sign-in
-  and first-run setup screen, Settings with its dialogs, and the sidebar. Numbers and the
+  and first-run setup screen, and the language setting itself. Numbers and the
   names of months and weekdays that go through the shared formatters follow the
   language too ("8,10 km", "7 DEZ"); the layout of dates is unchanged. Frontend
   only, no setting on the server. For contributors: text goes through `t()` from

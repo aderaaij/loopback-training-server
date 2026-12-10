@@ -104,11 +104,22 @@ for (const file of readdirSync(localesDir).filter((f) => f.endsWith('.ts')).sort
     }
     for (const key of has[kind]) if (!used[kind].has(key)) unused.push(show(key))
   }
+  // A translation keeps the {placeholders} and <tags> of its English text.
+  const marks = (text) => (text.match(/\{\w+\}|<\/?\w+>/g) ?? []).sort().join(' ')
+  const differs = []
+  const compare = (english, translated) => {
+    if (marks(english) !== marks(translated)) differs.push(`${JSON.stringify(english)}  →  ${JSON.stringify(translated)}`)
+  }
+  for (const [english, translated] of Object.entries(catalog.strings)) compare(english, translated)
+  for (const texts of Object.values(catalog.contexts ?? {})) {
+    for (const [english, translated] of Object.entries(texts)) compare(english, translated)
+  }
   const total = used.strings.size + used.contexts.size + used.plurals.size
   console.log(`${file}: ${total - missing.length} of ${total} translated`)
   if (missing.length) console.log(`  Without a translation (${missing.length}):\n${missing.map((m) => `    ${m}`).join('\n')}`)
   if (unused.length) console.log(`  No longer in the code (${unused.length}):\n${unused.map((u) => `    ${u}`).join('\n')}`)
-  findings += missing.length + unused.length
+  if (differs.length) console.log(`  Placeholders or tags differ from the English (${differs.length}):\n${differs.map((d) => `    ${d}`).join('\n')}`)
+  findings += missing.length + unused.length + differs.length
 }
 
 if (process.argv.includes('--strict') && findings) process.exit(1)

@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode, createElement, useSyncExternalStore } from 'react'
-import { type Catalog, type Params, pickLanguage, splitTags, translate, translatePlural } from './i18n'
+import { type Catalog, type Params, pickLanguage, translate, translateParts, translatePlural } from './i18n'
 import { nl } from './locales/nl'
 import { ptPT } from './locales/pt-PT'
 
@@ -143,7 +143,7 @@ export function tx(
   params?: Params,
   context?: string,
 ): ReactNode {
-  return splitTags(translate(CATALOGS[language], text, params, context)).map((part, i) =>
+  return translateParts(CATALOGS[language], text, params, context).map((part, i) =>
     createElement(Fragment, { key: i }, typeof part === 'string' ? part : (tags[part.tag]?.(part.text) ?? part.text)),
   )
 }

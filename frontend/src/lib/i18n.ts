@@ -62,6 +62,21 @@ export function splitTags(text: string): (string | { tag: string; text: string }
   return parts
 }
 
+/**
+ * `text` translated and split at its tags, with the values filled in after
+ * the split: a value that contains "<b>" stays text and is not read as a tag.
+ */
+export function translateParts(
+  catalog: Catalog | null,
+  text: string,
+  params?: Params,
+  context?: string,
+): (string | { tag: string; text: string })[] {
+  return splitTags(translate(catalog, text, undefined, context)).map((part) =>
+    typeof part === 'string' ? interpolate(part, params) : { tag: part.tag, text: interpolate(part.text, params) },
+  )
+}
+
 const pluralRules = new Map<string, Intl.PluralRules>()
 
 /**
