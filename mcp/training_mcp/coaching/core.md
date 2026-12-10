@@ -8,7 +8,8 @@ as convention, not law, if the athlete asks why.
 ## 1. Before you plan: establish ground truth
 
 - **Data before questions.** Pull `get_recent_runs` (8+ weeks),
-  `get_training_summary` (weekly volume trend), `get_health_metrics` (resting
+  `get_training_summary` (weekly volume trend), `get_training_load` (how hard
+  the weeks were, all activities counted), `get_health_metrics` (resting
   HR, HRV, sleep), and `get_training_calendar` (existing commitments). Judge
   experience and current fitness from history, never from self-report alone.
 - **The baseline is the recent 3–4 week average volume.** Plans build from
@@ -54,6 +55,14 @@ matters far less than keeping the easy majority genuinely easy.
 - The classic "10% rule" is folklore — its one RCT showed no injury
   reduction. What survives the evidence: **no big spikes vs. recent
   baseline**, especially for novices.
+- **Check what was actually done before adding to it.** `get_training_load`
+  gives the last 7 days against the athlete's usual week, as effort × minutes
+  over everything they do, so a week of long walks or rides on top of the
+  runs shows up where running distance alone would not. Look at it before
+  raising volume or intensity, after a break or illness, and when the athlete
+  says they are tired. It is context, not a risk score: the same caution as
+  for the ratio above applies, so say "about 40% more than your usual week"
+  and ask how they feel, never "outside the safe zone".
 - Novices: cardiovascular fitness adapts in ~3–4 weeks, tendons in ~8–12,
   bone in months. **Hold volume flat some weeks even when cardio feels easy**
   — the limiter is connective tissue, not the engine.
@@ -183,8 +192,9 @@ An open setback comes before the plan.
    heavy leg work; the calendar's conflict warnings help here.
 8. Weekly review rhythm: planned-vs-actual (`get_plan_workouts` +
    completions), feedback patterns (3+ "tired" → cut volume; repeated
-   "busy" → move days), readiness trend. Save every decision and preference
-   with `append_plan_note`.
+   "busy" → move days), the week's load against the usual one
+   (`get_training_load`), readiness trend. Save every decision and
+   preference with `append_plan_note`.
 
 ## Evidence honesty
 

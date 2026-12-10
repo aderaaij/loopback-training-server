@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
@@ -13,6 +13,8 @@ from app.models.queue import WorkoutQueue
 from app.models.shoe import Shoe
 from app.models.workout import Workout
 from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id
+from app.schemas.sleep import parse_timezone
+from app.schemas.training_load import TrainingLoadRead
 from app.schemas.workout import (
     PlanDeviationRead,
     PlanDeviationUpdate,
@@ -26,6 +28,17 @@ from app.schemas.workout import (
     WorkoutSummary,
 )
 from app.tenancy import get_owned
+from app.training_load import (
+    DEFAULT_WEEKS,
+    MAX_WEEKS,
+    LoadWorkout,
+    default_start,
+    earliest_day_needed,
+    minutes_of,
+    pick_effort,
+    summarize,
+    week_start,
+)
 from app.workout_summary import downsample_timed, round_floats, strip_samples
 
 router = APIRouter()
@@ -219,6 +232,102 @@ def workout_summary(
         )
         for row in rows
     ]
+
+
+@router.get("/load", response_model=TrainingLoadRead)
+def training_load(
+    db: DbSession,
+    user: CurrentUser,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    weeks: int = Query(
+        default=DEFAULT_WEEKS,
+        ge=1,
+        le=MAX_WEEKS,
+        description="Calendar weeks to return, ending with the week of end_date. Ignored when start_date is given.",
+    ),
+    timezone_name: str | None = Query(
+        default=None,
+        alias="timezone",
+        description="IANA zone that decides which day a workout belongs to and what today is (default UTC).",
+    ),
+    daily: bool = Query(default=True, description="false leaves the day-by-day series out."),
+):
+    """Training load day by day and week by week, and the last seven days
+    against the athlete's usual week.
+
+    Load is effort (1 to 10) times minutes per workout, over every activity;
+    a workout without an effort score is counted and left out of the load.
+    The figures and their reasons are in app/training_load.py.
+
+    The window runs to `end_date` (today when omitted, and never later) and
+    starts on a Monday: `start_date` is moved back to the Monday of its week,
+    so every week in the answer but the last is a whole one. Computed on each
+    call from six columns of the workouts in the window; nothing is stored
+    and no workout's `data` is read.
+
+    Everything here is training data, which a coach always sees, so the
+    answer is the same for the athlete and for a coach token.
+    """
+    try:
+        tz = parse_timezone(timezone_name) if timezone_name else timezone.utc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    today = datetime.now(tz).date()
+    end = min(end_date or today, today)
+    if start_date is not None and start_date > end:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="start_date must not be after end_date or today"
+        )
+    start = week_start(start_date) if start_date is not None else default_start(end, weeks)
+    if (end - start).days >= MAX_WEEKS * 7:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=f"The window may span at most {MAX_WEEKS} weeks"
+        )
+
+    # A day wider on each side than the local days asked for: a workout's
+    # local day can be the neighbour of its UTC day. summarize() drops what
+    # still falls outside.
+    first_needed = earliest_day_needed(start, end, today)
+    win_start = datetime.combine(first_needed - timedelta(days=1), time.min, tzinfo=timezone.utc)
+    win_end = datetime.combine(end + timedelta(days=2), time.min, tzinfo=timezone.utc)
+    rows = db.execute(
+        select(
+            Workout.start_date,
+            Workout.end_date,
+            Workout.activity_type,
+            Workout.duration,
+            Workout.effort_score,
+            Workout.estimated_effort_score,
+        ).where(
+            Workout.user_id == user.id,
+            Workout.start_date >= win_start,
+            Workout.start_date < win_end,
+        )
+    ).all()
+    workouts = []
+    for row in rows:
+        effort, rated = pick_effort(row.effort_score, row.estimated_effort_score)
+        workouts.append(
+            LoadWorkout(
+                day=row.start_date.astimezone(tz).date(),
+                activity_type=row.activity_type,
+                minutes=minutes_of(row.duration, row.start_date, row.end_date),
+                effort=effort,
+                rated=rated,
+            )
+        )
+
+    # How long the athlete has been recording at all, which decides whether
+    # there is a baseline to compare the last week with.
+    first = db.scalar(select(func.min(Workout.start_date)).where(Workout.user_id == user.id))
+    first_day = first.astimezone(tz).date() if first is not None else None
+
+    return {
+        "timezone": timezone_name or "UTC",
+        **summarize(workouts, start, end, today, first_day, daily=daily),
+    }
 
 
 @router.get("/{workout_id}", response_model=WorkoutRead)

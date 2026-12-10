@@ -208,6 +208,25 @@ class TrainingClient:
             params["limit"] = limit
         return await self._request("GET", "/api/workouts/summary", params=params)
 
+    async def get_training_load(
+        self,
+        weeks: int | None = None,
+        end_date: str | None = None,
+        timezone: str | None = None,
+        daily: bool = True,
+    ) -> list | dict:
+        """Training load per day and week, and the last week against the usual one."""
+        params: dict[str, Any] = {}
+        if weeks is not None:
+            params["weeks"] = weeks
+        if end_date:
+            params["end_date"] = end_date
+        if timezone:
+            params["timezone"] = timezone
+        if not daily:
+            params["daily"] = "false"
+        return await self._request("GET", "/api/workouts/load", params=params)
+
     async def get_pending_queue(self) -> list | dict:
         """Get pending queue items."""
         return await self._request("GET", "/api/queue/pending")
