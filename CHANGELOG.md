@@ -19,6 +19,21 @@ System screen.
   setting. A browser set to Dutch (`nl`, also `nl-BE`) gets it on its own, and
   **Settings → Language** offers it by name. The names of weekdays and months
   follow ("WO 9 DEC"), and numbers take a comma ("8,10 km").
+- **The coach's analysis of a run stays on that run.** When you talk a run
+  through with your assistant, what it concluded used to live in that
+  conversation only. It now saves a short analysis on the run, written to you:
+  what the run showed, how it compared with the plan or with earlier runs, and
+  one thing to take into the next session. The dashboard shows it on the
+  workout's page, with a mark on the list for runs that have one, and a later
+  conversation gets it back, so the coach knows what it concluded before. One
+  analysis per workout: a new one replaces the old. You can remove one from the
+  workout's page; the coach can only write and replace. For the coach this is
+  a new tool, `save_workout_analysis`, with the saved text returned by
+  `get_workout_context` and a `has_analysis` flag on `get_recent_runs`. In the
+  API: `PUT` and `DELETE /api/workouts/{id}/analysis`, `analysis` in
+  `GET /api/workouts/{id}/context`, and `has_analysis` on workout rows. The
+  phone app shows it from a build that knows about it; older builds are
+  unaffected. The demo seed gives two runs an analysis.
 
 ### Fixed
 

@@ -6,7 +6,8 @@ public API only (no DB access): runs with splits/heart-rate/cadence/GPS routes,
 Hevy-style strength sessions, daily health metrics, nutrition logs, a completed
 and an active training plan, a strength schedule, queued sessions (past ones
 completed, one skipped with feedback), fuelling products with a plan and a log
-on the recent long runs, and coaching notes.
+on the recent long runs, the coach's analysis on the latest long run and the
+latest quality session, and coaching notes.
 
 Stdlib-only. Designed for the disposable demo stack:
 
@@ -333,6 +334,76 @@ def composition(kind: str, dist_km: float, sched: datetime, reps: int = 6) -> tu
     return title, desc, comp
 
 
+# ── the coach's analysis of a run ────────────────────────────────────────────
+
+
+def _pace_text(sec_per_km: float) -> str:
+    whole = round(sec_per_km)
+    return f"{whole // 60}:{whole % 60:02d}"
+
+
+def run_analysis(kind: str, title: str, run: dict) -> dict:
+    """What the coach saves on a run after talking it through with the athlete
+    (PUT /api/workouts/{id}/analysis): written to her, from the run's own
+    figures, in the little Markdown the dashboard and the app show."""
+    km = run["totalDistance"] / 1000
+    pace = _pace_text(run["duration"] / km)
+    if kind == "long":
+        splits = [s for s in run["splits"] if s["distance"] >= 950] or run["splits"]
+        half = max(1, len(splits) // 2)
+        first, second = splits[:half], splits[half:] or splits[:half]
+        gap = round(sum(s["pace"] for s in second) / len(second) - sum(s["pace"] for s in first) / len(first))
+        # From the samples, like the dashboard's own average on the run's page.
+        heart_rate = round(sum(s["value"] for s in run["heartRate"]) / len(run["heartRate"]))
+        quickest = min(splits, key=lambda s: s["pace"])
+        halves = (
+            "both halves came out at the same pace" if abs(gap) < 3
+            else f"the second half was {abs(gap)} s/km {'quicker' if gap < 0 else 'slower'} than the first"
+        )
+        return {
+            "headline": "Steady long run, kept conversational",
+            "summary": (
+                f"You covered {km:g} km at {pace}/km and kept it easy all the way: your heart rate "
+                f"averaged {heart_rate} bpm, which is where a long run belongs.\n\n"
+                f"- **Pacing:** {halves}; your quickest kilometre was number {quickest['index'] + 1}, "
+                f"at {_pace_text(quickest['pace'])}\n"
+                "- **Fuelling:** you took the bottle and every gel you had planned\n"
+                "- *Compared with the plan:* the full distance, at the effort the session asked for\n\n"
+                "For the next long run, start the first two kilometres no quicker than this and let "
+                "the second half come to you."
+            ),
+        }
+    minutes = round(run["duration"] / 60)
+    rated = f"- *Effort:* you rated it {round(run['effortScore'])} out of 10\n" if "effortScore" in run else ""
+    if kind == "intervals":
+        return {
+            "headline": "Reps on target, recoveries doing their job",
+            "summary": (
+                f"You ran {title} as written: {km:g} km in {minutes} minutes with the warm-up and "
+                "cool-down.\n\n"
+                "- **Reps:** your heart rate reached the high 160s on each one and did not creep up "
+                "from the first rep to the last\n"
+                "- **Recoveries:** back to the low 140s inside every 90-second float, which is what "
+                "makes the next rep possible\n"
+                f"{rated}\n"
+                "Next time, hold the first rep back a little: it sets the pace for the others."
+            ),
+        }
+    return {
+        "headline": "Tempo held steady at threshold",
+        "summary": (
+            f"You ran {title} as written: {km:g} km in {minutes} minutes with the warm-up and "
+            "cool-down.\n\n"
+            "- **Tempo stretch:** your heart rate settled around 160 and stayed there, with no "
+            "drift towards the end\n"
+            "- **Warm-up:** fifteen easy minutes, enough for the first tempo kilometre to feel "
+            "controlled\n"
+            f"{rated}\n"
+            "Next time, try the same effort for one kilometre more."
+        ),
+    }
+
+
 # ── health metrics ───────────────────────────────────────────────────────────
 
 
@@ -629,6 +700,7 @@ def main() -> None:
     n_queue = n_done = 0
     long_done: list[tuple[str, str, float]] = []  # (session id, workout id, km)
     long_ahead: list[tuple[str, float]] = []  # (session id, km)
+    planned_runs: list[tuple[str, str, dict]] = []  # (kind, session title, the run as uploaded)
     for w, km in enumerate(plan_km):
         week_monday = plan_start + timedelta(weeks=w)
         quality = "intervals" if w % 2 == 0 else "tempo"
@@ -669,6 +741,7 @@ def main() -> None:
                     run = make_run(day, (6, 40), kind, dist, pace_of(kind, day), rng, plan_workout_id=item["id"])
                     api.req("POST", "/api/workouts", run)
                     n_workouts += 1
+                    planned_runs.append((kind, title, run))
                     if kind == "long":
                         long_done.append((item["id"], run["id"], dist))
             elif kind == "long":
@@ -701,6 +774,15 @@ def main() -> None:
     for session_id, km in long_ahead[:1]:
         api.req("PUT", f"/api/workouts/queue/{session_id}/fuel", {"entries": fuel_plan(km)})
     print(f"fuelling: 4 products, {len(long_done[-3:])} long runs logged, {len(long_ahead[:1])} planned")
+
+    # ── the coach's analysis, on the latest long run and the latest quality session ──
+    n_analysed = 0
+    for kinds in (("long",), ("intervals", "tempo")):
+        latest = next((r for r in reversed(planned_runs) if r[0] in kinds), None)
+        if latest:
+            api.req("PUT", f"/api/workouts/{latest[2]['id']}/analysis", run_analysis(*latest))
+            n_analysed += 1
+    print(f"run analyses: {n_analysed}")
 
     # ── strength (Hevy), flexibility (Bend), walks, one ride ──
     for w in range(8 if not args.skip_workouts else 0):
