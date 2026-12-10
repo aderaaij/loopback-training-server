@@ -25,6 +25,16 @@ System screen.
 - **The language choice in Settings fits a phone screen.** With four choices the
   row was wider than its card and ran off the side of a phone. The choices now
   go onto a second row when they do not fit.
+- **The Health screen's nutrition averages follow the 1y range.** The macro
+  averages and the energy balance were worked out over the days their charts
+  draw, and the charts draw at most the 90 most recent logged days. For someone
+  who logs food on most days, 90d and 1y therefore showed the same averages.
+  They now cover every logged day in the selected range. At 1y the charts
+  still draw only the most recent days, since one bar per logged day stops
+  being readable beyond that, and say how many of the logged days that is.
+  The oldest day of a 30d or 90d range, which was left out for someone who
+  logs every day, is drawn and counted as well. Sleep, steps and the other
+  figures on the screen already followed the range.
 
 ## [0.1.42] — 2026-12-09
 
