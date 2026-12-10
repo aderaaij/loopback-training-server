@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
+from sqlalchemy.orm import undefer
 
 from app.auth import CurrentUser
 from app.data_consent import BODY, ConsentScope, CurrentConsent
@@ -31,6 +32,11 @@ from app.workout_summary import downsample_timed, round_floats, strip_samples
 router = APIRouter()
 
 RUNNING_ACTIVITY = "running"
+
+# `Workout.data` is deferred (app/models/workout.py): a workout is fetched
+# without its samples. The routes that return them ask for the column with
+# the row, so they stay one query.
+_WITH_SAMPLES = (undefer(Workout.data),)
 
 
 def _default_shoe_id(db: DbSession, user, payload: WorkoutCreate) -> uuid.UUID | None:
@@ -233,7 +239,7 @@ def get_workout(
     arrays in `data` (route GPS points, cadence, heart rate — ~600 kB for a
     GPS run) are replaced by a compact `data.samplesSummary`, and float noise
     is rounded away — root columns included, not just the blob."""
-    workout = get_owned(db, Workout, workout_id, user)
+    workout = get_owned(db, Workout, workout_id, user, options=_WITH_SAMPLES)
     if include_samples:
         return _for_coach(workout, consent, WorkoutRead)
     read = WorkoutRead.model_validate(workout)
@@ -249,7 +255,7 @@ def get_workout(
 
 @router.get("/{workout_id}/splits")
 def get_workout_splits(workout_id: uuid.UUID, db: DbSession, user: CurrentUser):
-    workout = get_owned(db, Workout, workout_id, user)
+    workout = get_owned(db, Workout, workout_id, user, options=_WITH_SAMPLES)
     return round_floats(workout.data.get("splits", workout.data.get("events", [])))
 
 
@@ -263,7 +269,7 @@ def get_workout_heartrate(
     """Heart rate series. `max_samples` caps the series length by averaging
     over evenly-sized buckets — a workout's sample count is otherwise bounded
     only by its duration (a 3 h run is ~2000 samples)."""
-    workout = get_owned(db, Workout, workout_id, user)
+    workout = get_owned(db, Workout, workout_id, user, options=_WITH_SAMPLES)
     samples = workout.data.get("heartRate", workout.data.get("heartRateSamples", []))
     if max_samples and isinstance(samples, list):
         samples = downsample_timed(samples, max_samples)

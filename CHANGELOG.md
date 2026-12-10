@@ -20,6 +20,22 @@ System screen.
   **Settings → Language** offers it by name. The names of weekdays and months
   follow ("WO 9 DEC"), and numbers take a comma ("8,10 km").
 
+### Changed
+
+- **A list of workouts no longer loads every workout's samples from the
+  database.** A workout's route and sample series (about 600 kB for a GPS run)
+  came along with every workout row a request touched, also where only its
+  date and distance were wanted: the list the phone asks for on every launch,
+  the dashboard's Workouts page, the coach's recent runs, the calendar, the
+  schedule check that runs whenever the coach queues a workout, and the
+  requests about one workout that return no samples. With four years of
+  training in the database (1,164 workouts) the phone's list of 200 made
+  Postgres send 87 MB for an answer of 117 kB and took 2.1 seconds on a fast
+  machine; it is now 0.08 MB and 6 ms, and the server's peak memory after
+  answering it went from 420 MB to 155 MB. A second upload of a run no longer
+  reads the stored samples it is about to replace. The answers are the same,
+  byte for byte, and nothing changes in the database.
+
 ### Fixed
 
 - **The language choice in Settings fits a phone screen.** With four choices the
