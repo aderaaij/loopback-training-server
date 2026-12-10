@@ -270,6 +270,45 @@ export interface WorkoutSummaryRow {
   total_energy_burned: number | null
 }
 
+/** The run a best effort came from. `title` is the planned session it counts for, if any. */
+export interface BestEffortWorkout {
+  id: string
+  start_date: string
+  title: string | null
+  total_distance: number | null
+}
+
+/** The fastest stretch of one distance among a set of runs. */
+export interface BestEffort {
+  time: number // seconds on the clock, pauses included
+  pace: number // seconds per km
+  start_distance: number // meters into the run
+  started_at: string | null
+  runs: number // how many runs of the set hold a stretch this long
+  workout: BestEffortWorkout
+}
+
+export interface BestEffortDistance {
+  distance: string // 1k | 5k | 10k | half_marathon | marathon
+  distance_m: number
+  all_time: BestEffort | null
+  recent: BestEffort | null
+  /** The recent best beat every effort from before the window. */
+  new_best: boolean
+  improved_by: number | null // seconds, when new_best
+}
+
+/** GET /api/workouts/best-efforts — snake_case, like the rest of the workouts family. */
+export interface BestEfforts {
+  activity_type: string
+  window: { start_after: string; start_before: string | null }
+  runs: number
+  runs_with_splits: number
+  recent_runs: number
+  recent_runs_with_splits: number
+  efforts: BestEffortDistance[]
+}
+
 /** Element of data.splits (HealthKit composition; fields may be absent). */
 export interface WorkoutSplit {
   index?: number

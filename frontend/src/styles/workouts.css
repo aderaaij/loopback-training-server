@@ -26,6 +26,96 @@
   line-height: 1;
 }
 
+/* best efforts: fastest 1 km to marathon, all-time next to recent */
+.be-card {
+  margin-bottom: 20px;
+  overflow: hidden;
+}
+.be-title {
+  padding: 17px 20px 13px;
+}
+.be-head,
+.be-row {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1.5fr;
+  gap: 12px;
+  align-items: center;
+  padding: 11px 20px;
+}
+.be-head {
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.be-row {
+  border-top: 1px solid rgba(245, 235, 220, 0.05);
+}
+.be-distance {
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.be-effort {
+  display: block;
+  min-width: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.be-time {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.be-effort:hover .be-time {
+  color: var(--accent);
+}
+.be-sub {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-3);
+}
+.be-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+}
+.be-none {
+  color: var(--faint);
+}
+.be-foot,
+.be-empty {
+  padding: 12px 20px 15px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.be-foot {
+  border-top: 1px solid rgba(245, 235, 220, 0.05);
+}
+.be-empty {
+  padding-top: 0;
+  font-size: 13px;
+}
+
 .wo-filters {
   display: flex;
   gap: 8px;
@@ -126,6 +216,18 @@
   .wo-head .hide-sm,
   .wo-row .hide-sm {
     display: none;
+  }
+  .be-head,
+  .be-row {
+    grid-template-columns: 0.8fr 1.2fr 1.2fr;
+    gap: 8px;
+    padding: 10px 14px;
+  }
+  .be-time {
+    font-size: 15px;
+  }
+  .be-sub {
+    font-size: 10px;
   }
 }
 

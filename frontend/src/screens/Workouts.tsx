@@ -1,6 +1,7 @@
 import { PersonSimpleRun } from '@phosphor-icons/react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { BestEffortsCard } from '../components/BestEfforts'
 import { usePageHeader } from '../components/PageHeader'
 import { EmptyState, ErrorNote, Loading } from '../components/ui'
 import { ACTIVITY_FILTERS, activityMeta, effortColor, sourceMeta } from '../lib/activity'
@@ -59,6 +60,7 @@ export function Workouts() {
   return (
     <div className="screen">
       <SummaryStrip />
+      <BestEffortsCard />
 
       <div className="wo-filters">
         <button
