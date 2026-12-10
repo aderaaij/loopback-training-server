@@ -20,6 +20,19 @@ System screen.
   **Settings → Language** offers it by name. The names of weekdays and months
   follow ("WO 9 DEC"), and numbers take a comma ("8,10 km").
 
+### Changed
+
+- **The coach numbers a plan's weeks from 1.** A plan's phases and goals name
+  its weeks by number, and the coach had no rule for which number the first
+  week gets: some plans began at week 0, others at week 1, and the example in
+  `create_plan` set a goal for week 8 of a plan it gave two weeks. The plan
+  tools, the playbook and the instructions now say the same thing: week 1 is
+  the plan's first week, the seven days that begin on its start date, and
+  there is no week 0. A plan that already counts from 0 stays as it is; the
+  coach is told how to read one and not to renumber it. `validate_plan` now
+  says that the weeks in its answer are calendar weeks from Monday, not plan
+  weeks. Nothing stored changes.
+
 ### Fixed
 
 - **The language choice in Settings fits a phone screen.** With four choices the
