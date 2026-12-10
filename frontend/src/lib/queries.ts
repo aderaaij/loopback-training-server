@@ -32,6 +32,7 @@ import type {
   SystemStatus,
   TimedSample,
   TokenScope,
+  TrainingLoad,
   WorkoutContext,
   WorkoutListItem,
   WorkoutRead,
@@ -392,6 +393,22 @@ export function useWorkoutSummary(period: 'week' | 'month' | 'year') {
   return useQuery({
     queryKey: ['workout-summary', period],
     queryFn: () => api.get<WorkoutSummaryRow[]>('/api/workouts/summary', { period }),
+  })
+}
+
+/** Training load per week, and the last 7 days against the usual week. */
+export function useTrainingLoad(weeks = 12) {
+  return useQuery({
+    // Under 'workouts', so deleting a workout refetches it too.
+    queryKey: ['workouts', 'load', weeks],
+    queryFn: () =>
+      api.get<TrainingLoad>('/api/workouts/load', {
+        weeks,
+        // The chart needs weeks, not days: leave the daily series out.
+        daily: false,
+        // A workout belongs to the athlete's local day, not the UTC one.
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }),
   })
 }
 

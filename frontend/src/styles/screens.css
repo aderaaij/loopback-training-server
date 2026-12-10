@@ -360,3 +360,68 @@ a.cal-event:hover {
     display: none;
   }
 }
+
+/* ── training load card (Overview) ── */
+.load-card {
+  padding: 18px 20px 20px;
+  min-width: 0;
+}
+.load-head {
+  margin-bottom: 12px;
+}
+.load-sentence {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.load-figures {
+  margin: 6px 0 0;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--text-3);
+}
+.load-legend {
+  margin: 16px 0 10px;
+  color: var(--text-2);
+}
+.load-card .chart-hover {
+  margin-top: 12px;
+}
+.load-legend + .chart-hover {
+  margin-top: 0;
+}
+.load-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  display: inline-block;
+}
+/* One cell per bar, so a label sits under the week it names. */
+.load-axis {
+  display: flex;
+  margin-top: 6px;
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--muted);
+}
+.load-axis > span {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+/* "this week" is wider than its bar: let it grow leftwards, not out of the card. */
+.load-axis > span:last-child {
+  display: flex;
+  justify-content: flex-end;
+}
+.load-note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.load-unscored {
+  color: var(--text-3);
+}

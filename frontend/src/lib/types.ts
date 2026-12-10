@@ -270,6 +270,94 @@ export interface WorkoutSummaryRow {
   total_energy_burned: number | null
 }
 
+// ── training load (GET /api/workouts/load; how it is worked out is in
+//    backend/app/training_load.py) ──
+
+/** `load` is effort (1–10) × minutes over the workouts that have an effort
+ *  score; `minutes` and `workouts` count every workout, scored or not. */
+export interface LoadTally {
+  load: number
+  minutes: number
+  workouts: number
+  unscored_workouts: number
+  unscored_minutes: number
+}
+
+export interface ActivityLoad extends LoadTally {
+  activity_type: string
+}
+
+export interface LoadTotals extends LoadTally {
+  scored_workouts: number
+  rated_workouts: number
+  estimated_workouts: number
+  by_activity: ActivityLoad[]
+}
+
+export interface DailyLoad {
+  date: string
+  load: number
+  minutes: number
+  workouts: number
+  unscored_workouts: number
+  /** null for an activity done that day without a score */
+  load_by_activity: Record<string, number | null>
+}
+
+export interface WeeklyLoad extends LoadTally {
+  week_start: string
+  week_end: string
+  days: number
+  /** false for the week today falls in */
+  complete: boolean
+  days_without_workout: number
+  by_activity: ActivityLoad[]
+}
+
+export interface LoadWindow extends LoadTally {
+  start_date: string
+  end_date: string
+  days: number
+  days_without_workout: number
+}
+
+export interface LoadBaseline extends LoadWindow {
+  load_per_week: number
+  minutes_per_week: number
+}
+
+export interface ActivityComparison {
+  activity_type: string
+  recent_load: number
+  baseline_load_per_week: number
+  ratio: number | null
+  recent_minutes: number
+  baseline_minutes_per_week: number
+}
+
+export interface LoadComparison {
+  status: 'ok' | 'not_enough_history' | 'no_baseline'
+  history_days: number
+  /** the last seven complete days */
+  recent: LoadWindow
+  /** the 28 days before those, which `recent` is not part of */
+  baseline: LoadBaseline | null
+  ratio: number | null
+  change_percent: number | null
+  by_activity: ActivityComparison[]
+}
+
+export interface TrainingLoad {
+  start_date: string
+  end_date: string
+  timezone: string
+  totals: LoadTotals
+  comparison: LoadComparison
+  /** newest first */
+  weekly: WeeklyLoad[]
+  daily: DailyLoad[] | null
+}
+
 /** Element of data.splits (HealthKit composition; fields may be absent). */
 export interface WorkoutSplit {
   index?: number

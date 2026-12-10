@@ -251,7 +251,7 @@ def make_run(
 
 def make_simple(day: date, start_hm: tuple[int, int], activity: str, minutes: float, source: str,
                 rng: random.Random, dist_km: float | None = None, kcal: float | None = None,
-                with_hr: bool = False, hr_base: float = 118) -> dict:
+                with_hr: bool = False, hr_base: float = 118, est_effort: float | None = None) -> dict:
     start = datetime(day.year, day.month, day.day, *start_hm, rng.randrange(60), tzinfo=timezone.utc)
     total_s = minutes * 60 + rng.uniform(-120, 120)
     payload = {
@@ -266,6 +266,8 @@ def make_simple(day: date, start_hm: tuple[int, int], activity: str, minutes: fl
         payload["totalDistance"] = round(dist_km * 1000, 1)
     if kcal is not None:
         payload["totalEnergyBurned"] = round(kcal, 1)
+    if est_effort is not None:
+        payload["estimatedEffortScore"] = est_effort
     if with_hr:
         payload["heartRate"] = [
             {"value": round(hr_base + rng.uniform(-10, 14)), "timestamp": iso(start + timedelta(seconds=t))}
@@ -703,6 +705,12 @@ def main() -> None:
     print(f"fuelling: 4 products, {len(long_done[-3:])} long runs logged, {len(long_ahead[:1])} planned")
 
     # ── strength (Hevy), flexibility (Bend), walks, one ride ──
+    # The watch scores the effort of what it records itself, so the walks get
+    # an estimate like the runs. What another app writes to Health (Hevy,
+    # Bend, Strava) arrives without one, which the training load then counts
+    # as unscored. Drawn from a generator of its own, so that adding it moved
+    # none of the other seeded values.
+    effort_rng = random.Random(f"{args.seed}:walk-effort")
     for w in range(8 if not args.skip_workouts else 0):
         week_monday = monday0 - timedelta(weeks=8) + timedelta(weeks=w)
         for dow in STRENGTH_DAYS:
@@ -726,7 +734,8 @@ def main() -> None:
         if sunday <= today and rng.random() < 0.55:
             api.req("POST", "/api/workouts", make_simple(
                 sunday, (15, 0), "walking", rng.uniform(45, 85), "com.apple.health",
-                rng, dist_km=rng.uniform(3.2, 6.5), kcal=rng.uniform(140, 260)))
+                rng, dist_km=rng.uniform(3.2, 6.5), kcal=rng.uniform(140, 260),
+                est_effort=round(effort_rng.uniform(2.0, 3.4), 1)))
             n_workouts += 1
     if not args.skip_workouts:
         ride_day = monday0 - timedelta(weeks=3) + timedelta(days=6)
