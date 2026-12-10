@@ -2,7 +2,8 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import func, select
+from sqlalchemy import and_, case, delete, func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.auth import CurrentUser
 from app.data_consent import BODY, ConsentScope, CurrentConsent
@@ -11,11 +12,13 @@ from app.models.feedback import WorkoutFeedback
 from app.models.plan import Plan
 from app.models.queue import WorkoutQueue
 from app.models.shoe import Shoe
-from app.models.workout import Workout
+from app.models.workout import Workout, WorkoutAnalysis
 from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id
 from app.schemas.workout import (
     PlanDeviationRead,
     PlanDeviationUpdate,
+    WorkoutAnalysisRead,
+    WorkoutAnalysisUpdate,
     WorkoutContextQueueItem,
     WorkoutContextRead,
     WorkoutCreate,
@@ -104,7 +107,8 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
         # shoe_id and shoe_confirmed are left alone: the app re-uploads
         # workouts, and that must not undo a pair the athlete picked or took
         # off, nor forget that they did. plan_deviation likewise: it comes in
-        # through its own endpoint.
+        # through its own endpoint. The coach's analysis is a row of its own
+        # (WorkoutAnalysis) that nothing here writes.
         db.commit()
         db.refresh(existing)
         return existing
@@ -303,6 +307,7 @@ def _context(db: DbSession, user, workout: Workout) -> WorkoutContextRead:
         plan=plan,
         feedback=feedback,
         plan_deviation=workout.plan_deviation,
+        analysis=db.get(WorkoutAnalysis, workout.id),
     )
 
 
@@ -311,7 +316,12 @@ def get_workout_context(workout_id: uuid.UUID, db: DbSession, user: CurrentUser)
     """Server-held linkage for a recorded workout: the queue item it fulfilled
     (via plan_workout_id), the plan behind that item, and any feedback filed
     against it. Every key is null for a workout that never matched a queued
-    session, so clients can call this unconditionally."""
+    session, so clients can call this unconditionally.
+
+    Also the one place the coach's analysis of the workout is read
+    (`analysis`, null until one is saved). What the athlete shares does not
+    hold it back: it is the coach's own text about a workout, and workouts
+    are always shared."""
     return _context(db, user, get_owned(db, Workout, workout_id, user))
 
 
@@ -443,6 +453,61 @@ def clear_workout_plan_deviation(workout_id: uuid.UUID, db: DbSession, user: Cur
     is not an error."""
     workout = get_owned(db, Workout, workout_id, user)
     workout.plan_deviation = None
+    db.commit()
+
+
+@router.put("/{workout_id}/analysis", response_model=WorkoutAnalysisRead)
+def set_workout_analysis(workout_id: uuid.UUID, body: WorkoutAnalysisUpdate, db: DbSession, user: CurrentUser):
+    """Save what the coach concluded about a workout, for the athlete to
+    read on the run and for a later conversation to pick up.
+
+    One per workout, so this is an upsert and a second save replaces the
+    first: `created_at` stays, `updated_at` moves. Saving the very same text
+    again changes nothing, `updated_at` included, so a request that was sent
+    twice does not read as a rewrite.
+
+    The coach calls this (it is in COACH_ROUTES), and the athlete's own token
+    may too. Taking an analysis away again is the athlete's alone, below.
+    """
+    workout = get_owned(db, Workout, workout_id, user)
+    now = datetime.now(timezone.utc)
+    # One statement, so two saves arriving together (an assistant repeating a
+    # tool call) both succeed instead of the second failing on the key.
+    stmt = pg_insert(WorkoutAnalysis).values(
+        workout_id=workout.id,
+        user_id=user.id,
+        headline=body.headline,
+        summary=body.summary,
+        created_at=now,
+        updated_at=now,
+    )
+    unchanged = and_(
+        WorkoutAnalysis.summary == stmt.excluded.summary,
+        WorkoutAnalysis.headline.is_not_distinct_from(stmt.excluded.headline),
+    )
+    stmt = stmt.on_conflict_do_update(
+        index_elements=[WorkoutAnalysis.workout_id],
+        set_={
+            "headline": stmt.excluded.headline,
+            "summary": stmt.excluded.summary,
+            "updated_at": case((unchanged, WorkoutAnalysis.updated_at), else_=stmt.excluded.updated_at),
+        },
+    ).returning(
+        WorkoutAnalysis.headline, WorkoutAnalysis.summary, WorkoutAnalysis.created_at, WorkoutAnalysis.updated_at
+    )
+    saved = WorkoutAnalysisRead.model_validate(db.execute(stmt).one())
+    db.commit()
+    return saved
+
+
+@router.delete("/{workout_id}/analysis", status_code=status.HTTP_204_NO_CONTENT)
+def clear_workout_analysis(workout_id: uuid.UUID, db: DbSession, user: CurrentUser):
+    """Remove the coach's analysis from a workout. The athlete's to do, from
+    the dashboard or the app: the coach replaces an analysis, it does not
+    remove one, so this is not in COACH_ROUTES. Nothing to remove is not an
+    error."""
+    workout = get_owned(db, Workout, workout_id, user)
+    db.execute(delete(WorkoutAnalysis).where(WorkoutAnalysis.workout_id == workout.id))
     db.commit()
 
 
