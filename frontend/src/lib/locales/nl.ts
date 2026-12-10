@@ -46,6 +46,18 @@ export const nl: Catalog = {
     'New here? Ask your household admin for an invitation link':
       'Nieuw hier? Vraag de admin van je huishouden om een uitnodigingslink',
 
+    // screens/WorkoutDetail.tsx (the coach's analysis only, so far)
+    'Coach’s analysis': 'Analyse van je coach',
+    'Written {date}': 'Geschreven op {date}',
+    'Updated {date}': 'Bijgewerkt op {date}',
+    Remove: 'Verwijderen',
+    'Remove this analysis?': 'Deze analyse verwijderen?',
+    'This takes your coach’s analysis off this workout, here and in the phone app. The workout itself stays as it is, and your coach can write a new one.':
+      'Hiermee haal je de analyse van je coach van deze training af, hier en in de app op je telefoon. De training zelf blijft zoals hij is, en je coach kan een nieuwe analyse schrijven.',
+
+    // screens/Workouts.tsx (the mark for an analysis only, so far)
+    'Has an analysis from your coach': 'Met een analyse van je coach',
+
     // screens/Settings.tsx (the language picker only, so far)
     Language: 'Taal',
     'Dashboard language': 'Taal van het dashboard',
