@@ -361,14 +361,16 @@ def run_analysis(kind: str, title: str, run: dict) -> dict:
             else f"the second half was {abs(gap)} s/km {'quicker' if gap < 0 else 'slower'} than the first"
         )
         return {
-            "headline": "Steady long run, kept conversational",
+            # No word on how easy it was: the dashboard's own effort estimate
+            # sits right under this text and the two should not disagree.
+            "headline": "A steady long run, start to finish",
             "summary": (
-                f"You covered {km:g} km at {pace}/km and kept it easy all the way: your heart rate "
-                f"averaged {heart_rate} bpm, which is where a long run belongs.\n\n"
+                f"You covered {km:g} km at {pace}/km and held it steady all the way, with your heart "
+                f"rate averaging {heart_rate} bpm.\n\n"
                 f"- **Pacing:** {halves}; your quickest kilometre was number {quickest['index'] + 1}, "
                 f"at {_pace_text(quickest['pace'])}\n"
                 "- **Fuelling:** you took the bottle and every gel you had planned\n"
-                "- *Compared with the plan:* the full distance, at the effort the session asked for\n\n"
+                "- *Compared with the plan:* the full distance the session asked for\n\n"
                 "For the next long run, start the first two kilometres no quicker than this and let "
                 "the second half come to you."
             ),
@@ -381,10 +383,10 @@ def run_analysis(kind: str, title: str, run: dict) -> dict:
             "summary": (
                 f"You ran {title} as written: {km:g} km in {minutes} minutes with the warm-up and "
                 "cool-down.\n\n"
-                "- **Reps:** your heart rate reached the high 160s on each one and did not creep up "
+                "- **Reps:** your heart rate reached about 170 on each one and did not creep up "
                 "from the first rep to the last\n"
-                "- **Recoveries:** back to the low 140s inside every 90-second float, which is what "
-                "makes the next rep possible\n"
+                "- **Recoveries:** back to around 140 in every float, which is what makes the next "
+                "rep possible\n"
                 f"{rated}\n"
                 "Next time, hold the first rep back a little: it sets the pace for the others."
             ),
@@ -394,10 +396,9 @@ def run_analysis(kind: str, title: str, run: dict) -> dict:
         "summary": (
             f"You ran {title} as written: {km:g} km in {minutes} minutes with the warm-up and "
             "cool-down.\n\n"
-            "- **Tempo stretch:** your heart rate settled around 160 and stayed there, with no "
-            "drift towards the end\n"
-            "- **Warm-up:** fifteen easy minutes, enough for the first tempo kilometre to feel "
-            "controlled\n"
+            "- **Tempo stretch:** your heart rate settled early and stayed there, with no drift "
+            "towards the end\n"
+            "- **Warm-up:** easy enough for the first tempo kilometre to feel controlled\n"
             f"{rated}\n"
             "Next time, try the same effort for one kilometre more."
         ),
