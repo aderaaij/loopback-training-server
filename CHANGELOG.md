@@ -25,6 +25,14 @@ System screen.
 - **The language choice in Settings fits a phone screen.** With four choices the
   row was wider than its card and ran off the side of a phone. The choices now
   go onto a second row when they do not fit.
+- **A date shows as the same day in every time zone.** The dashboard read a
+  day that has no time (a plan's start and end, a calendar entry, a day on the
+  Health screen, a strength session) as midnight UTC. In a browser west of
+  Greenwich that is the evening before, so in the Americas these dates showed
+  one day early: a plan starting 30 June said "29 JUN". East of Greenwich the
+  day was right, but **Next up** on the Overview and **Next sessions** on a
+  plan added a time nobody had set ("THU 2 JUL · 02:00"). Frontend only;
+  nothing stored changes.
 
 ## [0.1.42] — 2026-12-09
 

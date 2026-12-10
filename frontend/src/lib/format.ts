@@ -53,6 +53,19 @@ function shortName(d: Date, part: 'month' | 'weekday'): string {
   return format.format(d).replace('.', '').slice(0, 3).toLocaleUpperCase(locale)
 }
 
+/** A day the API sent without a time: plan dates, calendar entries, health days. */
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * `new Date` reads "2026-06-30" as midnight UTC, which is the evening of the
+ * 29th west of Greenwich and the 30th at one or two at night east of it. A
+ * day without a time is that day wherever the dashboard is open, so it is
+ * read as local midnight. Anything with a time is a moment, and `Date`'s.
+ */
+function parseDate(iso: string): Date {
+  return new Date(DAY_ONLY.test(iso) ? `${iso}T00:00:00` : iso)
+}
+
 export function fmtDuration(seconds: number | null | undefined): string {
   if (seconds == null || !Number.isFinite(seconds)) return '—'
   const s = Math.round(seconds)
@@ -174,7 +187,7 @@ export function fmtKcal(kcal: number | null | undefined): string {
 /** "30 JUN" style. */
 export function fmtDay(iso: string | null | undefined): string {
   if (!iso) return '—'
-  const d = new Date(iso)
+  const d = parseDate(iso)
   if (Number.isNaN(d.getTime())) return '—'
   return `${d.getDate()} ${shortName(d, 'month')}`
 }
@@ -182,7 +195,7 @@ export function fmtDay(iso: string | null | undefined): string {
 /** "30 JUN 2026" style. */
 export function fmtDayYear(iso: string | null | undefined): string {
   if (!iso) return '—'
-  const d = new Date(iso)
+  const d = parseDate(iso)
   if (Number.isNaN(d.getTime())) return '—'
   return `${d.getDate()} ${shortName(d, 'month')} ${d.getFullYear()}`
 }
@@ -190,23 +203,24 @@ export function fmtDayYear(iso: string | null | undefined): string {
 /** "THU 2 JUL · 07:00" style. */
 export function fmtDowDayTime(iso: string | null | undefined): string {
   if (!iso) return '—'
-  const d = new Date(iso)
+  const d = parseDate(iso)
   if (Number.isNaN(d.getTime())) return '—'
   const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-  const time = d.getHours() === 0 && d.getMinutes() === 0 ? '' : ` · ${hm}`
+  // A day without a time has none to show, also where the clocks skip midnight that day.
+  const time = DAY_ONLY.test(iso) || (d.getHours() === 0 && d.getMinutes() === 0) ? '' : ` · ${hm}`
   return `${shortName(d, 'weekday')} ${d.getDate()} ${shortName(d, 'month')}${time}`
 }
 
 export function fmtTime(iso: string | null | undefined): string {
   if (!iso) return '—'
-  const d = new Date(iso)
+  const d = parseDate(iso)
   if (Number.isNaN(d.getTime())) return '—'
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
 export function relTime(iso: string | null | undefined): string {
   if (!iso) return t('never')
-  const d = new Date(iso)
+  const d = parseDate(iso)
   if (Number.isNaN(d.getTime())) return t('never')
   const mins = Math.floor((Date.now() - d.getTime()) / 60000)
   if (mins < 1) return t('now')
