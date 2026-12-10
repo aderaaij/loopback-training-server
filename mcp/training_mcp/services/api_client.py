@@ -208,6 +208,26 @@ class TrainingClient:
             params["limit"] = limit
         return await self._request("GET", "/api/workouts/summary", params=params)
 
+    async def get_best_efforts(
+        self,
+        activity_type: str | None = None,
+        days: int | None = None,
+        start_after: str | None = None,
+        start_before: str | None = None,
+    ) -> list | dict:
+        """Get the fastest stretch over each standard distance, all-time and
+        for a recent window."""
+        params: dict[str, Any] = {}
+        if activity_type:
+            params["activity_type"] = activity_type
+        if days:
+            params["days"] = days
+        if start_after:
+            params["start_after"] = start_after
+        if start_before:
+            params["start_before"] = start_before
+        return await self._request("GET", "/api/workouts/best-efforts", params=params)
+
     async def get_pending_queue(self) -> list | dict:
         """Get pending queue items."""
         return await self._request("GET", "/api/queue/pending")

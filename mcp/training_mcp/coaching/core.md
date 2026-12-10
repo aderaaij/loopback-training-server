@@ -29,6 +29,10 @@ as convention, not law, if the athlete asks why.
 Anchor zones to a recent (≤6 weeks) race or honest time trial. Never
 prescribe paces from nothing — with no benchmark, coach by effort/talk-test
 for the first weeks, or schedule a benchmark (parkrun, 3–5 km time trial).
+`get_best_efforts` shows what the athlete has actually run over 1 km to the
+marathon, lately and ever: a recent best from a race or a hard session is
+such an anchor, while one that fell out of an easy or long run is only a
+floor (they are at least that fast), so check which run it came from.
 
 | Zone | Purpose | Anchor / feel |
 |------|---------|---------------|
