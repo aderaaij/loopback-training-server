@@ -22,6 +22,15 @@ System screen.
 
 ### Fixed
 
+- **A request the server cannot quote back gets a 422, not a 500.** A request
+  with a missing or mistyped field is answered with a 422 that quotes what was
+  sent. When that held text or numbers the answer cannot carry (half of a
+  two-part character such as an emoji, `NaN` or `Infinity`, or a body that is
+  neither JSON nor UTF-8), the answer failed while it was written and the
+  caller got "Internal Server Error", with a traceback in the server's log.
+  That was true of every route that takes a body, the sign-in included. Such
+  a request now gets the same 422 as any other, with the unreadable part
+  replaced. Every other 422 is unchanged.
 - **The language choice in Settings fits a phone screen.** With four choices the
   row was wider than its card and ran off the side of a phone. The choices now
   go onto a second row when they do not fit.
