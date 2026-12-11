@@ -168,8 +168,18 @@ class TrainingClient:
         return await self._request("GET", f"/api/workouts/{workout_id}", params=params)
 
     async def get_workout_context(self, workout_id: str) -> list | dict:
-        """Get plan linkage context (queue item, plan, feedback) for a workout."""
+        """Get plan linkage context (queue item, plan, feedback) for a workout,
+        and the analysis saved for it."""
         return await self._request("GET", f"/api/workouts/{workout_id}/context")
+
+    async def save_workout_analysis(
+        self, workout_id: str, summary: str, headline: str | None = None
+    ) -> list | dict:
+        """Save the coach's analysis of a workout, replacing an earlier one."""
+        body: dict[str, Any] = {"summary": summary}
+        if headline:
+            body["headline"] = headline
+        return await self._request("PUT", f"/api/workouts/{workout_id}/analysis", json=body)
 
     async def delete_workout(self, workout_id: str) -> dict:
         """Delete a workout by ID."""

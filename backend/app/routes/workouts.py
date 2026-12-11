@@ -2,7 +2,10 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import and_, bindparam, case, delete, select, update
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.orm import undefer
 
 from app.auth import CurrentUser
 from app.data_consent import BODY, ConsentScope, CurrentConsent
@@ -12,11 +15,13 @@ from app.models.feedback import WorkoutFeedback
 from app.models.plan import Plan
 from app.models.queue import WorkoutQueue
 from app.models.shoe import Shoe
-from app.models.workout import Workout
+from app.models.workout import Workout, WorkoutAnalysis
 from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id
 from app.schemas.workout import (
     PlanDeviationRead,
     PlanDeviationUpdate,
+    WorkoutAnalysisRead,
+    WorkoutAnalysisUpdate,
     WorkoutContextQueueItem,
     WorkoutContextRead,
     WorkoutCreate,
@@ -32,6 +37,11 @@ from app.workout_summary import downsample_timed, round_floats, strip_samples
 router = APIRouter()
 
 RUNNING_ACTIVITY = "running"
+
+# `Workout.data` is deferred (app/models/workout.py): a workout is fetched
+# without its samples. The routes that return them ask for the column with
+# the row, so they stay one query.
+_WITH_SAMPLES = (undefer(Workout.data),)
 
 
 def _default_shoe_id(db: DbSession, user, payload: WorkoutCreate) -> uuid.UUID | None:
@@ -114,11 +124,23 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
         existing.heart_rate_after_1min = payload.heart_rate_after_1min
         existing.heart_rate_after_2min = payload.heart_rate_after_2min
         existing.vo2_max = payload.vo2_max
-        existing.data = payload.data
+        # `data` is deferred, so there is no old value here to hold the new
+        # one against, and assigning the attribute would write the samples on
+        # every upload, changed or not. The phone sends a run twice and a
+        # reinstall sends them all, so the database compares instead and
+        # writes only samples that differ. `updated_at` moves with them.
+        new_data = bindparam("new_data", payload.data, type_=JSONB)
+        db.execute(
+            update(Workout)
+            .where(Workout.id == existing.id, Workout.data.is_distinct_from(new_data))
+            .values(data=new_data)
+            .execution_options(synchronize_session=False)
+        )
         # shoe_id and shoe_confirmed are left alone: the app re-uploads
         # workouts, and that must not undo a pair the athlete picked or took
         # off, nor forget that they did. plan_deviation likewise: it comes in
-        # through its own endpoint.
+        # through its own endpoint. The coach's analysis is a row of its own
+        # (WorkoutAnalysis) that nothing here writes.
         db.commit()
         db.refresh(existing)
         return _dated(existing, user)
@@ -277,7 +299,7 @@ def get_workout(
     arrays in `data` (route GPS points, cadence, heart rate — ~600 kB for a
     GPS run) are replaced by a compact `data.samplesSummary`, and float noise
     is rounded away — root columns included, not just the blob."""
-    workout = _dated(get_owned(db, Workout, workout_id, user), user)
+    workout = _dated(get_owned(db, Workout, workout_id, user, options=_WITH_SAMPLES), user)
     if include_samples:
         return _for_coach(workout, consent, WorkoutRead)
     read = WorkoutRead.model_validate(workout)
@@ -293,7 +315,7 @@ def get_workout(
 
 @router.get("/{workout_id}/splits")
 def get_workout_splits(workout_id: uuid.UUID, db: DbSession, user: CurrentUser):
-    workout = get_owned(db, Workout, workout_id, user)
+    workout = get_owned(db, Workout, workout_id, user, options=_WITH_SAMPLES)
     return round_floats(workout.data.get("splits", workout.data.get("events", [])))
 
 
@@ -307,7 +329,7 @@ def get_workout_heartrate(
     """Heart rate series. `max_samples` caps the series length by averaging
     over evenly-sized buckets — a workout's sample count is otherwise bounded
     only by its duration (a 3 h run is ~2000 samples)."""
-    workout = get_owned(db, Workout, workout_id, user)
+    workout = get_owned(db, Workout, workout_id, user, options=_WITH_SAMPLES)
     samples = workout.data.get("heartRate", workout.data.get("heartRateSamples", []))
     if max_samples and isinstance(samples, list):
         samples = downsample_timed(samples, max_samples)
@@ -347,6 +369,7 @@ def _context(db: DbSession, user, workout: Workout) -> WorkoutContextRead:
         plan=plan,
         feedback=feedback,
         plan_deviation=workout.plan_deviation,
+        analysis=db.get(WorkoutAnalysis, workout.id),
     )
 
 
@@ -355,7 +378,12 @@ def get_workout_context(workout_id: uuid.UUID, db: DbSession, user: CurrentUser)
     """Server-held linkage for a recorded workout: the queue item it fulfilled
     (via plan_workout_id), the plan behind that item, and any feedback filed
     against it. Every key is null for a workout that never matched a queued
-    session, so clients can call this unconditionally."""
+    session, so clients can call this unconditionally.
+
+    Also the one place the coach's analysis of the workout is read
+    (`analysis`, null until one is saved). What the athlete shares does not
+    hold it back: it is the coach's own text about a workout, and workouts
+    are always shared."""
     return _context(db, user, get_owned(db, Workout, workout_id, user))
 
 
@@ -487,6 +515,61 @@ def clear_workout_plan_deviation(workout_id: uuid.UUID, db: DbSession, user: Cur
     is not an error."""
     workout = get_owned(db, Workout, workout_id, user)
     workout.plan_deviation = None
+    db.commit()
+
+
+@router.put("/{workout_id}/analysis", response_model=WorkoutAnalysisRead)
+def set_workout_analysis(workout_id: uuid.UUID, body: WorkoutAnalysisUpdate, db: DbSession, user: CurrentUser):
+    """Save what the coach concluded about a workout, for the athlete to
+    read on the run and for a later conversation to pick up.
+
+    One per workout, so this is an upsert and a second save replaces the
+    first: `created_at` stays, `updated_at` moves. Saving the very same text
+    again changes nothing, `updated_at` included, so a request that was sent
+    twice does not read as a rewrite.
+
+    The coach calls this (it is in COACH_ROUTES), and the athlete's own token
+    may too. Taking an analysis away again is the athlete's alone, below.
+    """
+    workout = get_owned(db, Workout, workout_id, user)
+    now = datetime.now(timezone.utc)
+    # One statement, so two saves arriving together (an assistant repeating a
+    # tool call) both succeed instead of the second failing on the key.
+    stmt = pg_insert(WorkoutAnalysis).values(
+        workout_id=workout.id,
+        user_id=user.id,
+        headline=body.headline,
+        summary=body.summary,
+        created_at=now,
+        updated_at=now,
+    )
+    unchanged = and_(
+        WorkoutAnalysis.summary == stmt.excluded.summary,
+        WorkoutAnalysis.headline.is_not_distinct_from(stmt.excluded.headline),
+    )
+    stmt = stmt.on_conflict_do_update(
+        index_elements=[WorkoutAnalysis.workout_id],
+        set_={
+            "headline": stmt.excluded.headline,
+            "summary": stmt.excluded.summary,
+            "updated_at": case((unchanged, WorkoutAnalysis.updated_at), else_=stmt.excluded.updated_at),
+        },
+    ).returning(
+        WorkoutAnalysis.headline, WorkoutAnalysis.summary, WorkoutAnalysis.created_at, WorkoutAnalysis.updated_at
+    )
+    saved = WorkoutAnalysisRead.model_validate(db.execute(stmt).one())
+    db.commit()
+    return saved
+
+
+@router.delete("/{workout_id}/analysis", status_code=status.HTTP_204_NO_CONTENT)
+def clear_workout_analysis(workout_id: uuid.UUID, db: DbSession, user: CurrentUser):
+    """Remove the coach's analysis from a workout. The athlete's to do, from
+    the dashboard or the app: the coach replaces an analysis, it does not
+    remove one, so this is not in COACH_ROUTES. Nothing to remove is not an
+    error."""
+    workout = get_owned(db, Workout, workout_id, user)
+    db.execute(delete(WorkoutAnalysis).where(WorkoutAnalysis.workout_id == workout.id))
     db.commit()
 
 

@@ -1,8 +1,8 @@
 import uuid
-from datetime import date, datetime
-from typing import Any, Literal
+from datetime import date, datetime, timezone
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from app.local_day import zone
 
@@ -142,6 +142,61 @@ class PlanDeviationUpdate(BaseModel):
         return self
 
 
+ANALYSIS_SUMMARY_MAX = 6000
+ANALYSIS_HEADLINE_MAX = 140
+
+
+def _storable(value: Any) -> Any:
+    """Text without the two things the database cannot hold: a NUL, and half
+    a surrogate pair. Either would fail as a 500 when the row is written."""
+    if not isinstance(value, str):
+        return value
+    return "".join(ch for ch in value if ch != "\x00" and not 0xD800 <= ord(ch) <= 0xDFFF)
+
+
+def _in_utc(value: datetime) -> datetime:
+    return value.astimezone(timezone.utc) if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+
+
+class WorkoutAnalysisUpdate(BaseModel):
+    """Body of PUT /api/workouts/{id}/analysis, sent by the coach.
+
+    Both are plain text or light Markdown: paragraphs, **bold**, *italic*
+    and "- " bullet lines. Nothing here checks that; the text is stored as
+    given, with the white space around it removed, and the dashboard and the
+    phone app show whatever else it holds as written. The limits count what
+    is left after trimming.
+    """
+
+    summary: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=ANALYSIS_SUMMARY_MAX)
+    ]
+    headline: Annotated[str, StringConstraints(strip_whitespace=True, max_length=ANALYSIS_HEADLINE_MAX)] | None = None
+
+    @field_validator("summary", "headline", mode="before")
+    @classmethod
+    def drop_what_cannot_be_stored(cls, value: Any) -> Any:
+        return _storable(value)
+
+    @field_validator("headline")
+    @classmethod
+    def blank_headline_is_none(cls, value: str | None) -> str | None:
+        return value or None
+
+
+class WorkoutAnalysisRead(BaseModel):
+    """The coach's analysis of one workout. `created_at` is when the first one
+    was saved for this workout, `updated_at` when its text last changed; the
+    two are equal until it is replaced."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    headline: str | None
+    summary: str
+    created_at: Annotated[datetime, AfterValidator(_in_utc)]
+    updated_at: Annotated[datetime, AfterValidator(_in_utc)]
+
+
 class WorkoutRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -169,6 +224,9 @@ class WorkoutRead(BaseModel):
     heart_rate_after_2min: float | None = None
     vo2_max: float | None = None
     plan_deviation: PlanDeviationRead | None = None
+    # The coach's analysis of this workout has been saved; the text itself is
+    # in GET /api/workouts/{id}/context.
+    has_analysis: bool = False
     data: dict
     created_at: datetime
     updated_at: datetime
@@ -201,6 +259,7 @@ class WorkoutList(BaseModel):
     heart_rate_after_2min: float | None = None
     vo2_max: float | None = None
     plan_deviation: PlanDeviationRead | None = None
+    has_analysis: bool = False
     created_at: datetime
 
 
@@ -273,6 +332,10 @@ class WorkoutContextRead(BaseModel):
     # How the workout differed from this session, and the athlete's reason.
     # Null when it matched, or was never compared.
     plan_deviation: PlanDeviationRead | None = None
+    # What the coach concluded about this workout. Null until one is saved.
+    # It belongs to the workout, not to the session, so it is here for an
+    # unplanned run too.
+    analysis: WorkoutAnalysisRead | None = None
 
 
 class WorkoutSummary(BaseModel):

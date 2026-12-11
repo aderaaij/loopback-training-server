@@ -19,6 +19,59 @@ System screen.
   setting. A browser set to Dutch (`nl`, also `nl-BE`) gets it on its own, and
   **Settings → Language** offers it by name. The names of weekdays and months
   follow ("WO 9 DEC"), and numbers take a comma ("8,10 km").
+- **The coach's analysis of a run stays on that run.** When you talk a run
+  through with your assistant, what it concluded used to live in that
+  conversation only. It now saves a short analysis on the run, written to you:
+  what the run showed, how it compared with the plan or with earlier runs, and
+  one thing to take into the next session. The dashboard shows it on the
+  workout's page, with a mark on the list for runs that have one, and a later
+  conversation gets it back, so the coach knows what it concluded before. One
+  analysis per workout: a new one replaces the old. You can remove one from the
+  workout's page; the coach can only write and replace. For the coach this is
+  a new tool, `save_workout_analysis`, with the saved text returned by
+  `get_workout_context` and a `has_analysis` flag on `get_recent_runs`. In the
+  API: `PUT` and `DELETE /api/workouts/{id}/analysis`, `analysis` in
+  `GET /api/workouts/{id}/context`, and `has_analysis` on workout rows. The
+  phone app shows it from a build that knows about it; older builds are
+  unaffected. The demo seed gives two runs an analysis.
+
+### Changed
+
+- **The coach numbers a plan's weeks from 1.** A plan's phases and goals name
+  its weeks by number, and the coach had no rule for which number the first
+  week gets: some plans began at week 0, others at week 1, and the example in
+  `create_plan` set a goal for week 8 of a plan it gave two weeks. The plan
+  tools, the playbook and the instructions now say the same thing: week 1 is
+  the plan's first week, the seven days that begin on its start date, and
+  there is no week 0. A plan that already counts from 0 stays as it is; the
+  coach is told how to read one and not to renumber it. `validate_plan` now
+  says that the weeks in its answer are calendar weeks from Monday, not plan
+  weeks. Nothing stored changes.
+- **A list of workouts no longer loads every workout's samples from the
+  database.** A workout's route and sample series (about 600 kB for a GPS run)
+  came along with every workout row a request touched, also where only its
+  date and distance were wanted: the list the phone asks for on every launch,
+  the dashboard's Workouts page, the coach's recent runs, the calendar, the
+  schedule check that runs whenever the coach queues a workout, and the
+  requests about one workout that return no samples. With four years of
+  training in the database (1,164 workouts) the phone's list of 200 made
+  Postgres send 87 MB for an answer of 117 kB and took 2.1 seconds on a fast
+  machine; it is now 0.08 MB and 6 ms, and the server's peak memory after
+  answering it went from 420 MB to 155 MB. A second upload of a run no longer
+  reads the stored samples it is about to replace. The answers are the same,
+  byte for byte, and nothing changes in the database.
+
+### Fixed
+
+- **A request the server cannot quote back gets a 422, not a 500.** A request
+  with a missing or mistyped field is answered with a 422 that quotes what was
+  sent. When that held text or numbers the answer cannot carry (half of a
+  two-part character such as an emoji, `NaN` or `Infinity`, or a body that is
+  neither JSON nor UTF-8), the answer failed while it was written and the
+  caller got "Internal Server Error", with a traceback in the server's log.
+  That was true of every route that takes a body, the sign-in included. Such
+  a request now gets the same 422 as any other, with the unreadable part
+  replaced. Every other 422 is unchanged.
 - **A time zone on the account**, under **Settings → Calendar → Time zone** in
   the dashboard (`GET`/`PUT /api/me/timezone`). It is where you live, and the
   server counts your days there: which day a planned session is on, which day
@@ -50,6 +103,24 @@ System screen.
 - **The language choice in Settings fits a phone screen.** With four choices the
   row was wider than its card and ran off the side of a phone. The choices now
   go onto a second row when they do not fit.
+- **The Health screen's nutrition averages follow the 1y range.** The macro
+  averages and the energy balance were worked out over the days their charts
+  draw, and the charts draw at most the 90 most recent logged days. For someone
+  who logs food on most days, 90d and 1y therefore showed the same averages.
+  They now cover every logged day in the selected range. At 1y the charts
+  still draw only the most recent days, since one bar per logged day stops
+  being readable beyond that, and say how many of the logged days that is.
+  The oldest day of a 30d or 90d range, which was left out for someone who
+  logs every day, is drawn and counted as well. Sleep, steps and the other
+  figures on the screen already followed the range.
+- **A date shows as the same day in every time zone.** The dashboard read a
+  day that has no time (a plan's start and end, a calendar entry, a day on the
+  Health screen, a strength session) as midnight UTC. In a browser west of
+  Greenwich that is the evening before, so in the Americas these dates showed
+  one day early: a plan starting 30 June said "29 JUN". East of Greenwich the
+  day was right, but **Next up** on the Overview and **Next sessions** on a
+  plan added a time nobody had set ("THU 2 JUL · 02:00"). Frontend only;
+  nothing stored changes.
 
 ## [0.1.42] — 2026-12-09
 

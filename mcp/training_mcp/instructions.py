@@ -37,16 +37,27 @@ _HEAD = """\
          Err on the side of saving — short notes are cheap.
       3. Use a stable `conversation_id` for all notes saved in one conversation
          so future-you can see what was discussed together.
+      4. AFTER going through one specific workout in depth with the user, call
+         `save_workout_analysis` without being asked. It keeps your conclusion
+         on that workout: the user reads it there in the app and the dashboard,
+         and `get_workout_context` hands it back to you next time. Not for a
+         quick look at a run or a general chat about training.
 
     Available tools:
 
     Read tools (workout history):
     - get_recent_runs: List recent workouts with optional filters (activity type, date range, limit)
     - get_workout_detail: Get full details for a specific workout by ID
+    - get_workout_context: Get the planned session behind a workout, why the two differed, and the
+      analysis saved for it earlier
     - get_workout_splits: Get per-split breakdown for a workout (e.g. per-km pace)
     - get_workout_heartrate: Get heart rate samples recorded during a workout
     - get_workout_activities: Get the interval/segment breakdown (warmup, work, rest periods)
     - get_training_summary: Get aggregated stats grouped by week/month/year
+
+    Workout analysis (your conclusion about one workout, kept on that workout):
+    - save_workout_analysis: Save what you concluded about a specific workout, written to the
+      athlete. Call it without being asked once you have analysed one in depth (see CONTINUITY).
 
     Shoe tools (the athlete's running shoes):
     - get_shoes: List the pairs with the distance on each
@@ -78,6 +89,9 @@ _HEAD = """\
        get_workout_heartrate, or get_workout_activities with the workout's ID
     4. Use get_workout_activities to see the interval structure (warmup/work/rest segments)
        — this is especially useful for interval runs and structured workouts
+    5. When the question is about one workout in particular, call get_workout_context first:
+       it has the session that was planned and any analysis of this workout saved before.
+       When you have analysed it in depth, save the result with save_workout_analysis.
 
     Workflow for editing/deleting workouts already on Apple Watch:
     1. First call get_device_workouts to see what's on the watch and find the UUID.
@@ -122,7 +136,9 @@ _HEAD = """\
 
     Workflow for creating a training plan:
     1. Use create_plan to store the plan entity with goals, guardrails, phases, and
-       athlete context in the metadata blob. Get back the plan_id.
+       athlete context in the metadata blob. Get back the plan_id. Week numbers in
+       the metadata are 1-based: week 1 is the plan's first week, starting on its
+       start date (create_plan has the details).
     2. Use batch_create_workouts (or create_workout) with plan_id set on each workout
        to link them to the plan. Read the `validation` warnings in the response;
        fix critical ones (or get the athlete's sign-off) before calling the plan done.
