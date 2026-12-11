@@ -12,6 +12,14 @@ System screen.
 
 ## [Unreleased]
 
+### Changed
+
+- **Dutch covers the time zone setting and the nutrition averages.** The texts
+  of **Settings → Calendar → Time zone** and the counted lines under the Health
+  screen's nutrition charts came in 0.1.43 in English only. The training load
+  card now says "training" for a workout, as the phone app and the workout's
+  page do; it said "workout".
+
 ### Fixed
 
 - **A date too far back gets a 400, not a 500, from training load and best
