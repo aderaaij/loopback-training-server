@@ -25,7 +25,10 @@ How a run is read, and why:
   then comes out far faster than any kilometre around it: 3:50, say, in a
   run of 5:30 kilometres. The time used is therefore the clock between the
   split's `startDate` and `endDate`, pauses included, which is also what a
-  race clock does. `duration` is only used for splits that carry no dates.
+  race clock does. `duration` times a run only when none of its splits
+  carries dates. In a run that has them, a split whose dates are missing
+  or do not run forwards has no time on the clock: it ends a stretch, and
+  the kilometres around it stay on the clock.
 
 - **Distances are brought in line with the run's recorded distance.** The
   splits add up the route; the run's `total_distance` is the watch's own
@@ -153,26 +156,35 @@ def _instant(value) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
-def _clock_times(entries: list[dict]) -> list[tuple[float, datetime]] | None:
+def _clock_times(entries: list[dict]) -> list[tuple[float | None, datetime | None]] | None:
     """Each split's time on the clock and the instant it started, or None
-    when the splits do not all carry dates that run forwards.
+    when no split carries dates (such a run is timed by its `duration`s).
 
     A split's time is counted from where the one before it ended, so time
-    between two splits, if there is any, is not lost.
+    between two splits, if there is any, is not lost. A split whose dates
+    are missing or do not run forwards has no time (None). One such split
+    must not send the whole run to its moving time, which would take every
+    pause out of it; it ends a stretch instead.
     """
-    out: list[tuple[float, datetime]] = []
+    out: list[tuple[float | None, datetime | None]] = []
     previous_end: datetime | None = None
+    dated = False
     for entry in entries:
         start, end = _instant(entry.get("startDate")), _instant(entry.get("endDate"))
         if start is None or end is None:
-            return None
+            out.append((None, None))
+            previous_end = None
+            continue
+        dated = True
         begun = previous_end if previous_end is not None else start
         seconds = (end - begun).total_seconds()
         if seconds <= 0:
-            return None
+            out.append((None, begun))
+            previous_end = begun
+            continue
         out.append((seconds, begun))
         previous_end = end
-    return out
+    return out if dated else None
 
 
 def _fastest(distance: list[float], time: list[float], length: float) -> tuple[float, float, float] | None:
@@ -219,10 +231,10 @@ def run_efforts(
     clock = _clock_times(entries)
     if clock is not None:
         seconds: list[float | None] = [c[0] for c in clock]
-        first_start: datetime | None = clock[0][1]
+        begins: list[datetime | None] = [c[1] for c in clock]
     else:
         seconds = [_number(e.get("duration")) for e in entries]
-        first_start = None
+        begins = [None] * len(entries)
 
     # Bring the splits in line with the recorded distance. Only when every
     # split has a distance: a sum with holes in it says nothing.
@@ -234,14 +246,16 @@ def run_efforts(
     floor = _FASTEST_PLAUSIBLE_ON_FOOT if activity_type in _ON_FOOT else _FASTEST_PLAUSIBLE_OTHER
 
     # Cut the run into unbroken pieces of usable splits.
-    pieces: list[tuple[float, float, list[float], list[float]]] = []
-    covered = elapsed = 0.0
-    piece: tuple[float, float, list[float], list[float]] | None = None
+    # Each piece: the metres into the run and the instant at which it
+    # starts, then distance and time at each of its split boundaries.
+    pieces: list[tuple[float, datetime | None, list[float], list[float]]] = []
+    covered = 0.0
+    piece: tuple[float, datetime | None, list[float], list[float]] | None = None
     # A split is judged on its moving time as well as on the clock: a GPS
     # jump with a pause in the same kilometre is slow enough on the clock to
     # pass, and its `duration` gives it away.
     moving = [_number(e.get("duration")) for e in entries]
-    for m, s, moved in zip(metres, seconds, moving):
+    for m, s, moved, begun_at in zip(metres, seconds, moving, begins):
         usable = (
             m is not None
             and s is not None
@@ -250,19 +264,18 @@ def run_efforts(
         )
         if usable:
             if piece is None:
-                piece = (covered, elapsed, [0.0], [0.0])
+                piece = (covered, begun_at, [0.0], [0.0])
                 pieces.append(piece)
             piece[2].append(piece[2][-1] + m)
             piece[3].append(piece[3][-1] + s)
         else:
             piece = None
         covered += m or 0.0
-        elapsed += s or 0.0
 
     found: dict[str, Effort] = {}
     for key, length in DISTANCES:
         best: Effort | None = None
-        for offset_m, offset_s, distance, time in pieces:
+        for offset_m, piece_start, distance, time in pieces:
             hit = _fastest(distance, time, length)
             if hit is None or (best is not None and hit[0] >= best.time):
                 continue
@@ -270,7 +283,7 @@ def run_efforts(
             best = Effort(
                 time=taken,
                 start_distance=offset_m + start,
-                started_at=first_start + timedelta(seconds=offset_s + begun) if first_start is not None else None,
+                started_at=piece_start + timedelta(seconds=begun) if piece_start is not None else None,
             )
         if best is not None:
             found[key] = best

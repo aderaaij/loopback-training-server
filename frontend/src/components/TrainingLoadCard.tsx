@@ -19,7 +19,7 @@
  * above the lightness band for a filled bar on this background.
  */
 import { ChartTooltip, GridLines, TipRow, useChartHover } from './charts'
-import { SectionLabel } from './ui'
+import { ErrorNote, SectionLabel } from './ui'
 import { fmtDay, fmtDurationLong, fmtNumber } from '../lib/format'
 import { t, tn } from '../lib/language'
 import { useTrainingLoad } from '../lib/queries'
@@ -188,8 +188,20 @@ function WeeklyBars({ data }: { data: TrainingLoad }) {
 }
 
 export function TrainingLoadCard() {
-  const { data } = useTrainingLoad(WEEKS)
-  if (!data) return null
+  const { data, error } = useTrainingLoad(WEEKS)
+  if (!data) {
+    if (!error) return null
+    // The request failed. Say so: a card that is simply not there reads as
+    // nothing to show.
+    return (
+      <div className="card load-card">
+        <div className="load-head">
+          <SectionLabel>{t('Training load · per week')}</SectionLabel>
+        </div>
+        <ErrorNote error={error} />
+      </div>
+    )
+  }
 
   const { totals, comparison } = data
   const unscored = totals.by_activity.filter((a) => a.unscored_workouts > 0)

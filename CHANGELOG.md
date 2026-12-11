@@ -10,6 +10,27 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Fixed
+
+- **A date too far back gets a 400, not a 500, from training load and best
+  efforts.** `GET /api/workouts/load` with a date in the first weeks of year 1,
+  and `GET /api/workouts/best-efforts` with a `start_before` there, failed
+  while working out their window and answered "Internal Server Error".
+- **Best efforts no longer fail when a run is deleted while they are read.**
+  The run is left out of the answer.
+- **One split without a time on the clock no longer takes the pauses out of a
+  run's best efforts.** A run's splits are timed on the clock, pauses
+  included. When one of them had no usable dates (a last sliver that starts
+  and ends in the same instant, say), the whole run was timed by its moving
+  time instead, so a 5 km with ten minutes of standing still in it read ten
+  minutes fast. Such a split now ends a stretch, as a split nobody could have
+  run does, and the rest of the run stays on the clock. The phone app does not
+  write such splits; this is for runs that arrive another way.
+- **The training load card says so when its request fails.** It used to stay
+  away, which reads as nothing to show.
+
 ## [0.1.43] — 2026-12-11
 
 ### Added
