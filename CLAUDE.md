@@ -404,6 +404,8 @@ Models live in `backend/app/models/`. Key tables:
 
 When adding/changing models, create a migration with `make create_migration m="description"`. Migrations auto-run on container startup.
 
+**The migrations are tested** (`backend/tests/test_migrations.py`), which matters because the rest of the suite builds its schema from the models and never runs one. The file checks the graph from the source (one head, no revision id used twice, every `down_revision` exists: the ids are written by hand, and two branches that each add a migration merge without a conflict), runs every migration on an empty database, and compares that database with the one the models make: tables, columns, types, defaults, constraints and indexes. A model changed without a migration fails there, and so does a constraint a migration makes that the model does not mirror (the `workout_feedback.reason` 500 was one). The differences that exist and do no harm are listed in `_KNOWN` in that file with the reason for each; the test also fails when a listed one is gone. Do not add to that list to get a branch green: write the migration, or mirror it on the model.
+
 ## MCP Server
 
 The MCP server (`mcp/`) exposes training data to Claude via FastMCP. It talks to the backend API over HTTP.
