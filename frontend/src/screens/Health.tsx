@@ -514,7 +514,6 @@ export function Health() {
           // a join of these two series on the day, done here rather than
           // server-side because both are already in hand.
           metrics={days}
-          rangeDays={range.days}
         />
       )}
     </div>

@@ -82,7 +82,15 @@ class Workout(Base):
     # The VO2 max estimate (mL/kg/min) Health recorded for this workout. A
     # `body` figure under data consent, like the daily one.
     vo2_max: Mapped[float | None] = mapped_column(Float, nullable=True)
-    data: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    # Everything the phone sent beyond the columns above: for a GPS run the
+    # route and every sample series, about 600 kB. Deferred, so a query for
+    # workouts does not fetch it: a list, the calendar and the plan checks
+    # need a few columns of many rows, and used to pull every row's samples
+    # along (87 MB from the database for the 200 rows the phone lists on
+    # launch). Reading the attribute still works anywhere and fetches it for
+    # that one row. A query that needs it for its rows asks with
+    # `undefer(Workout.data)`, as the detail routes do.
+    data: Mapped[dict] = mapped_column(JSONB, nullable=False, deferred=True)
     # How this workout differed from the session it counts for, and what the
     # athlete said about it: the phone works out the first, the athlete gives
     # the second (app/schemas/workout.py, PlanDeviationRead). Null for a
