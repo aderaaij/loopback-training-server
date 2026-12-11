@@ -42,7 +42,9 @@ How a run is read, and why:
 - **A split nobody could have run ends the stretch.** A split faster than
   `_FASTEST_PLAUSIBLE` (a GPS jump, a watch left running in a car), or one
   without a usable distance or time, is never part of a stretch; the splits
-  before it and after it are read as separate pieces.
+  before it and after it are read as separate pieces. A split is too fast
+  when its time on the clock says so or its moving time does: a jump with a
+  pause in the same kilometre is slow on the clock and still a jump.
 
 - **No splits, no efforts.** A run without a route (treadmill, a source that
   writes no route to Health) has no splits, and its total alone says nothing
@@ -235,8 +237,17 @@ def run_efforts(
     pieces: list[tuple[float, float, list[float], list[float]]] = []
     covered = elapsed = 0.0
     piece: tuple[float, float, list[float], list[float]] | None = None
-    for m, s in zip(metres, seconds):
-        usable = m is not None and s is not None and s / m * 1000.0 >= floor
+    # A split is judged on its moving time as well as on the clock: a GPS
+    # jump with a pause in the same kilometre is slow enough on the clock to
+    # pass, and its `duration` gives it away.
+    moving = [_number(e.get("duration")) for e in entries]
+    for m, s, moved in zip(metres, seconds, moving):
+        usable = (
+            m is not None
+            and s is not None
+            and s / m * 1000.0 >= floor
+            and (moved is None or moved <= 0 or moved / m * 1000.0 >= floor)
+        )
         if usable:
             if piece is None:
                 piece = (covered, elapsed, [0.0], [0.0])

@@ -141,6 +141,19 @@ def test_a_split_nobody_could_have_run_ends_the_stretch():
     assert run_efforts(make_splits([300, 60, 310, 300, 300, 300]), activity_type="cycling")["1k"].time == 60
 
 
+def test_a_jump_with_a_pause_in_it_still_ends_the_stretch():
+    # The fourth kilometre took a minute of moving and two and a half paused:
+    # 3:30 on the clock, which no floor would catch, and a jump all the same.
+    splits = make_splits([330, 330, 330, 210, 330, 330], paused={3: 150})
+    assert splits[3]["duration"] == 60
+    efforts = run_efforts(splits)
+    assert efforts["1k"].time == 330
+    assert "5k" not in efforts
+    # A pause alone does not: the same kilometre with four minutes of moving.
+    paused_only = run_efforts(make_splits([330, 330, 330, 390, 330, 330], paused={3: 150}))
+    assert "5k" in paused_only
+
+
 def test_what_is_not_a_list_of_splits_gives_nothing():
     assert run_efforts(None) == {}
     assert run_efforts([]) == {}
