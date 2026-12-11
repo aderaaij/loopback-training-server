@@ -54,8 +54,37 @@ cd frontend
 npm run dev        # Vite dev server on :5173, proxies /api → localhost:8001
 npx tsc -b         # typecheck
 npm run build      # production build (also run inside the Docker build)
+npm run lint       # oxlint
+npm test           # the helpers in src/lib, with Node's own test runner
 npm run i18n       # what each translation is missing or no longer uses (a report, not a gate)
 ```
+
+**Tests cover the helpers in `src/lib`, not the screens** (since 2026-12-10).
+`npm test` runs `frontend/tests/*.test.ts` with `node --test`. Node strips the types
+itself (22.18 or newer), so there is no test dependency; the one piece added is
+`tests/resolve.mjs`, loaded with `--import`: the source imports its neighbours without
+an extension, Node looks for exactly the file named, so a relative import that is not
+found is tried again with `.ts`. Things worth not re-deriving:
+- **Only `.ts` files can be loaded.** Node does not read JSX, so a helper whose imports
+  reach a `.tsx` file cannot be tested this way. The chart arithmetic in
+  `components/charts.tsx` is in that position until it moves to a `.ts` file.
+- **There is no browser.** A helper that reads `localStorage`, `navigator`, `window` or
+  `document` gets a stand-in put on `globalThis` before it is imported
+  (`language.test.ts`). Node has a `navigator` of its own, with the machine's language.
+- **Each test file is its own process and pins what the machine would otherwise
+  decide.** The language: `setLanguageChoice('en')`, or it follows the machine. The time
+  zone: `process.env.TZ` at the top of the file, one zone per file, because `format.ts`
+  keeps its `Intl` formatters and a formatter keeps the zone it was made in
+  (`dates.test.ts` is New York, `dates-east.test.ts` is Cairo).
+- **Expected translations are read from the catalog**, not repeated, so a translator
+  can reword without touching a test. `locales.test.ts` checks every catalog for a
+  lost or misspelled `{placeholder}`.
+- The tests are a TypeScript project of their own (`tsconfig.test.json`), so
+  `npm run build` typechecks them, inside the Docker build too.
+- **A day without a time is not a moment.** The API sends plan dates, calendar entries
+  and health days as `2026-06-30`, and `new Date` reads that as midnight UTC: the day
+  before in the Americas, and a time nobody set east of Greenwich. `parseDate` in
+  `format.ts` reads it as local midnight; the first tests found this.
 
 **Wire-casing warning:** the API's JSON casing is inconsistent per resource — auth,
 feedback and calendar are camelCase; workouts, queue, plans and health-metrics are
@@ -125,7 +154,8 @@ TanStack Query cache. Three things keep those together, all through `show()` in
   request in flight during a switch made by code (an invitation accepted in another tab).
 - Checked in Chrome on 2026-11-30 with two tabs against a local server: sign-out,
   sign-in, an accepted invitation and a session written over a live one, each followed
-  by the other tab. The dashboard has no test suite, so nothing automated guards it.
+  by the other tab. The dashboard's tests cover only the helpers in `lib/`, so nothing
+  automated guards it.
 
 Account management is fully in the dashboard (admin CRUD on `/api/admin/users` —
 role-guarded, deactivation revokes all tokens, deletion see "Deleting an account"

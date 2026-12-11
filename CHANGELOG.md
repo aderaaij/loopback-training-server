@@ -48,6 +48,14 @@ System screen.
   The oldest day of a 30d or 90d range, which was left out for someone who
   logs every day, is drawn and counted as well. Sleep, steps and the other
   figures on the screen already followed the range.
+- **A date shows as the same day in every time zone.** The dashboard read a
+  day that has no time (a plan's start and end, a calendar entry, a day on the
+  Health screen, a strength session) as midnight UTC. In a browser west of
+  Greenwich that is the evening before, so in the Americas these dates showed
+  one day early: a plan starting 30 June said "29 JUN". East of Greenwich the
+  day was right, but **Next up** on the Overview and **Next sessions** on a
+  plan added a time nobody had set ("THU 2 JUL · 02:00"). Frontend only;
+  nothing stored changes.
 
 ## [0.1.42] — 2026-12-09
 
