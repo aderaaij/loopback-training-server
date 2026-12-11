@@ -346,7 +346,7 @@ Models live in `backend/app/models/`. Key tables:
 
 ### Nutrition
 - `POST /api/nutrition` (bulk upsert, non-null fields only — same contract as health metrics), `GET /api/nutrition` (daily rows, newest first, bounded by `limit`), `GET /api/nutrition/summary?period=week|month&timezone=` — **the analysis endpoint**: per-period intake averages (partial days excluded), `protein_g_per_kg`, body-weight start/end/change, and training load, all aligned on the same buckets so diet-vs-weight-vs-performance needs one call instead of three plus date arithmetic.
-- Period bucketing is pure + unit-tested in `backend/app/nutrition_summary.py`. It buckets in Python rather than SQL `date_trunc` because nutrition is keyed by local date while workouts carry an instant — truncating a timestamptz in the session timezone drifts a late-evening workout into the neighbouring week. Pass `timezone` to attribute workouts to the athlete's local day.
+- Period bucketing is pure + unit-tested in `backend/app/nutrition_summary.py`. It buckets in Python rather than SQL `date_trunc` because nutrition is keyed by local date while workouts carry an instant — truncating a timestamptz in the session timezone drifts a late-evening workout into the neighbouring week. A workout is attributed to its own day (see "Days and time zones"); `timezone` is the zone for workouts that carry none and defaults to the athlete's.
 - `days_logged` / `days_in_period` accompanies every average on purpose: an average over 2 logged days is an anecdote, and the LLM instructions plus the dashboard both say so.
 - Whole-day totals + field-by-field overwrite means **the client must compute them over a complete local day**; a window edge landing mid-day would store that day's tail (the July 2026 sleep/steps corruption, `docs/sleep-data-handoff.md`). The app side shipped 2026-07-30 (all 16 HealthKit dietary types, midnight-snapped window, `partial`/`entry_count`/`sources`).
 - ⚠️ **Only `energy_kcal`, `carbs_g`, `protein_g` and `fat_g` are daily totals. `sodium_mg`, `fiber_g`, `sugar_g`, `saturated_fat_g`, `cholesterol_mg`, `potassium_mg` and every key in `micros` are LOWER BOUNDS** — food-logging databases carry energy/macros on nearly every entry but the rest on only a fraction, so those columns sum just the foods that happened to record the field. Measured on real Lose It! data 2026-07-30: potassium 23–206 mg and iron 0.2–2.8 mg on 1,100–2,600 kcal days, ~5–12% of plausible intake (206 mg potassium is under half a banana), while macro-derived kcal reconciles with reported kcal within ±11%. **Nothing in the wire marks the bounded fields** — they ship ungated on purpose, since a lower bound is still useful — so the classification lives in the MCP instructions and must be applied there. **A plausible-looking value is not evidence of completeness**: sodium at 3,000 mg means "≥3,000 mg from the entries that recorded it". Never infer a deficiency *or* an excess from a bounded field; "at least X" is sound, the reverse never is, and their trends track logging detail as much as diet. An earlier version of this note wrongly listed sodium/fiber/sugar/saturated fat as trustworthy — that was inferred from values merely looking plausible, which proves nothing. `water_ml`/`caffeine_mg` are usually null — Lose It! doesn't write them.
@@ -427,9 +427,59 @@ Models live in `backend/app/models/`. Key tables:
 - Not built yet: `DELETE /api/me/data/{domain}` (per-domain deletion at the moment
   consent is withdrawn — the app currently promises only that syncing stops).
 
+### Days and time zones
+- **Workouts and planned sessions are stored as instants, and every calendar day made
+  from one goes through `backend/app/local_day.py`**, whose docstring has the rules.
+  In short: a recorded workout is read in the zone it was recorded in
+  (`workout.time_zone`); one that names no zone, every planned session
+  (`workout_queue.scheduled_date`) and "today" are read in the athlete's zone
+  (`users.timezone`); with no zone on the account that is UTC, which is what every day
+  was until this (a late-evening run in New York landed on tomorrow, a morning run in
+  Sydney on yesterday). Do not call `.date()` on a timestamp from the database or
+  `date.today()` in a route: the first is the UTC date and the second the server's.
+  Tests: `backend/tests/test_local_days.py`.
+- **`workout.time_zone` comes from the upload**: an optional `timeZone`, else
+  `metadata.HKTimeZone`, which HealthKit writes for Apple Watch workouts and the app has
+  always sent along (it uploads the workout's whole metadata dictionary). Other apps'
+  workouts (Hevy, Bend, most likely Strava and Garmin) carry none. A name that is not a
+  zone is dropped and never refuses the upload, and a re-upload without one keeps what is
+  known. The migration filled the column from the stored metadata. **Read it from the
+  column, never from `data`**: a run's `data` is several hundred kB, and the calendar,
+  plan progress and the summaries select only the columns they need for that reason.
+- **The athlete's zone is where they live, set by hand** (`GET`/`PUT /api/me/timezone`,
+  camelCase `{timezone, updatedAt, today}`, `null` clears; Settings → Calendar in the
+  dashboard, athletes only). The phone already sends its current zone with every sleep
+  upload, and the server deliberately does not adopt it: a zone that follows the phone
+  moves on a trip, and with it the day of every zone-less workout and planned session,
+  and back afterwards. A race abroad is right anyway, by the workout's own zone. Zones
+  are IANA names, so a past day does not move when the clocks change.
+- **Days are worked out when read, never stored**, so setting or changing the zone
+  rewrites nothing and takes effect everywhere at once. `local_date` on the workout
+  responses is computed per request (`_dated` in `routes/workouts.py`).
+- **Grouping is done in Python, not with `date_trunc` or `AT TIME ZONE`**
+  (`/api/workouts/summary` used `date_trunc` until this): SQL can only cut all rows in
+  one zone, and a zone name Postgres does not know would fail the whole query. The
+  summary's `period` is still the text `YYYY-MM-DD 00:00:00+00:00`: the app reads its
+  first ten characters as a date and the dashboard compares the whole string.
+- **Queries take a window a day wider on each side** (`instants_around`) and keep the
+  rows whose own day is in range, because a day in UTC+14 starts ten hours before the
+  UTC date and one in UTC-12 ends twelve hours after it.
+- **The coach** reads `timezone`, `today` and `timezone_hint` in `get_plan_context`
+  (put in the data, like units), and `GET /api/me/timezone` for the two places its own
+  clock was used (`get_missed_workouts`, the default day of `log_setback_status`); that
+  route is in `COACH_ROUTES` for it. The date in the MCP instructions is still the day
+  the process started.
+- **What still runs on another clock:** the dashboard formats timestamps and marks
+  "today" in the browser's zone (the athlete's own browser, usually, so the same); the
+  phone puts a session on the watch by its own current zone; `scheduledDate` written
+  as `…T07:00:00Z` is 23:00 the day before for an athlete at UTC-8, on the watch and now
+  on the calendar too, which is why the hint tells the coach to write local time with
+  the offset (the app decodes `Z` and `±hh:mm`; a time with no zone at all fails to
+  decode there). `plan.metadata.schedule.timezone` is stored and read by nothing.
+
 ### Scheduling / calendar
 - `GET/PUT/DELETE /api/plans/{id}/schedule` — read/set/clear a plan's recurring cadence; the response resolves it to concrete dated `sessions` and flags any that **collide with a queued run** (`warnings`, surfaced not blocked). Weekday keys validated against `mon..sun`.
-- `GET /api/schedule/calendar?from=&to=` — unified timeline merging scheduled runs (queue) + strength sessions (active plan schedules), each with a `conflict` flag. Shared by the dashboard **Schedule** page and the MCP.
+- `GET /api/schedule/calendar?from=&to=` — unified timeline merging scheduled runs (queue) + strength sessions (active plan schedules), each with a `conflict` flag. Shared by the dashboard **Schedule** page and the MCP. Its days are the athlete's (see "Days and time zones" above): a run is on the day its scheduled instant falls on in their zone, and a strength session is completed by a strength workout whose own day is the session's date.
 - `POST /api/plans/{id}/schedule/sessions` (`{date, title, routineId}`) adds one dated session and starts a schedule if the plan has none; `DELETE /api/plans/{id}/schedule/sessions/{date}` removes the sessions on a date (a weekly occurrence is skipped for that date only, a schedule left empty is removed); `POST /api/plans/{id}/schedule/sessions/{date}/move` (`{to}`) moves them, keeping title and routine. Each returns the same response as the schedule read, where a session's `recurring` tells a weekly occurrence from a dated one.
 - Expansion/conflict logic is in `backend/app/schedule_utils.py` (pure) + `routes/schedule.py`.
 - MCP tools (`mcp/training_mcp/tools/plans.py`): `set_strength_schedule`, `add_strength_session`, `move_strength_session`, `remove_strength_session`, `get_plan_schedule`, `clear_plan_schedule`, `get_training_calendar`. Workflow: pull routines from `hevy-mcp` → `get_training_calendar` to see runs → `set_strength_schedule` placing sessions on free days.

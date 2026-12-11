@@ -72,6 +72,34 @@ System screen.
   That was true of every route that takes a body, the sign-in included. Such
   a request now gets the same 422 as any other, with the unreadable part
   replaced. Every other 422 is unchanged.
+- **A time zone on the account**, under **Settings → Calendar → Time zone** in
+  the dashboard (`GET`/`PUT /api/me/timezone`). It is where you live, and the
+  server counts your days there: which day a planned session is on, which day
+  a workout from an app that does not say where it was recorded is on (Hevy,
+  Strava, Garmin), and what "today" is for plan progress and for your coach.
+  Not set, days are counted in UTC, as they always were, so nothing changes
+  until you choose one; the dashboard offers your browser's zone. Your coach
+  is told the zone and the date there at the start of a conversation, and
+  suggests setting it when it is missing.
+- Workouts carry `local_date`, the calendar day they were done on, and
+  `time_zone`, where they were recorded when the recording says. The upload
+  takes an optional `timeZone`.
+
+### Fixed
+
+- **Workouts land on the day and in the week they were done, far from UTC
+  too.** Every day the server worked out was the UTC date. In New York a run
+  started after 20:00 fell on tomorrow and a Sunday evening run in next
+  week's total; in Sydney a morning run fell on yesterday; a gym session at
+  those hours missed its planned date and was counted as skipped. An Apple
+  Watch workout has always been uploaded with the zone it was recorded in,
+  and its day is now read there, for the workouts already stored as well and
+  with nothing to set: the weekly, monthly and yearly totals, the schedule
+  check and the nutrition summary follow. A race abroad stays on the day it
+  was run. Planned sessions, workouts from other apps and "today" follow the
+  time zone on the account (above), once one is set. Upgrading runs a
+  migration that adds two columns and fills one from what is stored; the
+  phone app needs no update.
 - **The language choice in Settings fits a phone screen.** With four choices the
   row was wider than its card and ran off the side of a phone. The choices now
   go onto a second row when they do not fit.

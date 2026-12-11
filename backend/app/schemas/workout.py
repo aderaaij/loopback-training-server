@@ -4,12 +4,15 @@ from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
+from app.local_day import zone
+
 
 _KNOWN_FIELDS = {
     "id", "activityType", "startDate", "endDate",
     "duration", "totalDistance", "totalEnergyBurned", "source", "data",
     "planWorkoutId", "effortScore", "estimatedEffortScore",
     "endHeartRate", "heartRateAfter1Min", "heartRateAfter2Min", "vo2Max",
+    "timeZone",
 }
 
 
@@ -31,7 +34,27 @@ class WorkoutCreate(BaseModel):
     heart_rate_after_1min: float | None = Field(default=None, alias="heartRateAfter1Min", gt=0, le=300)
     heart_rate_after_2min: float | None = Field(default=None, alias="heartRateAfter2Min", gt=0, le=300)
     vo2_max: float | None = Field(default=None, alias="vo2Max", gt=0, le=120)
+    # The IANA zone the workout was recorded in ("America/New_York").
+    # Optional: without it the server looks for HealthKit's own record of the
+    # zone, `HKTimeZone` in the metadata the app sends along.
+    time_zone: str | None = Field(default=None, alias="timeZone")
     data: dict = Field(default_factory=dict)
+
+    @field_validator("time_zone", mode="before")
+    @classmethod
+    def zone_or_nothing(cls, value: Any) -> str | None:
+        """Anything that is not a zone name is dropped, never refused: a
+        workout must not fail to upload over where it was recorded."""
+        return value if zone(value) is not None else None
+
+    @property
+    def recorded_in(self) -> str | None:
+        """The zone this upload says the workout was recorded in, if any."""
+        if self.time_zone is not None:
+            return self.time_zone
+        metadata = self.data.get("metadata")
+        name = metadata.get("HKTimeZone") if isinstance(metadata, dict) else None
+        return name if zone(name) is not None else None
 
     @model_validator(mode="before")
     @classmethod
@@ -185,6 +208,11 @@ class WorkoutRead(BaseModel):
     total_distance: float | None
     total_energy_burned: float | None
     source: str | None
+    # The zone the workout was recorded in, when known, and the calendar day
+    # it was done on as the athlete counts days (app/local_day.py).
+    # start_date and end_date are instants, in UTC.
+    time_zone: str | None = None
+    local_date: date | None = None
     plan_workout_id: uuid.UUID | None
     plan_link_manual: bool = False
     shoe_id: uuid.UUID | None = None
@@ -215,6 +243,11 @@ class WorkoutList(BaseModel):
     total_distance: float | None
     total_energy_burned: float | None
     source: str | None
+    # The zone the workout was recorded in, when known, and the calendar day
+    # it was done on as the athlete counts days (app/local_day.py).
+    # start_date and end_date are instants, in UTC.
+    time_zone: str | None = None
+    local_date: date | None = None
     plan_workout_id: uuid.UUID | None
     plan_link_manual: bool = False
     shoe_id: uuid.UUID | None = None

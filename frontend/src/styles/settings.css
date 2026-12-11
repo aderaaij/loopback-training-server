@@ -366,3 +366,14 @@
   line-height: 1.6;
   color: var(--text-3);
 }
+
+/* The time zone list: a few hundred names, so a native select. */
+.tz-select {
+  max-width: 100%;
+  padding: 9px 12px;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--border-input);
+  border-radius: 8px;
+}

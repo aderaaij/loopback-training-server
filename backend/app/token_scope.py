@@ -35,6 +35,9 @@ COACH_ROUTES: frozenset[tuple[str, str]] = frozenset(
     {
         # What the athlete shares; read to decide which tools to offer.
         ("GET", "/api/me/data-consent"),
+        # What day it is where the athlete lives; the coach's own clock is
+        # the server's.
+        ("GET", "/api/me/timezone"),
         # Workouts
         ("GET", "/api/workouts"),
         ("GET", "/api/workouts/summary"),

@@ -53,6 +53,15 @@ export interface MeResponse {
   tokens: ApiTokenInfo[]
 }
 
+/** `/api/me/timezone` (camelCase). The zone the athlete's days are counted
+ *  in, as an IANA name; null = never set, which the server reads as UTC. */
+export interface TimezoneSetting {
+  timezone: string | null
+  updatedAt: string | null
+  /** Today's date in that zone. */
+  today: string
+}
+
 export interface ChangePasswordResponse {
   revokedTokens: number
 }
