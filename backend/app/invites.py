@@ -50,9 +50,9 @@ Things worth not re-deriving:
   it over in the body of a POST. So it is in no access log and no referrer.
 - **What the person types is checked here, not by the request models.** The
   two routes take no token, and FastAPI's own refusal quotes the offending
-  value back, which fails as a 500 for text that cannot be encoded (see the
-  same note in app/pairing.py). A password that cannot be encoded would fail
-  the same way inside the hashing.
+  value back, which failed as a 500 for text that cannot be encoded until
+  app/request_errors.py (see the same note in app/pairing.py). A password
+  that cannot be encoded would fail the same way inside the hashing.
 - **Usernames picked here are plain**: lower-case letters, digits, dots,
   hyphens and underscores. Narrower than what an admin may type by hand, on
   purpose: the person types it again on a phone to sign in, where an
