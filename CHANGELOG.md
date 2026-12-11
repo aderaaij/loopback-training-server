@@ -19,6 +19,22 @@ System screen.
   setting. A browser set to Dutch (`nl`, also `nl-BE`) gets it on its own, and
   **Settings → Language** offers it by name. The names of weekdays and months
   follow ("WO 9 DEC"), and numbers take a comma ("8,10 km").
+- **Best efforts: your fastest 1 km, 5 km, 10 km, half marathon and marathon.**
+  The server works them out from the runs it already holds, and the Workouts
+  screen shows them in a card: the all-time best next to the best of the last
+  90 days, each with its pace, its date and a link to the run, and a "New best"
+  mark when a recent effort beat everything before it. The coach reads the same
+  numbers through a new tool, `get_best_efforts`, so it can set paces from a
+  performance that happened. `GET /api/workouts/best-efforts` is the endpoint
+  (`days`, or `start_after` and `start_before`, for the recent window;
+  `activity_type` for something other than running). What the numbers are: the
+  fastest stretch of that length inside any run, timed on the clock with pauses
+  counted, and measured along the run's kilometre splits. So a best is exact
+  for whole kilometres and slightly slow for an effort shorter than the splits
+  around it, such as a fast 400 m inside a kilometre. A run without a GPS route
+  (a treadmill run, for one) has no splits and is not counted; the card says
+  how many were left out. It is not a race result and not a prediction. Nothing
+  is stored and no table changes.
 
 ### Fixed
 

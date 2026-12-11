@@ -30,6 +30,7 @@ Built with FastAPI, PostgreSQL, SQLAlchemy, and React. The MCP (Model Context Pr
 - **Workout actions** — Edit or delete workouts already synced to Apple Watch via pending action queue
 - **Workout storage** — CRUD API for workouts with activity type, distance, duration, heart rate, splits, and arbitrary JSONB data
 - **Analytics** — Summary endpoints with aggregation by week, month, or year
+- **Best efforts** — Your fastest 1 km, 5 km, 10 km, half marathon and marathon, all-time and over the last 90 days, worked out from the kilometre splits of the runs the server already holds. Shown on the dashboard's Workouts screen and given to the coach, so paces are set from a performance that happened. Exact to the kilometre splits; runs without a GPS route are not counted
 - **Device inventory** — Track what workouts are currently on the user's Apple Watch
 - **Missed workout feedback** — Record and query feedback when users miss scheduled workouts, with pattern detection for coaching
 - **Training plans** — Create and manage training plans with goals, guardrails, phases, and athlete context stored as flexible JSONB metadata, plus an explicit completion flow (rating + feedback fed back to the coaching context)
@@ -360,6 +361,7 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 | `POST` | `/api/workouts` | Create or upsert a workout |
 | `GET` | `/api/workouts` | List workouts (filters: `activity_type`, `start_after`, `start_before`, `plan_workout_id`, `limit`, `offset`) |
 | `GET` | `/api/workouts/summary` | Aggregated stats by period (`week`/`month`/`year`) and activity type |
+| `GET` | `/api/workouts/best-efforts` | The fastest 1 km, 5 km, 10 km, half marathon and marathon inside the athlete's runs, all-time and over a recent window (`days`, default 90, or `start_after` and `start_before`; `activity_type`, default `running`). Each with its time, pace, the run it came from and where in that run it started. Read from the runs' kilometre splits, timed on the clock |
 | `GET` | `/api/workouts/{id}` | Get workout detail |
 | `GET` | `/api/workouts/{id}/splits` | Get per-split breakdown |
 | `GET` | `/api/workouts/{id}/heartrate` | Get heart rate samples |

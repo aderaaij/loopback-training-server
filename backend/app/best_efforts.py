@@ -21,17 +21,17 @@ How a run is read, and why:
 
 - **The clock, not the moving time.** A split's `duration` leaves paused
   time out, but the route goes on while the watch is paused, so a split with
-  a pause in it can hold distance that its `duration` never counted: a real
-  run with a quarter of an hour's pause had a kilometre "in 3:53" among
-  kilometres of 6:00. The time used is therefore the clock between the
+  a pause in it can hold distance that its `duration` never counted, and
+  then comes out far faster than any kilometre around it: 3:50, say, in a
+  run of 5:30 kilometres. The time used is therefore the clock between the
   split's `startDate` and `endDate`, pauses included, which is also what a
   race clock does. `duration` is only used for splits that carry no dates.
 
 - **Distances are brought in line with the run's recorded distance.** The
   splits add up the route; the run's `total_distance` is the watch's own
   figure, the one every other screen shows, and the two differ by up to a
-  percent or so either way. Left alone, a run the watch called 10.03 km
-  would hold 9.96 km of splits and no 10 km at all, or its best 5 km would
+  percent or so either way. Left alone, a run the watch called 10.05 km
+  could hold 9.95 km of splits and no 10 km at all, or its best 5 km would
   be slower than its own average pace. So each split is scaled by the same
   factor to make them add up to the recorded distance. A factor below one
   (the route is longer, as it is after walking around during a pause) only

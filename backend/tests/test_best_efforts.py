@@ -90,12 +90,12 @@ def test_part_of_a_kilometre_is_taken_at_that_kilometres_pace():
 
 
 def test_time_is_the_clock_and_not_the_moving_time():
-    # The second kilometre took 18 minutes on the clock with a pause in it,
-    # and its `duration` says 3:53. It is not the fastest kilometre.
-    splits = make_splits([382, 1076, 362, 356], paused={1: 843})
-    assert splits[1]["duration"] == 233
+    # The second kilometre took 15 and a half minutes on the clock with a pause
+    # in it, and its `duration` says 3:50. It is not the fastest kilometre.
+    splits = make_splits([330, 930, 325, 320], paused={1: 700})
+    assert splits[1]["duration"] == 230
     efforts = run_efforts(splits)
-    assert efforts["1k"].time == 356
+    assert efforts["1k"].time == 320
     assert efforts["1k"].start_distance == 3000
 
 
@@ -106,14 +106,14 @@ def test_splits_without_dates_fall_back_on_their_duration():
 
 
 def test_splits_are_brought_in_line_with_the_recorded_distance():
-    # The route adds up to 9.96 km where the watch recorded 10.03 km.
-    splits = make_splits([300] * 9 + [288], metres=[1000] * 9 + [960])
+    # The route adds up to 9.95 km where the watch recorded 10.05 km.
+    splits = make_splits([300] * 9 + [285], metres=[1000] * 9 + [950])
     assert "10k" not in run_efforts(splits)
-    efforts = run_efforts(splits, total_distance=10_030.0)
-    # Even pace throughout, so 10 km of the 10.03 took that share of the clock.
-    assert efforts["10k"].time == pytest.approx(2988 * 10_000 / 10_030)
+    efforts = run_efforts(splits, total_distance=10_050.0)
+    # Even pace throughout, so 10 km of the 10.05 took that share of the clock.
+    assert efforts["10k"].time == pytest.approx(2985 * 10_000 / 10_050)
     # A whole-run effort has the run's own average pace, never a slower one.
-    assert efforts["10k"].time / 10 == pytest.approx(2988 / 10.03)
+    assert efforts["10k"].time / 10 == pytest.approx(2985 / 10.05)
 
 
 def test_a_route_longer_than_the_recorded_distance_only_slows_the_run():
