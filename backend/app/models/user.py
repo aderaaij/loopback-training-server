@@ -55,6 +55,13 @@ class User(Base):
     week_start: Mapped[str | None] = mapped_column(String(16), nullable=True)
     week_start_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    # Where the athlete lives, as an IANA zone name ("America/New_York"): the
+    # zone their days are counted in (app/local_day.py). NULL = never set,
+    # which reads as UTC, so installs that predate the setting count days
+    # exactly as they did.
+    timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    timezone_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     tokens: Mapped[list["ApiToken"]] = relationship(  # noqa: F821
         "ApiToken", back_populates="user", cascade="all, delete-orphan"
     )

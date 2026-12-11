@@ -2,22 +2,28 @@ import uuid
 from datetime import date, datetime, time, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import func, select
+from sqlalchemy import and_, bindparam, case, delete, select, update
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.orm import undefer
 
 from app.auth import CurrentUser
 from app.data_consent import BODY, ConsentScope, CurrentConsent
 from app.database import DbSession
+from app.local_day import athlete_zone, period_start, workout_day
 from app.models.feedback import WorkoutFeedback
 from app.models.plan import Plan
 from app.models.queue import WorkoutQueue
 from app.models.shoe import Shoe
-from app.models.workout import Workout
+from app.models.workout import Workout, WorkoutAnalysis
 from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id
 from app.schemas.sleep import parse_timezone
 from app.schemas.training_load import TrainingLoadRead
 from app.schemas.workout import (
     PlanDeviationRead,
     PlanDeviationUpdate,
+    WorkoutAnalysisRead,
+    WorkoutAnalysisUpdate,
     WorkoutContextQueueItem,
     WorkoutContextRead,
     WorkoutCreate,
@@ -44,6 +50,11 @@ from app.workout_summary import downsample_timed, round_floats, strip_samples
 router = APIRouter()
 
 RUNNING_ACTIVITY = "running"
+
+# `Workout.data` is deferred (app/models/workout.py): a workout is fetched
+# without its samples. The routes that return them ask for the column with
+# the row, so they stay one query.
+_WITH_SAMPLES = (undefer(Workout.data),)
 
 
 def _default_shoe_id(db: DbSession, user, payload: WorkoutCreate) -> uuid.UUID | None:
@@ -73,6 +84,14 @@ def _session_id(db, user, sent: uuid.UUID | None) -> uuid.UUID | None:
     return item.id if item is not None else sent
 
 
+def _dated(workout: Workout, user) -> Workout:
+    """The workout with `local_date` on it: the calendar day it was done on,
+    in the zone it was recorded in or else the athlete's. Not stored, since
+    it follows the athlete's zone for a workout that names none."""
+    workout.local_date = workout_day(workout.start_date, workout.time_zone, athlete_zone(user))
+    return workout
+
+
 def _for_coach(workout: Workout, consent: ConsentScope, schema):
     """The workout as this caller may see it. Workouts are always shared, but
     VO2 max is a `body` figure: a coach-scoped read by an athlete who withholds
@@ -91,10 +110,15 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
     if existing and existing.user_id != user.id:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Workout id belongs to another user")
     session_id = _session_id(db, user, payload.plan_workout_id)
+    recorded_in = payload.recorded_in
     if existing:
         existing.activity_type = payload.activity_type
         existing.start_date = payload.start_date
         existing.end_date = payload.end_date
+        # A re-upload that names no zone says nothing about where the
+        # workout was recorded, so it leaves a zone already known alone.
+        if recorded_in is not None:
+            existing.time_zone = recorded_in
         existing.duration = payload.duration
         existing.total_distance = payload.total_distance
         existing.total_energy_burned = payload.total_energy_burned
@@ -113,14 +137,26 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
         existing.heart_rate_after_1min = payload.heart_rate_after_1min
         existing.heart_rate_after_2min = payload.heart_rate_after_2min
         existing.vo2_max = payload.vo2_max
-        existing.data = payload.data
+        # `data` is deferred, so there is no old value here to hold the new
+        # one against, and assigning the attribute would write the samples on
+        # every upload, changed or not. The phone sends a run twice and a
+        # reinstall sends them all, so the database compares instead and
+        # writes only samples that differ. `updated_at` moves with them.
+        new_data = bindparam("new_data", payload.data, type_=JSONB)
+        db.execute(
+            update(Workout)
+            .where(Workout.id == existing.id, Workout.data.is_distinct_from(new_data))
+            .values(data=new_data)
+            .execution_options(synchronize_session=False)
+        )
         # shoe_id and shoe_confirmed are left alone: the app re-uploads
         # workouts, and that must not undo a pair the athlete picked or took
         # off, nor forget that they did. plan_deviation likewise: it comes in
-        # through its own endpoint.
+        # through its own endpoint. The coach's analysis is a row of its own
+        # (WorkoutAnalysis) that nothing here writes.
         db.commit()
         db.refresh(existing)
-        return existing
+        return _dated(existing, user)
 
     workout = Workout(
         id=payload.id,
@@ -128,6 +164,7 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
         activity_type=payload.activity_type,
         start_date=payload.start_date,
         end_date=payload.end_date,
+        time_zone=recorded_in,
         duration=payload.duration,
         total_distance=payload.total_distance,
         total_energy_burned=payload.total_energy_burned,
@@ -145,7 +182,7 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
     db.add(workout)
     db.commit()
     db.refresh(workout)
-    return workout
+    return _dated(workout, user)
 
 
 @router.get("", response_model=list[WorkoutList])
@@ -175,7 +212,18 @@ def list_workouts(
         q = q.where(Workout.shoe_id == shoe_id)
 
     q = q.offset(offset).limit(limit)
-    return [_for_coach(w, consent, WorkoutList) for w in db.scalars(q).all()]
+    return [_for_coach(_dated(w, user), consent, WorkoutList) for w in db.scalars(q).all()]
+
+
+def _total(values: list[float | None]) -> float | None:
+    """Sum of the values that are there; None when none is, as SQL's SUM."""
+    present = [v for v in values if v is not None]
+    return sum(present) if present else None
+
+
+def _mean(values: list[float | None]) -> float | None:
+    present = [v for v in values if v is not None]
+    return sum(present) / len(present) if present else None
 
 
 @router.get("/summary", response_model=list[WorkoutSummary])
@@ -188,23 +236,26 @@ def workout_summary(
     start_before: datetime | None = None,
     limit: int | None = Query(default=None, ge=1, le=500),
 ):
-    trunc = func.date_trunc(period, Workout.start_date)
+    """Totals per week, month or year and activity type, newest first.
 
-    q = (
-        select(
-            trunc.label("period"),
-            Workout.activity_type,
-            func.count().label("count"),
-            func.sum(Workout.total_distance).label("total_distance"),
-            func.sum(Workout.duration).label("total_duration"),
-            func.avg(Workout.total_distance).label("avg_distance"),
-            func.avg(Workout.duration).label("avg_duration"),
-            func.sum(Workout.total_energy_burned).label("total_energy_burned"),
-        )
-        .where(Workout.user_id == user.id)
-        .group_by(trunc, Workout.activity_type)
-        .order_by(trunc.desc())
-    )
+    A workout counts in the period its own day falls in: the day in the zone
+    it was recorded in, or else in the athlete's (app/local_day.py). So the
+    periods are the athlete's weeks, Monday to Sunday, and not UTC's: a run
+    on Sunday evening in New York belongs to the week that is ending.
+    `period` is the first day of the period, written as the midnight
+    timestamp it has always been.
+
+    Grouped here and not with `date_trunc`, which can only cut every row in
+    one zone, and that zone would be the database session's.
+    """
+    q = select(
+        Workout.start_date,
+        Workout.time_zone,
+        Workout.activity_type,
+        Workout.total_distance,
+        Workout.duration,
+        Workout.total_energy_burned,
+    ).where(Workout.user_id == user.id)
 
     if activity_type:
         q = q.where(Workout.activity_type == activity_type)
@@ -212,26 +263,41 @@ def workout_summary(
         q = q.where(Workout.start_date >= start_after)
     if start_before:
         q = q.where(Workout.start_date <= start_before)
-    if limit:
-        # Rows are ordered newest-first, so a limit keeps the most recent
-        # (period × activity_type) rows and history stays reachable via
-        # start_before. Without it the response grows forever.
-        q = q.limit(limit)
 
-    rows = db.execute(q).all()
-    return [
-        WorkoutSummary(
-            period=str(row.period),
-            activity_type=row.activity_type,
-            count=row.count,
-            total_distance=round(row.total_distance, 1) if row.total_distance is not None else None,
-            total_duration=round(row.total_duration, 1) if row.total_duration is not None else None,
-            avg_distance=round(float(row.avg_distance), 1) if row.avg_distance else None,
-            avg_duration=round(float(row.avg_duration), 1) if row.avg_duration else None,
-            total_energy_burned=round(row.total_energy_burned, 1) if row.total_energy_burned is not None else None,
+    tz = athlete_zone(user)
+    groups: dict[tuple, list] = {}
+    for row in db.execute(q):
+        start = period_start(workout_day(row.start_date, row.time_zone, tz), period)
+        groups.setdefault((start, row.activity_type), []).append(row)
+
+    # Newest period first; a limit keeps the most recent
+    # (period × activity_type) rows and history stays reachable via
+    # start_before. Without it the response grows forever.
+    newest_first = sorted(groups.items(), key=lambda item: item[0][1])
+    newest_first.sort(key=lambda item: item[0][0], reverse=True)
+    if limit:
+        newest_first = newest_first[:limit]
+
+    out = []
+    for (start, activity), rows in newest_first:
+        total_distance = _total([r.total_distance for r in rows])
+        total_duration = _total([r.duration for r in rows])
+        avg_distance = _mean([r.total_distance for r in rows])
+        avg_duration = _mean([r.duration for r in rows])
+        total_energy = _total([r.total_energy_burned for r in rows])
+        out.append(
+            WorkoutSummary(
+                period=f"{start.isoformat()} 00:00:00+00:00",
+                activity_type=activity,
+                count=len(rows),
+                total_distance=round(total_distance, 1) if total_distance is not None else None,
+                total_duration=round(total_duration, 1) if total_duration is not None else None,
+                avg_distance=round(avg_distance, 1) if avg_distance else None,
+                avg_duration=round(avg_duration, 1) if avg_duration else None,
+                total_energy_burned=round(total_energy, 1) if total_energy is not None else None,
+            )
         )
-        for row in rows
-    ]
+    return out
 
 
 @router.get("/load", response_model=TrainingLoadRead)
@@ -342,7 +408,7 @@ def get_workout(
     arrays in `data` (route GPS points, cadence, heart rate — ~600 kB for a
     GPS run) are replaced by a compact `data.samplesSummary`, and float noise
     is rounded away — root columns included, not just the blob."""
-    workout = get_owned(db, Workout, workout_id, user)
+    workout = _dated(get_owned(db, Workout, workout_id, user, options=_WITH_SAMPLES), user)
     if include_samples:
         return _for_coach(workout, consent, WorkoutRead)
     read = WorkoutRead.model_validate(workout)
@@ -358,7 +424,7 @@ def get_workout(
 
 @router.get("/{workout_id}/splits")
 def get_workout_splits(workout_id: uuid.UUID, db: DbSession, user: CurrentUser):
-    workout = get_owned(db, Workout, workout_id, user)
+    workout = get_owned(db, Workout, workout_id, user, options=_WITH_SAMPLES)
     return round_floats(workout.data.get("splits", workout.data.get("events", [])))
 
 
@@ -372,7 +438,7 @@ def get_workout_heartrate(
     """Heart rate series. `max_samples` caps the series length by averaging
     over evenly-sized buckets — a workout's sample count is otherwise bounded
     only by its duration (a 3 h run is ~2000 samples)."""
-    workout = get_owned(db, Workout, workout_id, user)
+    workout = get_owned(db, Workout, workout_id, user, options=_WITH_SAMPLES)
     samples = workout.data.get("heartRate", workout.data.get("heartRateSamples", []))
     if max_samples and isinstance(samples, list):
         samples = downsample_timed(samples, max_samples)
@@ -412,6 +478,7 @@ def _context(db: DbSession, user, workout: Workout) -> WorkoutContextRead:
         plan=plan,
         feedback=feedback,
         plan_deviation=workout.plan_deviation,
+        analysis=db.get(WorkoutAnalysis, workout.id),
     )
 
 
@@ -420,7 +487,12 @@ def get_workout_context(workout_id: uuid.UUID, db: DbSession, user: CurrentUser)
     """Server-held linkage for a recorded workout: the queue item it fulfilled
     (via plan_workout_id), the plan behind that item, and any feedback filed
     against it. Every key is null for a workout that never matched a queued
-    session, so clients can call this unconditionally."""
+    session, so clients can call this unconditionally.
+
+    Also the one place the coach's analysis of the workout is read
+    (`analysis`, null until one is saved). What the athlete shares does not
+    hold it back: it is the coach's own text about a workout, and workouts
+    are always shared."""
     return _context(db, user, get_owned(db, Workout, workout_id, user))
 
 
@@ -555,6 +627,61 @@ def clear_workout_plan_deviation(workout_id: uuid.UUID, db: DbSession, user: Cur
     db.commit()
 
 
+@router.put("/{workout_id}/analysis", response_model=WorkoutAnalysisRead)
+def set_workout_analysis(workout_id: uuid.UUID, body: WorkoutAnalysisUpdate, db: DbSession, user: CurrentUser):
+    """Save what the coach concluded about a workout, for the athlete to
+    read on the run and for a later conversation to pick up.
+
+    One per workout, so this is an upsert and a second save replaces the
+    first: `created_at` stays, `updated_at` moves. Saving the very same text
+    again changes nothing, `updated_at` included, so a request that was sent
+    twice does not read as a rewrite.
+
+    The coach calls this (it is in COACH_ROUTES), and the athlete's own token
+    may too. Taking an analysis away again is the athlete's alone, below.
+    """
+    workout = get_owned(db, Workout, workout_id, user)
+    now = datetime.now(timezone.utc)
+    # One statement, so two saves arriving together (an assistant repeating a
+    # tool call) both succeed instead of the second failing on the key.
+    stmt = pg_insert(WorkoutAnalysis).values(
+        workout_id=workout.id,
+        user_id=user.id,
+        headline=body.headline,
+        summary=body.summary,
+        created_at=now,
+        updated_at=now,
+    )
+    unchanged = and_(
+        WorkoutAnalysis.summary == stmt.excluded.summary,
+        WorkoutAnalysis.headline.is_not_distinct_from(stmt.excluded.headline),
+    )
+    stmt = stmt.on_conflict_do_update(
+        index_elements=[WorkoutAnalysis.workout_id],
+        set_={
+            "headline": stmt.excluded.headline,
+            "summary": stmt.excluded.summary,
+            "updated_at": case((unchanged, WorkoutAnalysis.updated_at), else_=stmt.excluded.updated_at),
+        },
+    ).returning(
+        WorkoutAnalysis.headline, WorkoutAnalysis.summary, WorkoutAnalysis.created_at, WorkoutAnalysis.updated_at
+    )
+    saved = WorkoutAnalysisRead.model_validate(db.execute(stmt).one())
+    db.commit()
+    return saved
+
+
+@router.delete("/{workout_id}/analysis", status_code=status.HTTP_204_NO_CONTENT)
+def clear_workout_analysis(workout_id: uuid.UUID, db: DbSession, user: CurrentUser):
+    """Remove the coach's analysis from a workout. The athlete's to do, from
+    the dashboard or the app: the coach replaces an analysis, it does not
+    remove one, so this is not in COACH_ROUTES. Nothing to remove is not an
+    error."""
+    workout = get_owned(db, Workout, workout_id, user)
+    db.execute(delete(WorkoutAnalysis).where(WorkoutAnalysis.workout_id == workout.id))
+    db.commit()
+
+
 @router.put("/{workout_id}/shoe", response_model=WorkoutList)
 def set_workout_shoe(
     workout_id: uuid.UUID, body: WorkoutShoeUpdate, db: DbSession, user: CurrentUser, consent: CurrentConsent
@@ -571,7 +698,7 @@ def set_workout_shoe(
     workout.shoe_confirmed = True
     db.commit()
     db.refresh(workout)
-    return _for_coach(workout, consent, WorkoutList)
+    return _for_coach(_dated(workout, user), consent, WorkoutList)
 
 
 @router.delete("/{workout_id}", status_code=status.HTTP_204_NO_CONTENT)

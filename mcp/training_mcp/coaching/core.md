@@ -160,8 +160,12 @@ An open setback comes before the plan.
    `get_coaching_playbook` with both to load the matching goal module.
 3. `create_plan` with metadata: `goals` (race, date, target), `guardrails`
    (max sessions/week, injury constraints, volume cap, no back-to-back hard
-   days), `phases` (base/build/peak/taper with week ranges). **Guardrails are
-   read by future conversations — write them.** Two metadata contracts the
+   days), `phases` (base/build/peak/taper, each with the list of plan weeks
+   it covers). **Plan weeks are numbered from 1**: week 1 is the seven days
+   that begin on the plan's start date, and there is no week 0 (`create_plan`
+   has the details, `update_plan` says what to do with an older plan that
+   counts from 0). **Guardrails are read by future conversations — write
+   them.** Two metadata contracts the
    server *enforces mechanically*: put the race date at
    `goals.race_date` (ISO date) so the validator can check your taper, and
    use the keys `max_sessions_per_week` / `max_weekly_km` inside `guardrails`

@@ -28,6 +28,7 @@ import type {
   PlanNoteContext,
   PlanScheduleResponse,
   PlanValidateResponse,
+  TimezoneSetting,
   QueueItem,
   SystemStatus,
   TimedSample,
@@ -46,6 +47,24 @@ export function useMe() {
   return useQuery({
     queryKey: ['me'],
     queryFn: () => api.get<MeResponse>('/api/auth/me'),
+  })
+}
+
+export function useTimezone(enabled = true) {
+  return useQuery({
+    queryKey: ['timezone'],
+    queryFn: () => api.get<TimezoneSetting>('/api/me/timezone'),
+    enabled,
+  })
+}
+
+export function useSetTimezone() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (timezone: string | null) => api.put<TimezoneSetting>('/api/me/timezone', { timezone }),
+    // The server works out every day from this, so anything already fetched
+    // (calendar, plan progress, summaries) may now sit on other days.
+    onSuccess: () => qc.invalidateQueries(),
   })
 }
 
@@ -370,6 +389,21 @@ export function useWorkoutContext(id: string | undefined) {
     queryKey: ['workout', id, 'context'],
     queryFn: () => api.get<WorkoutContext>(`/api/workouts/${id}/context`),
     enabled: !!id,
+  })
+}
+
+/** Takes the coach's analysis off a workout. The athlete's to do; the coach
+ *  only writes and replaces one. */
+export function useRemoveWorkoutAnalysis() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/api/workouts/${id}/analysis`),
+    onSuccess: (_data, id) => {
+      // The context holds the text, the rows the mark that there is one.
+      qc.invalidateQueries({ queryKey: ['workout', id] })
+      qc.invalidateQueries({ queryKey: ['workouts'] })
+      qc.invalidateQueries({ queryKey: ['workouts-infinite'] })
+    },
   })
 }
 

@@ -1,8 +1,10 @@
 import uuid
-from datetime import date, datetime
-from typing import Any, Literal
+from datetime import date, datetime, timezone
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+
+from app.local_day import zone
 
 
 _KNOWN_FIELDS = {
@@ -10,6 +12,7 @@ _KNOWN_FIELDS = {
     "duration", "totalDistance", "totalEnergyBurned", "source", "data",
     "planWorkoutId", "effortScore", "estimatedEffortScore",
     "endHeartRate", "heartRateAfter1Min", "heartRateAfter2Min", "vo2Max",
+    "timeZone",
 }
 
 
@@ -31,7 +34,27 @@ class WorkoutCreate(BaseModel):
     heart_rate_after_1min: float | None = Field(default=None, alias="heartRateAfter1Min", gt=0, le=300)
     heart_rate_after_2min: float | None = Field(default=None, alias="heartRateAfter2Min", gt=0, le=300)
     vo2_max: float | None = Field(default=None, alias="vo2Max", gt=0, le=120)
+    # The IANA zone the workout was recorded in ("America/New_York").
+    # Optional: without it the server looks for HealthKit's own record of the
+    # zone, `HKTimeZone` in the metadata the app sends along.
+    time_zone: str | None = Field(default=None, alias="timeZone")
     data: dict = Field(default_factory=dict)
+
+    @field_validator("time_zone", mode="before")
+    @classmethod
+    def zone_or_nothing(cls, value: Any) -> str | None:
+        """Anything that is not a zone name is dropped, never refused: a
+        workout must not fail to upload over where it was recorded."""
+        return value if zone(value) is not None else None
+
+    @property
+    def recorded_in(self) -> str | None:
+        """The zone this upload says the workout was recorded in, if any."""
+        if self.time_zone is not None:
+            return self.time_zone
+        metadata = self.data.get("metadata")
+        name = metadata.get("HKTimeZone") if isinstance(metadata, dict) else None
+        return name if zone(name) is not None else None
 
     @model_validator(mode="before")
     @classmethod
@@ -119,6 +142,61 @@ class PlanDeviationUpdate(BaseModel):
         return self
 
 
+ANALYSIS_SUMMARY_MAX = 6000
+ANALYSIS_HEADLINE_MAX = 140
+
+
+def _storable(value: Any) -> Any:
+    """Text without the two things the database cannot hold: a NUL, and half
+    a surrogate pair. Either would fail as a 500 when the row is written."""
+    if not isinstance(value, str):
+        return value
+    return "".join(ch for ch in value if ch != "\x00" and not 0xD800 <= ord(ch) <= 0xDFFF)
+
+
+def _in_utc(value: datetime) -> datetime:
+    return value.astimezone(timezone.utc) if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+
+
+class WorkoutAnalysisUpdate(BaseModel):
+    """Body of PUT /api/workouts/{id}/analysis, sent by the coach.
+
+    Both are plain text or light Markdown: paragraphs, **bold**, *italic*
+    and "- " bullet lines. Nothing here checks that; the text is stored as
+    given, with the white space around it removed, and the dashboard and the
+    phone app show whatever else it holds as written. The limits count what
+    is left after trimming.
+    """
+
+    summary: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=ANALYSIS_SUMMARY_MAX)
+    ]
+    headline: Annotated[str, StringConstraints(strip_whitespace=True, max_length=ANALYSIS_HEADLINE_MAX)] | None = None
+
+    @field_validator("summary", "headline", mode="before")
+    @classmethod
+    def drop_what_cannot_be_stored(cls, value: Any) -> Any:
+        return _storable(value)
+
+    @field_validator("headline")
+    @classmethod
+    def blank_headline_is_none(cls, value: str | None) -> str | None:
+        return value or None
+
+
+class WorkoutAnalysisRead(BaseModel):
+    """The coach's analysis of one workout. `created_at` is when the first one
+    was saved for this workout, `updated_at` when its text last changed; the
+    two are equal until it is replaced."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    headline: str | None
+    summary: str
+    created_at: Annotated[datetime, AfterValidator(_in_utc)]
+    updated_at: Annotated[datetime, AfterValidator(_in_utc)]
+
+
 class WorkoutRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -130,6 +208,11 @@ class WorkoutRead(BaseModel):
     total_distance: float | None
     total_energy_burned: float | None
     source: str | None
+    # The zone the workout was recorded in, when known, and the calendar day
+    # it was done on as the athlete counts days (app/local_day.py).
+    # start_date and end_date are instants, in UTC.
+    time_zone: str | None = None
+    local_date: date | None = None
     plan_workout_id: uuid.UUID | None
     plan_link_manual: bool = False
     shoe_id: uuid.UUID | None = None
@@ -141,6 +224,9 @@ class WorkoutRead(BaseModel):
     heart_rate_after_2min: float | None = None
     vo2_max: float | None = None
     plan_deviation: PlanDeviationRead | None = None
+    # The coach's analysis of this workout has been saved; the text itself is
+    # in GET /api/workouts/{id}/context.
+    has_analysis: bool = False
     data: dict
     created_at: datetime
     updated_at: datetime
@@ -157,6 +243,11 @@ class WorkoutList(BaseModel):
     total_distance: float | None
     total_energy_burned: float | None
     source: str | None
+    # The zone the workout was recorded in, when known, and the calendar day
+    # it was done on as the athlete counts days (app/local_day.py).
+    # start_date and end_date are instants, in UTC.
+    time_zone: str | None = None
+    local_date: date | None = None
     plan_workout_id: uuid.UUID | None
     plan_link_manual: bool = False
     shoe_id: uuid.UUID | None = None
@@ -168,6 +259,7 @@ class WorkoutList(BaseModel):
     heart_rate_after_2min: float | None = None
     vo2_max: float | None = None
     plan_deviation: PlanDeviationRead | None = None
+    has_analysis: bool = False
     created_at: datetime
 
 
@@ -240,6 +332,10 @@ class WorkoutContextRead(BaseModel):
     # How the workout differed from this session, and the athlete's reason.
     # Null when it matched, or was never compared.
     plan_deviation: PlanDeviationRead | None = None
+    # What the coach concluded about this workout. Null until one is saved.
+    # It belongs to the workout, not to the session, so it is here for an
+    # unplanned run too.
+    analysis: WorkoutAnalysisRead | None = None
 
 
 class WorkoutSummary(BaseModel):

@@ -1,8 +1,10 @@
 """MCP tools for querying workout data."""
 
 import logging
+from typing import Annotated
 
 from fastmcp import FastMCP
+from pydantic import Field
 
 from training_mcp.schemas import SummaryPeriod
 from training_mcp.services.api_client import client
@@ -39,12 +41,27 @@ async def get_recent_runs(
 
     Returns:
         List of workout objects with fields: id, activity_type, start_date, end_date,
+        local_date, time_zone,
         duration, total_distance, total_energy_burned, source, plan_workout_id,
         shoe_id, shoe_confirmed, effort_score, estimated_effort_score,
         end_heart_rate, heart_rate_after_1min, heart_rate_after_2min, vo2_max,
-        plan_deviation, created_at.
+        plan_deviation, has_analysis, created_at.
 
-        - plan_deviation: set when the run did not match the planned session
+        - has_analysis: true when an analysis of this workout has been saved
+          on it (save_workout_analysis). The text is not in this list: read
+          it with get_workout_context before you analyse the run again. An
+          assistant working without a conversation, on a schedule, can use
+          the flag to find recent runs that have none yet and write one.
+
+        - local_date: the calendar day the workout was done on, as the athlete
+      counts days. start_date and end_date are instants in UTC, and their
+      date is another day for an evening run in the Americas or a morning
+      run in Asia and Oceania: name the day from local_date.
+    - time_zone: the IANA zone the workout was recorded in, when the
+      recording says (Apple Watch workouts do); null otherwise, and
+      local_date then follows the athlete's own zone.
+
+    - plan_deviation: set when the run did not match the planned session
           it counts for (plan_workout_id), otherwise null. The athlete's
           phone compares the run with the session as the watch ran it, and
           asks them why. Keys:
@@ -172,6 +189,9 @@ async def get_workout_detail(workout_id: str) -> dict | list:
         plan_deviation says how the run differed from its planned session
         (shorter, longer, different) and why, in the athlete's words; null
         when it matched. Its keys are described under get_recent_runs.
+
+        has_analysis true means an analysis of this workout was saved
+        earlier; get_workout_context returns its text.
     """
     try:
         return await client.get_workout(workout_id, include_samples=False)
@@ -184,16 +204,20 @@ async def get_workout_detail(workout_id: str) -> dict | list:
 @text_result
 async def get_workout_context(workout_id: str) -> dict | list:
     """
-    Get the server-held plan linkage for a recorded workout: the queued session
-    it fulfilled, the training plan behind that session, any missed-workout
-    feedback filed against it, and how the run differed from the session.
+    Get what the server holds about a recorded workout besides its data: the
+    queued session it fulfilled, the training plan behind that session, any
+    missed-workout feedback filed against it, how the run differed from the
+    session, and the analysis of the run that was saved earlier.
+
+    Call it before analysing a specific workout: it says what was planned,
+    and what was already concluded about this run in an earlier conversation.
 
     Args:
         workout_id: UUID of the workout (same id as get_recent_runs /
                     get_workout_detail return).
 
     Returns:
-        Object with workout_id, plan_workout_id, plan_link_manual, and four
+        Object with workout_id, plan_workout_id, plan_link_manual, and five
         nullable keys:
         - queue_item: title, description, activity_type, live status (e.g.
           "completed", "skipped"), scheduled_date, plan_id, the workout_data
@@ -206,9 +230,17 @@ async def get_workout_context(workout_id: str) -> dict | list:
           athlete's reason and note. Null when the run matched. Keys as
           under get_recent_runs. It is there even when queue_item is null
           because the session was replaced or deleted since.
+        - analysis: what was concluded about this run before, saved with
+          save_workout_analysis: headline, summary (written to the athlete,
+          plain text or light Markdown), created_at, updated_at. The athlete
+          sees the same text on the run in the app and the dashboard, so
+          build on it rather than starting over, and say so when you now
+          read the run differently. Null when none was saved, or the athlete
+          removed it. It belongs to the run, so an unplanned run can have
+          one.
 
-        All four null (with plan_workout_id null) means an unplanned run —
-        that's normal, not an error.
+        The first four null (with plan_workout_id null) means an unplanned
+        run — that's normal, not an error.
 
         plan_link_manual true means the athlete linked this workout to the
         session by hand afterwards (or unlinked it). They are saying it counts
@@ -226,6 +258,79 @@ async def get_workout_context(workout_id: str) -> dict | list:
         return await client.get_workout_context(workout_id)
     except Exception as e:
         logger.exception(f"Error in get_workout_context: {e}")
+        return {"error": str(e)}
+
+
+@workouts_router.tool
+@text_result
+async def save_workout_analysis(
+    workout_id: str,
+    summary: Annotated[str, Field(min_length=1, max_length=6000)],
+    headline: Annotated[str | None, Field(max_length=140)] = None,
+) -> dict | list:
+    """
+    Save your analysis of one recorded workout on that workout. The athlete
+    reads it there afterwards, on the run in the phone app and in the
+    dashboard, and a later conversation gets it back from
+    get_workout_context. Without this the conclusion exists only in the
+    conversation it was reached in.
+
+    Call this WITHOUT BEING ASKED at the end of a conversation that went
+    through one specific workout in some depth: you read its splits, heart
+    rate or intervals, held it against the planned session or against
+    earlier runs, and told the athlete what you found. Save once the athlete
+    has seen the analysis in the conversation, and after any correction they
+    made to it: what is saved should be what they were told.
+
+    Do NOT save for a quick look at a run ("how far was Tuesday's?"), for a
+    weekly review that gives several runs a line each, or for a general talk
+    about training. What the athlete tells you that matters beyond this one
+    run (a preference, a decision, an injury) goes in append_plan_note as
+    well; this is about the run.
+
+    One analysis per workout: saving again REPLACES the earlier one. When
+    the run already has one (get_workout_context returns it as `analysis`),
+    write the new text as a whole, folding in what still holds from the old
+    one. Do not append "Update:" notes, and do not put a passing remark in
+    the place of a fuller analysis. There is no tool for removing an
+    analysis; the athlete can, in the app and the dashboard.
+
+    Without a conversation (an assistant running on a schedule):
+    get_recent_runs rows carry `has_analysis`, so recent runs that have none
+    yet can be found and given one. Leave the ones that have one alone, and
+    write only what the data shows.
+
+    Args:
+        workout_id: UUID of the recorded workout, the `id` from
+            get_recent_runs. Not the id of a queued session.
+        summary: The analysis, written TO the athlete in the second person
+            ("you held the pace", never "the athlete held the pace"), in the
+            language you talk with them in. About 60 to 200 words (6000
+            characters at most) saying: what the run showed, how it compared
+            with the planned session or with earlier comparable runs, and
+            one thing to take into the next session. Give figures in the
+            athlete's units (`units_hint` from get_plan_context). It has to
+            stand on its own: the athlete reads it days later without the
+            conversation beside it.
+            Formatting: plain text, or this much Markdown and no more:
+            paragraphs separated by an empty line, **bold**, *italic*, and
+            bullet lines starting with "- ". No headings, tables, links or
+            images: the app shows anything else as the characters you typed.
+            A star means bold or italic and nothing else: write repeats as
+            "4 × 1 km" or "4 x 1 km", never "4*1 km".
+        headline: Optional. A few words that sum the run up, shown above the
+            text: "Even tempo, strong finish". No formatting, 140 characters
+            at most.
+
+    Returns:
+        The saved analysis: headline, summary, created_at (when this run
+        first got one) and updated_at (when its text last changed).
+        {"error": ...} when the id is not one of the athlete's workouts.
+    """
+    try:
+        return await client.save_workout_analysis(workout_id, summary, headline)
+    except Exception as e:
+        logger.exception(f"Error in save_workout_analysis: {e}")
         return {"error": str(e)}
 
 
@@ -375,6 +480,9 @@ async def get_training_summary(
     Returns:
         List of summary objects, each with: period, activity_type, count,
         total_distance, total_duration, avg_distance, avg_duration, total_energy_burned.
+        `period` is the first day of the week (Monday), month or year, and
+        a workout counts in the period its local_date falls in (see
+        get_recent_runs), so the weeks are the athlete's own.
     """
     try:
         return await client.get_workout_summary(
