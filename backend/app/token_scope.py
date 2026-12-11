@@ -41,6 +41,7 @@ COACH_ROUTES: frozenset[tuple[str, str]] = frozenset(
         # Workouts
         ("GET", "/api/workouts"),
         ("GET", "/api/workouts/summary"),
+        ("GET", "/api/workouts/best-efforts"),
         ("GET", "/api/workouts/load"),
         ("GET", "/api/workouts/{workout_id}"),
         ("DELETE", "/api/workouts/{workout_id}"),

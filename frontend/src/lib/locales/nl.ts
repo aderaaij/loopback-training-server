@@ -64,6 +64,22 @@ export const nl: Catalog = {
     'kept in this browser · the phone app follows iOS': 'bewaard in deze browser · de app op je telefoon volgt iOS',
     Automatic: 'Automatisch',
 
+    // components/BestEfforts.tsx
+    'Best efforts': 'Beste prestaties',
+    Distance: 'Afstand',
+    'All-time': 'Aller tijden',
+    'Last {n} days': 'Laatste {n} dagen',
+    'New best': 'Nieuw record',
+    '1 km': '1 km',
+    '5 km': '5 km',
+    '10 km': '10 km',
+    'Half marathon': 'Halve marathon',
+    Marathon: 'Marathon',
+    'No best efforts yet. They are read from the kilometre splits of runs recorded with GPS, and the shortest is 1 km.':
+      'Nog geen beste prestaties. Ze worden afgelezen uit de tussentijden per km van runs met GPS, en de kortste afstand is 1 km.',
+    'The fastest stretch inside a run, on the clock, measured along its kilometre splits.':
+      'Het snelste stuk binnen een run, op de klok, gemeten langs de tussentijden per km.',
+
     // components/TrainingLoadCard.tsx
     // "Belasting" for load, as Dutch trainers say "trainingsbelasting";
     // "workout" stays English, as in the phone app.
@@ -104,6 +120,10 @@ export const nl: Catalog = {
     Other: 'Overig',
   },
   plurals: {
+    '{n} run without GPS splits is not counted.': {
+      one: '{n} run zonder tussentijden telt niet mee.',
+      other: '{n} runs zonder tussentijden tellen niet mee.',
+    },
     // components/TrainingLoadCard.tsx
     'Not enough history yet to compare the last 7 days with a usual week: that takes four weeks, and there is {n} day so far.':
       {

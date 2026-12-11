@@ -8,6 +8,7 @@ from pydantic import Field
 
 from training_mcp.schemas import SummaryPeriod
 from training_mcp.services.api_client import client
+from training_mcp.tools.pace import METERS_PER_MILE, clock
 from training_mcp.wire import text_result
 
 logger = logging.getLogger(__name__)
@@ -369,6 +370,112 @@ async def get_workout_splits(workout_id: str) -> dict | list:
         return await client.get_workout_splits(workout_id)
     except Exception as e:
         logger.exception(f"Error in get_workout_splits: {e}")
+        return {"error": str(e)}
+
+
+def _readable(effort: dict | None) -> None:
+    """Add the clock time and both paces to a best effort, written out, so
+    they are quoted as they are and not converted from seconds by hand."""
+    if not isinstance(effort, dict):
+        return
+    time, pace = effort.get("time"), effort.get("pace")
+    if isinstance(time, (int, float)) and time > 0:
+        effort["time_text"] = clock(time)
+    if isinstance(pace, (int, float)) and pace > 0:
+        effort["pace_per_km"] = clock(pace)
+        effort["pace_per_mile"] = clock(pace * METERS_PER_MILE / 1000.0)
+
+
+@workouts_router.tool
+@text_result
+async def get_best_efforts(
+    days: int = 90,
+    start_after: str | None = None,
+    start_before: str | None = None,
+    activity_type: str = "running",
+) -> dict | list:
+    """
+    Get the athlete's best efforts: their fastest 1 km, 5 km, 10 km, half
+    marathon and marathon, measured inside the runs they recorded. Each comes
+    twice: over all their runs (all_time) and over a recent window (recent,
+    the last 90 days unless you say otherwise). Read-only.
+
+    Use it when you need a real reference performance:
+    - setting or checking training paces: anchor them to `recent`, not to
+      `all_time` (an old peak is not current fitness) and not to averages;
+    - judging whether a goal time is realistic, by comparing the goal pace
+      (calculate_pace) with what they have run lately over that distance or
+      a shorter one;
+    - noticing progress: `new_best` true means the recent best beat
+      everything before the window, by `improved_by` seconds. Worth a
+      mention to the athlete.
+
+    What these numbers are, and are not:
+    - A best is the fastest stretch of that length found inside a run, on
+      the clock (pauses count, as in a race). It is a performance that
+      happened, not a prediction and not a race result.
+    - It is only as hard as the run it came from. `workout` says which run
+      (`title` is the planned session when there was one) and
+      `start_distance` where in it the stretch began. A best set in a race
+      or a hard session is a usable anchor; one that fell out of an easy or
+      long run only says the athlete is at least this fast. Look at the run
+      (get_workout_detail, effort_score) before leaning on it, and ask about
+      a race you cannot see.
+    - `runs` is how many runs held a stretch that long. A best out of one or
+      two runs says little.
+    - It is exact to the kilometre splits: a part of a kilometre at either
+      end is taken at that kilometre's average pace. Efforts shorter than
+      the splits around them (track reps, a finishing sprint) are blurred,
+      so the 1 km best is usually a little slower than the athlete's true
+      one. Distances are the watch's, and a watch usually measures a
+      certified race course a little long, so an official race time tends
+      to be slightly slower than the best shown here.
+    - Only runs with a GPS route count (`runs_with_splits` of `runs`).
+      Treadmill runs, and runs recorded by something that wrote no route to
+      Apple Health, are not in it, so a missing or slow best is not proof
+      of anything; ask.
+
+    Args:
+        days: Length of the recent window in days (default 90, max 3650),
+              counted back from now, or from start_before when given.
+        start_after: Start of the recent window instead of `days`
+                     (ISO 8601, e.g. "2026-09-01T00:00:00").
+        start_before: End of the recent window (ISO 8601). Default: now.
+        activity_type: Which activity's workouts to read (default "running").
+
+    Returns:
+        - window: start_after and start_before of the recent window.
+        - runs, runs_with_splits: all the athlete's runs, and how many carry
+          splits. recent_runs, recent_runs_with_splits: the same within the
+          window.
+        - efforts: one entry per distance, shortest first: `distance` ("1k",
+          "5k", "10k", "half_marathon", "marathon"; the last four are what
+          calculate_pace takes as `race`), `distance_m`, `all_time`,
+          `recent`, `new_best`, `improved_by`. `all_time` and `recent` are
+          null when no run is long enough, otherwise: `time` (seconds) and
+          `time_text` ("26:40"), `pace` (seconds per km) with `pace_per_km`
+          and `pace_per_mile` ("5:20", "8:35"), `start_distance` (meters
+          into the run), `started_at`, `runs`, and `workout` (`id`,
+          `start_date`, `title`, `total_distance` in meters).
+
+        Quote time_text and the pace that matches the athlete's `units`
+        (get_plan_context); do not convert the seconds yourself.
+    """
+    try:
+        result = await client.get_best_efforts(
+            activity_type=activity_type,
+            days=days,
+            start_after=start_after,
+            start_before=start_before,
+        )
+        if isinstance(result, dict):
+            for entry in result.get("efforts") or []:
+                if isinstance(entry, dict):
+                    _readable(entry.get("all_time"))
+                    _readable(entry.get("recent"))
+        return result
+    except Exception as e:
+        logger.exception(f"Error in get_best_efforts: {e}")
         return {"error": str(e)}
 
 

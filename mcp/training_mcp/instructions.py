@@ -54,6 +54,9 @@ _HEAD = """\
     - get_workout_heartrate: Get heart rate samples recorded during a workout
     - get_workout_activities: Get the interval/segment breakdown (warmup, work, rest periods)
     - get_training_summary: Get aggregated stats grouped by week/month/year
+    - get_best_efforts: The athlete's fastest 1 km, 5 km, 10 km, half marathon and marathon,
+      measured inside their runs, all-time and for the last 90 days. The reference to set
+      paces from and to judge a goal time against
     - get_training_load: How hard the athlete has actually trained, per day and week across all
       activities (effort × minutes), and the last 7 days against their usual week. Context
       before adding load or after a break, not a risk score

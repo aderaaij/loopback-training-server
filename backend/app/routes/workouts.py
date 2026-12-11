@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import undefer
 
 from app.auth import CurrentUser
+from app.best_efforts import DISTANCES, RunEfforts, RunEffortsMemo, run_efforts
 from app.data_consent import BODY, ConsentScope, CurrentConsent
 from app.database import DbSession
 from app import local_day
@@ -21,6 +22,11 @@ from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_i
 from app.schemas.sleep import parse_timezone
 from app.schemas.training_load import TrainingLoadRead
 from app.schemas.workout import (
+    BestEffort,
+    BestEffortDistance,
+    BestEffortsRead,
+    BestEffortsWindow,
+    BestEffortWorkout,
     PlanDeviationRead,
     PlanDeviationUpdate,
     WorkoutAnalysisRead,
@@ -56,6 +62,9 @@ RUNNING_ACTIVITY = "running"
 # without its samples. The routes that return them ask for the column with
 # the row, so they stay one query.
 _WITH_SAMPLES = (undefer(Workout.data),)
+# What each run holds in best efforts, kept while the run stays as it is
+# (app/best_efforts.py says why).
+_efforts_memo = RunEffortsMemo()
 
 
 def _default_shoe_id(db: DbSession, user, payload: WorkoutCreate) -> uuid.UUID | None:
@@ -406,6 +415,164 @@ def training_load(
         "timezone": timezone_name or user.timezone or "UTC",
         **summarize(workouts, start, end, today, first_day, daily=daily),
     }
+
+
+def _utc(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def _held_by_each_run(db: DbSession, rows: list) -> dict[uuid.UUID, RunEfforts]:
+    """What each of these runs holds, reading the splits only of runs that
+    are new or changed since they were last asked about."""
+    held: dict[uuid.UUID, RunEfforts] = {}
+    unread: dict[uuid.UUID, object] = {}
+    for row in rows:
+        kept = _efforts_memo.get(row.id, row.updated_at)
+        if kept is not None:
+            held[row.id] = kept
+        else:
+            unread[row.id] = row
+
+    ids = list(unread)
+    for at in range(0, len(ids), 500):
+        # Only the one key of the blob comes back. The route and the sample
+        # series stay in the database.
+        splits_of = db.execute(
+            select(Workout.id, Workout.data["splits"]).where(Workout.id.in_(ids[at : at + 500]))
+        ).all()
+        for workout_id, splits in splits_of:
+            row = unread[workout_id]
+            run = RunEfforts(
+                has_splits=isinstance(splits, list) and len(splits) > 0,
+                efforts=run_efforts(splits, row.total_distance, row.activity_type),
+            )
+            _efforts_memo.put(workout_id, row.updated_at, run)
+            held[workout_id] = run
+    return held
+
+
+@router.get("/best-efforts", response_model=BestEffortsRead)
+def best_efforts(
+    db: DbSession,
+    user: CurrentUser,
+    activity_type: str = RUNNING_ACTIVITY,
+    days: int = Query(default=90, ge=1, le=3650),
+    start_after: datetime | None = None,
+    start_before: datetime | None = None,
+):
+    """The athlete's fastest 1 km, 5 km, 10 km, half marathon and marathon,
+    over every run (`all_time`) and over a recent window (`recent`), so a
+    current reference can be told from an old peak.
+
+    The window is the runs that started in the last `days` days, or between
+    `start_after` and `start_before` when those are given (`start_before`
+    alone moves the end, with `days` counted back from it). How an effort is
+    measured, and what it leaves out, is in app/best_efforts.py: it is read
+    from each run's kilometre splits, on the clock, and a run without splits
+    holds none.
+    """
+    until = _utc(start_before) if start_before is not None else None
+    since = _utc(start_after) if start_after is not None else (until or datetime.now(timezone.utc)) - timedelta(days=days)
+
+    rows = db.execute(
+        select(
+            Workout.id,
+            Workout.start_date,
+            Workout.updated_at,
+            Workout.total_distance,
+            Workout.activity_type,
+            Workout.plan_workout_id,
+        )
+        .where(Workout.user_id == user.id, Workout.activity_type == activity_type)
+        # Oldest first, so of two equal times the one that was run first stands.
+        .order_by(Workout.start_date, Workout.id)
+    ).all()
+    held = _held_by_each_run(db, rows)
+
+    def in_window(row) -> bool:
+        return row.start_date >= since and (until is None or row.start_date <= until)
+
+    def best_of(key: str, chosen: list):
+        """The fastest effort over this distance among `chosen`, the run it
+        is from, and how many of them hold one."""
+        best, count = None, 0
+        for row in chosen:
+            effort = held[row.id].efforts.get(key)
+            if effort is None:
+                continue
+            count += 1
+            if best is None or effort.time < best[0].time:
+                best = (effort, row)
+        return best, count
+
+    recent_rows = [r for r in rows if in_window(r)]
+    earlier_rows = [r for r in rows if r.start_date < since]
+    found = [
+        (key, metres, best_of(key, rows), best_of(key, recent_rows), best_of(key, earlier_rows)[0])
+        for key, metres in DISTANCES
+    ]
+
+    session_ids = {
+        best[1].plan_workout_id
+        for _, _, all_time, recent, _ in found
+        for best, _ in (all_time, recent)
+        if best is not None and best[1].plan_workout_id is not None
+    }
+    titles = (
+        dict(
+            db.execute(
+                select(WorkoutQueue.id, WorkoutQueue.title).where(
+                    WorkoutQueue.user_id == user.id, WorkoutQueue.id.in_(session_ids)
+                )
+            ).all()
+        )
+        if session_ids
+        else {}
+    )
+
+    def read(metres: float, of) -> BestEffort | None:
+        best, count = of
+        if best is None:
+            return None
+        effort, row = best
+        return BestEffort(
+            time=round(effort.time, 1),
+            pace=round(effort.time / (metres / 1000.0), 1),
+            start_distance=round(effort.start_distance, 1),
+            started_at=effort.started_at,
+            runs=count,
+            workout=BestEffortWorkout(
+                id=row.id,
+                start_date=row.start_date,
+                title=titles.get(row.plan_workout_id),
+                total_distance=round(row.total_distance, 1) if row.total_distance is not None else None,
+            ),
+        )
+
+    efforts = []
+    for key, metres, all_time, recent, earlier in found:
+        gained = earlier[0].time - recent[0][0].time if earlier is not None and recent[0] is not None else None
+        new_best = gained is not None and gained > 0
+        efforts.append(
+            BestEffortDistance(
+                distance=key,
+                distance_m=metres,
+                all_time=read(metres, all_time),
+                recent=read(metres, recent),
+                new_best=new_best,
+                improved_by=round(gained, 1) if new_best else None,
+            )
+        )
+
+    return BestEffortsRead(
+        activity_type=activity_type,
+        window=BestEffortsWindow(start_after=since, start_before=until),
+        runs=len(rows),
+        runs_with_splits=sum(held[r.id].has_splits for r in rows),
+        recent_runs=len(recent_rows),
+        recent_runs_with_splits=sum(held[r.id].has_splits for r in recent_rows),
+        efforts=efforts,
+    )
 
 
 @router.get("/{workout_id}", response_model=WorkoutRead)

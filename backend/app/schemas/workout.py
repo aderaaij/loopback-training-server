@@ -347,3 +347,60 @@ class WorkoutSummary(BaseModel):
     avg_distance: float | None
     avg_duration: float | None
     total_energy_burned: float | None
+
+
+class BestEffortWorkout(BaseModel):
+    """The run a best effort came from."""
+
+    id: uuid.UUID
+    start_date: datetime
+    # The planned session the run counts for, when it counts for one.
+    title: str | None
+    total_distance: float | None
+
+
+class BestEffort(BaseModel):
+    """The fastest stretch of one distance among a set of runs."""
+
+    # Seconds on the clock from the start of the stretch to its end, pauses
+    # included.
+    time: float
+    pace: float  # seconds per km
+    # Where in the run the stretch starts: metres from the start, and the
+    # instant (null for splits that carry no dates).
+    start_distance: float
+    started_at: datetime | None
+    # How many runs of the set hold a stretch this long. One is an anecdote.
+    runs: int
+    workout: BestEffortWorkout
+
+
+class BestEffortDistance(BaseModel):
+    distance: str  # 1k | 5k | 10k | half_marathon | marathon
+    distance_m: float
+    all_time: BestEffort | None
+    recent: BestEffort | None
+    # The recent best is faster than every effort from before the window.
+    # False when there was nothing before it to beat.
+    new_best: bool
+    improved_by: float | None  # seconds, when new_best
+
+
+class BestEffortsWindow(BaseModel):
+    start_after: datetime
+    start_before: datetime | None
+
+
+class BestEffortsRead(BaseModel):
+    """GET /api/workouts/best-efforts (see app/best_efforts.py)."""
+
+    activity_type: str
+    # What `recent` covers. `all_time` covers every run.
+    window: BestEffortsWindow
+    # Runs of this activity, and how many of them carry the splits the
+    # efforts are read from (a run without a route has none).
+    runs: int
+    runs_with_splits: int
+    recent_runs: int
+    recent_runs_with_splits: int
+    efforts: list[BestEffortDistance]

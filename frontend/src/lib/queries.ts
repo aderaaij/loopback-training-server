@@ -6,6 +6,7 @@ import type {
   AdminTokenRow,
   AdminUserRow,
   AuthEventRow,
+  BestEfforts,
   CalendarResponse,
   ChangePasswordResponse,
   CreatedInvite,
@@ -427,6 +428,14 @@ export function useWorkoutSummary(period: 'week' | 'month' | 'year') {
   return useQuery({
     queryKey: ['workout-summary', period],
     queryFn: () => api.get<WorkoutSummaryRow[]>('/api/workouts/summary', { period }),
+  })
+}
+
+/** Fastest 1 km to marathon, all-time and over the last `days` days. Keyed under 'workouts' so deleting a workout refreshes it. */
+export function useBestEfforts(days: number) {
+  return useQuery({
+    queryKey: ['workouts', 'best-efforts', days],
+    queryFn: () => api.get<BestEfforts>('/api/workouts/best-efforts', { days }),
   })
 }
 
