@@ -495,3 +495,109 @@ async def get_training_summary(
     except Exception as e:
         logger.exception(f"Error in get_training_summary: {e}")
         return {"error": str(e)}
+
+
+@workouts_router.tool
+@text_result
+async def get_training_load(
+    weeks: int = 8,
+    end_date: str | None = None,
+    timezone: str | None = None,
+    include_daily: bool = True,
+) -> dict | list:
+    """
+    How hard the athlete has actually been training, day by day and week by
+    week across every activity, and how the last 7 days compare with their
+    usual week. Read-only.
+
+    Look at it before adding volume or intensity, after a break, an illness
+    or a missed week, when the athlete says they are tired, and in a weekly
+    review. get_training_summary gives distance and time; this adds how hard
+    it was, and counts rides, walks and gym sessions next to the runs.
+
+    How it is worked out:
+      - A workout's load is its effort (1-10) times its minutes: a 50 minute
+        run at effort 6 is 300. Effort is the athlete's own rating when they
+        gave one, otherwise the watch's estimate. The number has no unit and
+        only means something next to this athlete's other weeks.
+      - A workout with no effort score is NOT in the load. It is counted in
+        unscored_workouts and unscored_minutes, and its time is in minutes.
+        The watch scores what it records itself; workouts another app wrote
+        to Apple Health (Hevy strength, Strava, a stretching app) usually
+        have none. So read load and minutes together: a week with a lot of
+        unscored time was not a light week.
+      - A workout belongs to the day it started on where it was recorded.
+        One that names no zone, and today, follow the athlete's zone. Weeks
+        run Monday to Sunday.
+
+    Args:
+        weeks: Calendar weeks to return, ending with the week of end_date
+               (default 8, max 53).
+        end_date: Last day (YYYY-MM-DD). Defaults to today.
+        timezone: Leave this out: days then follow the zone on the athlete's
+                  account (UTC when they set none). Give an IANA zone (e.g.
+                  "Europe/Amsterdam") only to count today, and workouts that
+                  name no zone, somewhere else.
+        include_daily: False leaves the day-by-day series out, for a long
+                       window where the weeks are enough.
+
+    Returns:
+        Object with:
+        - totals: load, minutes, workouts, unscored_workouts,
+          unscored_minutes for the whole window; scored_workouts, of which
+          rated_workouts used the athlete's rating and estimated_workouts
+          the watch's estimate; by_activity, the same tally per activity
+          type ("running", "walking", "traditionalStrength", ...).
+        - comparison:
+            recent: the last 7 complete days (today is left out, so a
+              morning before the day's run does not read as a light week).
+            baseline: the 28 days before those, with load_per_week and
+              minutes_per_week, the usual week. The 7 days are not part of
+              their own baseline.
+            ratio: recent.load / baseline.load_per_week, and change_percent,
+              the same as a percentage above or below the usual week.
+            by_activity: recent against usual per activity type, so the
+              running load can be read on its own; minutes are there for
+              activities that are never scored.
+            status: "ok"; "not_enough_history" (under 28 days since the
+              athlete's first workout: no baseline and no ratio, do not
+              make one up); "no_baseline" (nothing scored in the 28 days
+              before: a break, or only unscored workouts, see
+              baseline.workouts).
+            history_days: days since their first recorded workout.
+        - weekly: newest first. week_start, week_end, days, complete (false
+          for the week still in progress: do not read it as a light week),
+          the tally, days_without_workout, by_activity.
+        - daily: newest first, every day of the window. load, minutes,
+          workouts, unscored_workouts and load_by_activity (null for an
+          activity done that day without a score).
+
+    How to talk about it:
+      - As context, in plain words: "you did about 40% more than your usual
+        week", "running is about where it has been, the extra is two long
+        walks". Say what it is made of when it matters (effort times
+        minutes, from their watch).
+      - It is NOT a risk score. Do not call a ratio safe or dangerous, do
+        not quote a "safe zone" or a threshold for it, and do not predict
+        injury from it: the research behind such zones (the acute:chronic
+        workload ratio) is contested, and effort scores are subjective. A
+        big jump is a reason to ask how they feel and to look at sleep,
+        resting heart rate and what is planned next, not a verdict.
+      - A long easy walk carries a lot of load here (3 hours at effort 3
+        outweighs a hard hour's run), so look at by_activity before saying
+        the week was hard.
+      - days_without_workout counts days with nothing recorded at all; a
+        day with only ten minutes of stretching is not one of them.
+      - Never ask the athlete to start rating workouts or to record
+        differently so that the number fills in.
+    """
+    try:
+        return await client.get_training_load(
+            weeks=weeks,
+            end_date=end_date,
+            timezone=timezone,
+            daily=include_daily,
+        )
+    except Exception as e:
+        logger.exception(f"Error in get_training_load: {e}")
+        return {"error": str(e)}

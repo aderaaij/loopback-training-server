@@ -54,6 +54,9 @@ _HEAD = """\
     - get_workout_heartrate: Get heart rate samples recorded during a workout
     - get_workout_activities: Get the interval/segment breakdown (warmup, work, rest periods)
     - get_training_summary: Get aggregated stats grouped by week/month/year
+    - get_training_load: How hard the athlete has actually trained, per day and week across all
+      activities (effort × minutes), and the last 7 days against their usual week. Context
+      before adding load or after a break, not a risk score
 
     Workout analysis (your conclusion about one workout, kept on that workout):
     - save_workout_analysis: Save what you concluded about a specific workout, written to the

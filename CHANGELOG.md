@@ -14,6 +14,24 @@ System screen.
 
 ### Added
 
+- **Training load over time, on the dashboard and for the coach.** The server works out
+  how hard the athlete has actually been training from the workouts it
+  already holds: a workout's load is its effort (1 to 10, the athlete's own
+  rating when there is one, otherwise the watch's estimate) times its minutes,
+  added up per day and per week over every activity, with each activity also
+  given on its own. It compares the last seven complete days with the average
+  week of the 28 days before them, which the seven days are not part of.
+  `GET /api/workouts/load` returns it, the dashboard's overview shows twelve
+  weeks of it as bars with one sentence about the last week, and the coach
+  reads it with a new `get_training_load` tool. A workout without an effort score (most of what
+  another app writes to Apple Health: Hevy, Strava, a stretching app) is not
+  in the load; it is counted, with its minutes, so a week of gym work does
+  not read as a quiet one. The figure is context ("about 40% more than your
+  usual week"), not a risk score: there is no safe zone and no threshold, the
+  tool tells the coach not to speak of one, and under four weeks of history
+  there is no comparison at all. Nothing is stored and there is no
+  migration: it is computed on each request from seven columns.
+
 - **Dutch on the dashboard.** The second translation, covering the same ground
   as Portuguese: the sign-in and first-run setup screen, and the language
   setting. A browser set to Dutch (`nl`, also `nl-BE`) gets it on its own, and
