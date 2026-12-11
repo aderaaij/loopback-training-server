@@ -101,6 +101,23 @@ async def test_today_is_the_athletes_not_this_process_clock(monkeypatch):
     assert await client.get_missed_workouts() == []
 
 
+async def test_an_account_without_a_zone_keeps_the_local_clock(monkeypatch):
+    """With no zone set the server's `today` is UTC's. The coach counted by
+    this process's own date before the setting existed (a container with `TZ`
+    set), and goes on doing so until the athlete sets a zone."""
+
+    async def _fake(method, path, **kwargs):
+        if path == "/api/me/timezone":
+            return {"timezone": None, "updatedAt": None, "today": _day(1).isoformat()}
+        return [_inventory_item(_day(0))] if path.endswith("/inventory") else []
+
+    monkeypatch.setattr(client, "_request", _fake)
+    assert await client.athlete_today() == date.today()
+    # Planned for today by this process's clock: not missed, although the
+    # server's `today` is a day further on.
+    assert await client.get_missed_workouts() == []
+
+
 async def test_a_server_without_the_setting_falls_back_to_the_local_clock(monkeypatch):
     async def _refused(method, path, **kwargs):
         raise RuntimeError("Training API returned 405 for GET /api/me/timezone")

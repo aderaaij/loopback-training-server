@@ -303,16 +303,22 @@ class TrainingClient:
     async def athlete_today(self) -> date:
         """Today's date where the athlete lives.
 
-        The server works it out from the zone on their account (UTC when none
-        is set). This process's own clock is the server's, which in New York
-        is already tomorrow from the early evening on. A server from before
-        the setting does not answer, and then the local clock is all there is.
+        With a zone on their account, the server works it out from that zone.
+        This process's own clock is the server's, which for an athlete in New
+        York on a UTC server is already tomorrow from the early evening on.
+
+        With no zone set, the answer is this process's own date, as it was
+        before the setting existed, so a server whose container has `TZ` set
+        goes on counting by it. A server from before the setting does not
+        answer, and then the local clock is all there is too.
         """
         try:
             answer = await self._request("GET", "/api/me/timezone")
-            return date.fromisoformat(answer["today"])
+            if answer.get("timezone"):
+                return date.fromisoformat(answer["today"])
         except Exception:
-            return date.today()
+            pass
+        return date.today()
 
     async def get_missed_workouts(self) -> list | dict:
         """Get past-due incomplete workouts not yet checked in for their current day."""

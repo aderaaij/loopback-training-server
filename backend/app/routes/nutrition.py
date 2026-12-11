@@ -8,7 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.auth import CurrentUser
 from app.data_consent import ACTIVITY, BODY, NUTRITION, CurrentConsent
 from app.database import DbSession
-from app.local_day import athlete_zone, workout_day
+from app.local_day import athlete_zone, workout_day, zone
 from app.models.health_metrics import DailyHealthMetrics
 from app.models.nutrition import NUTRIENT_COLUMNS, UPSERT_COLUMNS, DailyNutrition
 from app.models.workout import Workout
@@ -153,7 +153,15 @@ def nutrition_summary(
         tz = parse_timezone(timezone) if timezone else athlete_zone(user)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    end = end_date or datetime.now(tz).date()
+    if end_date:
+        end = end_date
+    elif timezone or zone(user.timezone):
+        end = datetime.now(tz).date()
+    else:
+        # No zone asked for and none on the account: the server's own date,
+        # as before the setting existed (a container with `TZ` set counts by
+        # it).
+        end = date.today()
     if end < start_date:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="end_date must not precede start_date"

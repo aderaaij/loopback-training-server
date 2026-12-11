@@ -112,6 +112,17 @@ def test_only_real_zone_names_are_zones():
         assert zone(junk) is None
 
 
+def test_the_older_names_a_browser_still_reports_are_zones():
+    # Chrome reports India as Asia/Calcutta and Ukraine as Europe/Kiev, and a
+    # workout recorded years ago carries the name of its day. Debian keeps
+    # these spellings out of its zone database (they are in tzdata-legacy), so
+    # in the image they are only known through the `tzdata` dependency. On a
+    # Mac the system knows them anyway, so this only fails where it matters.
+    for name in ("Asia/Calcutta", "Europe/Kiev", "Asia/Saigon", "Asia/Katmandu",
+                 "America/Buenos_Aires", "America/Godthab", "Asia/Rangoon", "US/Pacific"):
+        assert zone(name) is not None, name
+
+
 def test_a_workout_is_read_where_it_was_recorded_and_else_where_the_athlete_lives():
     start = datetime(2026, 6, 15, 0, 30, tzinfo=timezone.utc)
     assert workout_day(start, "America/New_York", UTC) == date(2026, 6, 14)
