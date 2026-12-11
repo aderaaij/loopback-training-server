@@ -23,7 +23,11 @@ export interface Block {
 const BULLET = /^\s*- +/
 // `**bold**` before `*italic*`; neither spans a line, and an italic needs
 // text right inside its stars so "5 * 3" and a lone star stay as written.
-const INLINE = /\*\*([^*\n]+?)\*\*|\*([^*\s](?:[^*\n]*?[^*\s])?)\*/g
+// A star with a letter or a digit on its outer side is not an italic's
+// either: "4*1 km and then 3*2 km" would otherwise lose both stars and read
+// "41 km and then 32 km".
+const INLINE =
+  /\*\*([^*\n]+?)\*\*|(?<![\p{L}\p{N}])\*([^*\s](?:[^*\n]*?[^*\s])?)\*(?![\p{L}\p{N}])/gu
 
 export function parseInline(line: string): Span[] {
   const spans: Span[] = []

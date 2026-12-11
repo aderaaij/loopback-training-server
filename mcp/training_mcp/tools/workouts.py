@@ -283,8 +283,8 @@ async def save_workout_analysis(
     the run already has one (get_workout_context returns it as `analysis`),
     write the new text as a whole, folding in what still holds from the old
     one. Do not append "Update:" notes, and do not put a passing remark in
-    the place of a fuller analysis. You cannot remove an analysis; the
-    athlete can, in the app and the dashboard.
+    the place of a fuller analysis. There is no tool for removing an
+    analysis; the athlete can, in the app and the dashboard.
 
     Without a conversation (an assistant running on a schedule):
     get_recent_runs rows carry `has_analysis`, so recent runs that have none
@@ -307,6 +307,8 @@ async def save_workout_analysis(
             paragraphs separated by an empty line, **bold**, *italic*, and
             bullet lines starting with "- ". No headings, tables, links or
             images: the app shows anything else as the characters you typed.
+            A star means bold or italic and nothing else: write repeats as
+            "4 × 1 km" or "4 x 1 km", never "4*1 km".
         headline: Optional. A few words that sum the run up, shown above the
             text: "Even tempo, strong finish". No formatting, 140 characters
             at most.
