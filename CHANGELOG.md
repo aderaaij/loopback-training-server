@@ -10,6 +10,16 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Changed
+
+- **Dutch covers the time zone setting and the nutrition averages.** The texts
+  of **Settings → Calendar → Time zone** and the counted lines under the Health
+  screen's nutrition charts came in 0.1.43 in English only. The training load
+  card now says "training" for a workout, as the phone app and the workout's
+  page do; it said "workout".
+
 ## [0.1.43] — 2026-12-11
 
 ### Added

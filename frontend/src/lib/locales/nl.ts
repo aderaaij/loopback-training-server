@@ -58,11 +58,19 @@ export const nl: Catalog = {
     // screens/Workouts.tsx (the mark for an analysis only, so far)
     'Has an analysis from your coach': 'Met een analyse van je coach',
 
-    // screens/Settings.tsx (the language picker only, so far)
+    // screens/Settings.tsx (the language picker and the time zone, so far)
     Language: 'Taal',
     'Dashboard language': 'Taal van het dashboard',
     'kept in this browser · the phone app follows iOS': 'bewaard in deze browser · de app op je telefoon volgt iOS',
     Automatic: 'Automatisch',
+    'Time zone': 'Tijdzone',
+    'where you live · decides which day a session or a workout is on':
+      'waar je woont · bepaalt op welke dag een sessie of training valt',
+    'not set · days are counted in UTC': 'niet ingesteld · dagen worden geteld in UTC',
+    'could not be saved · the server may not know this zone':
+      'kon niet worden opgeslagen · mogelijk kent de server deze zone niet',
+    'Use {zone}': 'Gebruik {zone}',
+    'Not set (UTC)': 'Niet ingesteld (UTC)',
 
     // components/BestEfforts.tsx
     'Best efforts': 'Beste prestaties',
@@ -82,7 +90,7 @@ export const nl: Catalog = {
 
     // components/TrainingLoadCard.tsx
     // "Belasting" for load, as Dutch trainers say "trainingsbelasting";
-    // "workout" stays English, as in the phone app.
+    // "training" for a workout, as in the phone app and on the workout's page.
     'Training load · per week': 'Trainingsbelasting · per week',
     'The last 7 days were about {percent}% more load than your usual week.':
       'De laatste 7 dagen gaven ongeveer {percent}% meer belasting dan je gebruikelijke week.',
@@ -91,7 +99,7 @@ export const nl: Catalog = {
     'The last 7 days were about the same load as your usual week.':
       'De laatste 7 dagen gaven ongeveer dezelfde belasting als je gebruikelijke week.',
     'The last 7 days cannot be compared with a usual week: no workout in the four weeks before them has an effort score.':
-      'De laatste 7 dagen zijn niet te vergelijken met een gebruikelijke week: geen enkele workout in de vier weken ervoor heeft een inspanningsscore.',
+      'De laatste 7 dagen zijn niet te vergelijken met een gebruikelijke week: geen enkele training in de vier weken ervoor heeft een inspanningsscore.',
     '{recent} from {from} to {to} · {usual} in an average week of the {days} days before':
       '{recent} van {from} tot en met {to} · {usual} in een gemiddelde week van de {days} dagen ervoor',
     'Training load per week for the last {weeks} weeks': 'Trainingsbelasting per week over de laatste {weeks} weken',
@@ -100,14 +108,14 @@ export const nl: Catalog = {
     Load: 'Belasting',
     Time: 'Tijd',
     'No effort score': 'Geen inspanningsscore',
-    'Days without a workout': 'Dagen zonder workout',
+    'Days without a workout': 'Dagen zonder training',
     'No workouts yet. Once they arrive from the phone, each week’s load shows here.':
-      'Nog geen workouts. Zodra ze vanaf je telefoon binnenkomen, zie je hier de belasting per week.',
-    'No workouts in the last {weeks} weeks.': 'Geen workouts in de laatste {weeks} weken.',
+      'Nog geen trainingen. Zodra ze vanaf je telefoon binnenkomen, zie je hier de belasting per week.',
+    'No workouts in the last {weeks} weeks.': 'Geen trainingen in de laatste {weeks} weken.',
     'None of the workouts in these weeks has an effort score, so there is no load to draw.':
-      'Geen van de workouts in deze weken heeft een inspanningsscore, dus er is geen belasting om te tonen.',
+      'Geen van de trainingen in deze weken heeft een inspanningsscore, dus er is geen belasting om te tonen.',
     'Load is a workout’s effort (1 to 10) times its minutes, added up per week. It shows how much you did against what you are used to. It is not a risk score and does not predict injury.':
-      'Belasting is de inspanning van een workout (1 tot 10) maal het aantal minuten, opgeteld per week. Je ziet hoeveel je deed tegenover wat je gewend bent. Het is geen risicoscore en voorspelt geen blessures.',
+      'Belasting is de inspanning van een training (1 tot 10) maal het aantal minuten, opgeteld per week. Je ziet hoeveel je deed tegenover wat je gewend bent. Het is geen risicoscore en voorspelt geen blessures.',
     Running: 'Hardlopen',
     Walking: 'Wandelen',
     Cycling: 'Fietsen',
@@ -120,6 +128,21 @@ export const nl: Catalog = {
     Other: 'Overig',
   },
   plurals: {
+    // components/NutritionCards.tsx (the counted lines only, so far)
+    '{total}g total per day on average over {n} logged day · most recent {shown} shown': {
+      one: 'gemiddeld {total}g per dag in totaal over {n} gelogde dag · de laatste {shown} getoond',
+      other: 'gemiddeld {total}g per dag in totaal over {n} gelogde dagen · de laatste {shown} getoond',
+    },
+    '{total}g total per day on average · {n} day shown': {
+      one: 'gemiddeld {total}g per dag in totaal · {n} dag getoond',
+      other: 'gemiddeld {total}g per dag in totaal · {n} dagen getoond',
+    },
+    'The bars are the most recent {shown} of {n} logged day in this range; the average is over all of them.': {
+      one: 'De balken zijn de laatste {shown} van {n} gelogde dag in deze periode; het gemiddelde is berekend over alle dagen.',
+      other:
+        'De balken zijn de laatste {shown} van {n} gelogde dagen in deze periode; het gemiddelde is berekend over alle dagen.',
+    },
+    // components/BestEfforts.tsx
     '{n} run without GPS splits is not counted.': {
       one: '{n} run zonder tussentijden telt niet mee.',
       other: '{n} runs zonder tussentijden tellen niet mee.',
@@ -132,8 +155,8 @@ export const nl: Catalog = {
           'Nog te weinig geschiedenis om de laatste 7 dagen met een gebruikelijke week te vergelijken: daar zijn vier weken voor nodig, en er zijn nu {n} dagen.',
       },
     '{n} workout in these weeks has no effort score and is not in the load ({time}).': {
-      one: '{n} workout in deze weken heeft geen inspanningsscore en telt niet mee in de belasting ({time}).',
-      other: '{n} workouts in deze weken hebben geen inspanningsscore en tellen niet mee in de belasting ({time}).',
+      one: '{n} training in deze weken heeft geen inspanningsscore en telt niet mee in de belasting ({time}).',
+      other: '{n} trainingen in deze weken hebben geen inspanningsscore en tellen niet mee in de belasting ({time}).',
     },
   },
 }
