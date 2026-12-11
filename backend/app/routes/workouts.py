@@ -2,7 +2,8 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import func, select
+from sqlalchemy import bindparam, func, select, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import undefer
 
 from app.auth import CurrentUser
@@ -106,7 +107,18 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
         existing.heart_rate_after_1min = payload.heart_rate_after_1min
         existing.heart_rate_after_2min = payload.heart_rate_after_2min
         existing.vo2_max = payload.vo2_max
-        existing.data = payload.data
+        # `data` is deferred, so there is no old value here to hold the new
+        # one against, and assigning the attribute would write the samples on
+        # every upload, changed or not. The phone sends a run twice and a
+        # reinstall sends them all, so the database compares instead and
+        # writes only samples that differ. `updated_at` moves with them.
+        new_data = bindparam("new_data", payload.data, type_=JSONB)
+        db.execute(
+            update(Workout)
+            .where(Workout.id == existing.id, Workout.data.is_distinct_from(new_data))
+            .values(data=new_data)
+            .execution_options(synchronize_session=False)
+        )
         # shoe_id and shoe_confirmed are left alone: the app re-uploads
         # workouts, and that must not undo a pair the athlete picked or took
         # off, nor forget that they did. plan_deviation likewise: it comes in

@@ -181,11 +181,50 @@ def test_a_second_upload_replaces_the_samples_without_reading_the_old_ones(clien
     assert second["data"] == samples(120.0)
     # Read once, after the write, for the answer (which carries the workout
     # whole, as it always has).
-    assert len(reading_samples(statements)) == 1
-    assert statements.index(reading_samples(statements)[0]) > max(
+    fetched = [s for s in reading_samples(statements) if s.lstrip().upper().startswith("SELECT")]
+    assert len(fetched) == 1
+    assert statements.index(fetched[0]) > max(
         i for i, s in enumerate(statements) if s.lstrip().startswith("UPDATE workout ")
     )
     assert client_a.get(f"/api/workouts/{first['id']}").json()["data"] == samples(120.0)
+    assert second["updated_at"] > first["updated_at"]
+
+
+def test_an_unchanged_second_upload_writes_nothing(client_a):
+    """The phone sends every run a second time, and a reinstall sends them
+    all again. With the old samples not loaded there is nothing here to
+    compare the new ones with, so the database does it: the same samples are
+    not written again and the workout keeps its `updated_at`."""
+    first = upload(client_a, NOW - timedelta(hours=3), bpm=150.0)
+    again = upload(client_a, NOW - timedelta(hours=3), workout_id=first["id"], bpm=150.0)
+
+    assert again["updated_at"] == first["updated_at"]
+    assert again["data"] == samples(150.0)
+
+
+def test_a_second_upload_that_changes_a_column_keeps_the_samples_unwritten(client_a, statements):
+    """The usual second upload adds the recovery heart rate and leaves the
+    samples as they were: the column changes, the samples stay."""
+    started = NOW - timedelta(hours=4)
+    first = upload(client_a, started, bpm=150.0)
+    body = {
+        "id": first["id"],
+        "activityType": "running",
+        "startDate": iso(started),
+        "endDate": iso(started + timedelta(minutes=40)),
+        "duration": 2400,
+        "totalDistance": 7000,
+        "heartRateAfter1Min": 131.0,
+        **samples(150.0),
+    }
+    statements.clear()
+    r = client_a.post("/api/workouts", json=body)
+    assert r.status_code == 201, r.text
+    assert r.json()["heart_rate_after_1min"] == 131.0
+    assert r.json()["data"] == samples(150.0)
+    # The column's own UPDATE does not carry the samples.
+    column_updates = [s for s in statements if s.lstrip().startswith("UPDATE workout ") and "heart_rate_after_1min" in s]
+    assert len(column_updates) == 1 and "data=" not in column_updates[0]
 
 
 def test_another_athletes_workout_is_still_not_found(client_a, client_b):
