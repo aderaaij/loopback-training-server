@@ -6,7 +6,15 @@ import { usePageHeader } from '../components/PageHeader'
 import { ConfirmDialog, ErrorNote, Loading, Modal, SectionLabel } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { clientLabel, fmtDayYear, relTime } from '../lib/format'
-import { useChangePassword, useLiveness, useMe, useMintToken, useRevokeToken } from '../lib/queries'
+import {
+  useChangePassword,
+  useLiveness,
+  useMe,
+  useMintToken,
+  useRevokeToken,
+  useSetTimezone,
+  useTimezone,
+} from '../lib/queries'
 import type { ApiTokenInfo } from '../lib/types'
 import {
   LANGUAGE_CHOICES,
@@ -45,6 +53,64 @@ function PreferenceToggle<T extends string>({
           {labels[v]}
         </button>
       ))}
+    </div>
+  )
+}
+
+/**
+ * The zone the athlete's days are counted in. Not a display preference: the
+ * server decides with it which day a planned session, a workout that names no
+ * zone of its own and "today" belong to, for the phone and the coach as well.
+ * Unset reads as UTC, which is what every install did before the setting, so
+ * nothing is chosen for anyone; the browser's own zone is only offered.
+ */
+function TimezoneCard() {
+  const { data } = useTimezone()
+  const save = useSetTimezone()
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const current = data?.timezone ?? null
+  const listed = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : []
+  // The browser's list can lack its own zone or the stored one (an alias).
+  const zones = [...new Set([...(current ? [current] : []), here, ...listed])]
+
+  return (
+    <div className="profile-card">
+      <div style={{ flex: 1, minWidth: 160 }}>
+        <div className="display" style={{ fontSize: 16, fontWeight: 600 }}>
+          {t('Time zone')}
+        </div>
+        <div className="mono-meta" style={{ marginTop: 3 }}>
+          {save.isError
+            ? t('could not be saved · the server may not know this zone')
+            : current
+              ? t('where you live · decides which day a session or a workout is on')
+              : t('not set · days are counted in UTC')}
+        </div>
+      </div>
+      {data && !current && (
+        <button
+          className="btn-ghost"
+          style={{ padding: '9px 16px', fontSize: 13 }}
+          disabled={save.isPending}
+          onClick={() => save.mutate(here)}
+        >
+          {t('Use {zone}', { zone: here })}
+        </button>
+      )}
+      <select
+        className="tz-select"
+        aria-label={t('Time zone')}
+        value={current ?? ''}
+        disabled={!data || save.isPending}
+        onChange={(e) => save.mutate(e.target.value || null)}
+      >
+        <option value="">{t('Not set (UTC)')}</option>
+        {zones.map((zone) => (
+          <option key={zone} value={zone}>
+            {zone}
+          </option>
+        ))}
+      </select>
     </div>
   )
 }
@@ -340,6 +406,7 @@ export function Settings() {
         </div>
         <PreferenceToggle values={WEEK_STARTS} labels={WEEK_START_LABELS} value={weekStart} onChange={setWeekStart} />
       </div>
+      {isAthlete && <TimezoneCard />}
 
       <div style={{ marginBottom: 12 }}>
         <SectionLabel>{t('Language')}</SectionLabel>

@@ -619,7 +619,9 @@ def test_summary_endpoint_exposes_expenditure(client_a):
 
 def test_summary_endpoint_excludes_today_from_expenditure(client_a):
     """Today's row is mid-day by construction; it must not drag the average."""
-    today = date.today()
+    # The server's today for an account with no zone, which is UTC's: not
+    # this machine's, which is a day ahead or behind for part of every day.
+    today = datetime.now(timezone.utc).date()
     client_a.post(METRICS, json={"metrics": [
         {"date": today.isoformat(), "active_energy_burned": 90, "basal_energy_burned": 200},
     ]})

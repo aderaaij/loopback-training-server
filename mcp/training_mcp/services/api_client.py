@@ -300,13 +300,28 @@ class TrainingClient:
             params["action"] = action
         return await self._request("GET", "/api/workouts/feedback", params=params)
 
+    async def athlete_today(self) -> date:
+        """Today's date where the athlete lives.
+
+        The server works it out from the zone on their account (UTC when none
+        is set). This process's own clock is the server's, which in New York
+        is already tomorrow from the early evening on. A server from before
+        the setting does not answer, and then the local clock is all there is.
+        """
+        try:
+            answer = await self._request("GET", "/api/me/timezone")
+            return date.fromisoformat(answer["today"])
+        except Exception:
+            return date.today()
+
     async def get_missed_workouts(self) -> list | dict:
         """Get past-due incomplete workouts not yet checked in for their current day."""
         # Fetch inventory and feedback, compute the difference
         inventory = await self._request("GET", "/api/workouts/inventory")
         feedback = await self._request("GET", "/api/workouts/feedback", params={"limit": 100})
 
-        today = date.today()
+        # The inventory's days are the phone's calendar days.
+        today = await self.athlete_today()
         # The backend keeps one entry per workout (the latest check-in).
         feedback_by_workout: dict[str, dict] = {}
         if isinstance(feedback, list):

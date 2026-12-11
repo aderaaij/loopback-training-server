@@ -83,3 +83,27 @@ async def test_moved_run_on_stale_inventory_day_is_settled(backend):
 async def test_run_moved_ahead_of_time_is_not_due_yet(backend):
     backend([_inventory_item(_day(1))], [_feedback("move", _day(0), new_date=_day(1))])
     assert await client.get_missed_workouts() == []
+
+
+async def test_today_is_the_athletes_not_this_process_clock(monkeypatch):
+    """The server says what day it is where the athlete lives. A run on the
+    watch for that day is not missed, although this process, on UTC, may
+    already be a day ahead."""
+    athlete_today = _day(-1)
+
+    async def _fake(method, path, **kwargs):
+        if path == "/api/me/timezone":
+            return {"timezone": "America/New_York", "updatedAt": None, "today": athlete_today.isoformat()}
+        return [_inventory_item(athlete_today)] if path.endswith("/inventory") else []
+
+    monkeypatch.setattr(client, "_request", _fake)
+    assert await client.athlete_today() == athlete_today
+    assert await client.get_missed_workouts() == []
+
+
+async def test_a_server_without_the_setting_falls_back_to_the_local_clock(monkeypatch):
+    async def _refused(method, path, **kwargs):
+        raise RuntimeError("Training API returned 405 for GET /api/me/timezone")
+
+    monkeypatch.setattr(client, "_request", _refused)
+    assert await client.athlete_today() == date.today()

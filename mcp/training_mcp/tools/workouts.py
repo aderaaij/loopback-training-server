@@ -39,12 +39,21 @@ async def get_recent_runs(
 
     Returns:
         List of workout objects with fields: id, activity_type, start_date, end_date,
+        local_date, time_zone,
         duration, total_distance, total_energy_burned, source, plan_workout_id,
         shoe_id, shoe_confirmed, effort_score, estimated_effort_score,
         end_heart_rate, heart_rate_after_1min, heart_rate_after_2min, vo2_max,
         plan_deviation, created_at.
 
-        - plan_deviation: set when the run did not match the planned session
+        - local_date: the calendar day the workout was done on, as the athlete
+      counts days. start_date and end_date are instants in UTC, and their
+      date is another day for an evening run in the Americas or a morning
+      run in Asia and Oceania: name the day from local_date.
+    - time_zone: the IANA zone the workout was recorded in, when the
+      recording says (Apple Watch workouts do); null otherwise, and
+      local_date then follows the athlete's own zone.
+
+    - plan_deviation: set when the run did not match the planned session
           it counts for (plan_workout_id), otherwise null. The athlete's
           phone compares the run with the session as the watch ran it, and
           asks them why. Keys:
@@ -375,6 +384,9 @@ async def get_training_summary(
     Returns:
         List of summary objects, each with: period, activity_type, count,
         total_distance, total_duration, avg_distance, avg_duration, total_energy_burned.
+        `period` is the first day of the week (Monday), month or year, and
+        a workout counts in the period its local_date falls in (see
+        get_recent_runs), so the weeks are the athlete's own.
     """
     try:
         return await client.get_workout_summary(

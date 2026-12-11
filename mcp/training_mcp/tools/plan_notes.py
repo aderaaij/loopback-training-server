@@ -63,6 +63,12 @@ async def get_plan_context(
           - units_hint: how to talk and author workouts for this athlete's
             units. Follow it: an athlete on miles should never be handed
             kilometers.
+          - timezone: the IANA zone the athlete lives in, or null when none
+            is set (days are then counted in UTC)
+          - today: today's date where the athlete is. Use it, not your own
+            idea of the date, for "today", "this week" and "yesterday".
+          - timezone_hint: how to read timestamps and write a session's
+            scheduled time for this athlete. Follow it.
           - setbacks: the athlete's open illnesses and injuries, plus those
             that ended in the last three weeks (kind, severity, startDate,
             endDate, days, checkins, and for open ones `recovery`: whether

@@ -28,6 +28,7 @@ import type {
   PlanNoteContext,
   PlanScheduleResponse,
   PlanValidateResponse,
+  TimezoneSetting,
   QueueItem,
   SystemStatus,
   TimedSample,
@@ -45,6 +46,24 @@ export function useMe() {
   return useQuery({
     queryKey: ['me'],
     queryFn: () => api.get<MeResponse>('/api/auth/me'),
+  })
+}
+
+export function useTimezone(enabled = true) {
+  return useQuery({
+    queryKey: ['timezone'],
+    queryFn: () => api.get<TimezoneSetting>('/api/me/timezone'),
+    enabled,
+  })
+}
+
+export function useSetTimezone() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (timezone: string | null) => api.put<TimezoneSetting>('/api/me/timezone', { timezone }),
+    // The server works out every day from this, so anything already fetched
+    // (calendar, plan progress, summaries) may now sit on other days.
+    onSuccess: () => qc.invalidateQueries(),
   })
 }
 
