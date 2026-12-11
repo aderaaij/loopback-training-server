@@ -12,6 +12,11 @@ dependencies = [
     "uvicorn>=0.34",
     "argon2-cffi>=23.1",
     "slowapi>=0.1.9",
+    # Time zone names the operating system no longer ships. Debian moved the
+    # older spellings (Asia/Calcutta, Europe/Kiev, US/Pacific) out of its
+    # zone database, and browsers and stored workouts still use them. Python
+    # looks a name up here when the system does not have it.
+    "tzdata>=2025.2",
     # The coach MCP, mounted in-process at /mcp (app/mcp_mount.py).
     "training-mcp",
 ]

@@ -33,13 +33,16 @@ uv sync --locked --no-install-project --extra test --python 3.13
 .venv/bin/python -m pytest -q
 ```
 
-**Frontend** — `build` runs the typecheck and the production build.
+**Frontend** — `build` runs the typecheck and the production build; `test`
+runs the tests of the helpers in `src/lib` with Node's own test runner, so it
+needs Node 22.18 or newer and nothing installed beyond `npm ci`.
 
 ```bash
 cd frontend
 npm ci
 npm run build
 npm run lint
+npm test
 ```
 
 CI on a first-time contributor's pull request waits for the maintainer to

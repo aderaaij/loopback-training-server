@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.auth import CurrentUser
 from app.data_consent import ACTIVITY, BODY, NUTRITION, CurrentConsent
 from app.database import DbSession
+from app.local_day import athlete_zone, workout_day, zone
 from app.models.health_metrics import DailyHealthMetrics
 from app.models.nutrition import NUTRIENT_COLUMNS, UPSERT_COLUMNS, DailyNutrition
 from app.models.workout import Workout
@@ -136,7 +137,8 @@ def nutrition_summary(
     period: str = Query(default="week", pattern="^(week|month)$"),
     timezone: str | None = Query(
         default=None,
-        description="IANA zone used to attribute workouts to a day (default UTC). "
+        description="IANA zone used to attribute workouts to a day, for a workout that does not "
+        "carry its own (default: the athlete's zone, or UTC when none is set). "
         "Nutrition and weight are already keyed by local date.",
     ),
 ):
@@ -147,15 +149,23 @@ def nutrition_summary(
     the caller having to align three series by hand.
     """
     consent.require(NUTRITION)
-    end = end_date or date.today()
+    try:
+        tz = parse_timezone(timezone) if timezone else athlete_zone(user)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    if end_date:
+        end = end_date
+    elif timezone or zone(user.timezone):
+        end = datetime.now(tz).date()
+    else:
+        # No zone asked for and none on the account: the server's own date,
+        # as before the setting existed (a container with `TZ` set counts by
+        # it).
+        end = date.today()
     if end < start_date:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="end_date must not precede start_date"
         )
-    try:
-        tz = parse_timezone(timezone) if timezone else dt_timezone.utc
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     nutrition_rows = db.scalars(
         select(DailyNutrition).where(
@@ -211,6 +221,7 @@ def nutrition_summary(
     workout_rows = db.execute(
         select(
             Workout.start_date,
+            Workout.time_zone,
             Workout.total_distance,
             Workout.duration,
             Workout.total_energy_burned,
@@ -222,7 +233,9 @@ def nutrition_summary(
     ).all()
     loads = [
         WorkoutLoad(
-            day=r.start_date.astimezone(tz).date(),
+            # In the zone the workout was recorded in when it says, like
+            # everywhere else; `tz` is for the ones that do not.
+            day=workout_day(r.start_date, r.time_zone, tz),
             distance_m=r.total_distance,
             duration_s=r.duration,
             energy_kcal=r.total_energy_burned,

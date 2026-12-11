@@ -53,6 +53,15 @@ export interface MeResponse {
   tokens: ApiTokenInfo[]
 }
 
+/** `/api/me/timezone` (camelCase). The zone the athlete's days are counted
+ *  in, as an IANA name; null = never set, which the server reads as UTC. */
+export interface TimezoneSetting {
+  timezone: string | null
+  updatedAt: string | null
+  /** Today's date in that zone. */
+  today: string
+}
+
 export interface ChangePasswordResponse {
   revokedTokens: number
 }
@@ -189,6 +198,18 @@ export interface WorkoutListItem {
   estimated_effort_score: number | null
   /** Set when the run did not match the session it counts for. */
   plan_deviation?: PlanDeviation | null
+  /** The coach's analysis of this workout was saved; its text is in the context. */
+  has_analysis?: boolean
+  created_at: string
+  updated_at: string
+}
+
+/** What the coach concluded about one workout, written to the athlete.
+ *  Plain text or light Markdown (lib/lightMarkdown.ts). `created_at` is when
+ *  the first one was saved, `updated_at` when the text last changed. */
+export interface WorkoutAnalysis {
+  headline: string | null
+  summary: string
   created_at: string
   updated_at: string
 }
@@ -226,6 +247,8 @@ export interface WorkoutContext {
   plan: WorkoutContextPlan | null
   feedback: WorkoutContextFeedback | null
   plan_deviation?: PlanDeviation | null
+  /** Null until the coach saves one; there for an unplanned run too. */
+  analysis?: WorkoutAnalysis | null
 }
 
 export interface WorkoutContextQueueItem {
@@ -307,6 +330,94 @@ export interface BestEfforts {
   recent_runs: number
   recent_runs_with_splits: number
   efforts: BestEffortDistance[]
+}
+
+// ── training load (GET /api/workouts/load; how it is worked out is in
+//    backend/app/training_load.py) ──
+
+/** `load` is effort (1–10) × minutes over the workouts that have an effort
+ *  score; `minutes` and `workouts` count every workout, scored or not. */
+export interface LoadTally {
+  load: number
+  minutes: number
+  workouts: number
+  unscored_workouts: number
+  unscored_minutes: number
+}
+
+export interface ActivityLoad extends LoadTally {
+  activity_type: string
+}
+
+export interface LoadTotals extends LoadTally {
+  scored_workouts: number
+  rated_workouts: number
+  estimated_workouts: number
+  by_activity: ActivityLoad[]
+}
+
+export interface DailyLoad {
+  date: string
+  load: number
+  minutes: number
+  workouts: number
+  unscored_workouts: number
+  /** null for an activity done that day without a score */
+  load_by_activity: Record<string, number | null>
+}
+
+export interface WeeklyLoad extends LoadTally {
+  week_start: string
+  week_end: string
+  days: number
+  /** false for the week today falls in */
+  complete: boolean
+  days_without_workout: number
+  by_activity: ActivityLoad[]
+}
+
+export interface LoadWindow extends LoadTally {
+  start_date: string
+  end_date: string
+  days: number
+  days_without_workout: number
+}
+
+export interface LoadBaseline extends LoadWindow {
+  load_per_week: number
+  minutes_per_week: number
+}
+
+export interface ActivityComparison {
+  activity_type: string
+  recent_load: number
+  baseline_load_per_week: number
+  ratio: number | null
+  recent_minutes: number
+  baseline_minutes_per_week: number
+}
+
+export interface LoadComparison {
+  status: 'ok' | 'not_enough_history' | 'no_baseline'
+  history_days: number
+  /** the last seven complete days */
+  recent: LoadWindow
+  /** the 28 days before those, which `recent` is not part of */
+  baseline: LoadBaseline | null
+  ratio: number | null
+  change_percent: number | null
+  by_activity: ActivityComparison[]
+}
+
+export interface TrainingLoad {
+  start_date: string
+  end_date: string
+  timezone: string
+  totals: LoadTotals
+  comparison: LoadComparison
+  /** newest first */
+  weekly: WeeklyLoad[]
+  daily: DailyLoad[] | null
 }
 
 /** Element of data.splits (HealthKit composition; fields may be absent). */

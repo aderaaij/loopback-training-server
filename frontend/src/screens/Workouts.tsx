@@ -1,4 +1,4 @@
-import { PersonSimpleRun } from '@phosphor-icons/react'
+import { Brain, PersonSimpleRun } from '@phosphor-icons/react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BestEffortsCard } from '../components/BestEfforts'
@@ -6,6 +6,7 @@ import { usePageHeader } from '../components/PageHeader'
 import { EmptyState, ErrorNote, Loading } from '../components/ui'
 import { ACTIVITY_FILTERS, activityMeta, effortColor, sourceMeta } from '../lib/activity'
 import { fmtDay, fmtDistance, fmtDuration, fmtKcal, fmtPaceWithUnit } from '../lib/format'
+import { t } from '../lib/language'
 import { useInfiniteWorkouts, useWorkoutSummary } from '../lib/queries'
 import { useUnits } from '../lib/units'
 import '../styles/workouts.css'
@@ -119,6 +120,16 @@ export function Workouts() {
                     <meta.icon size={19} />
                   </span>
                   <span className="wo-name">{meta.label}</span>
+                  {w.has_analysis && (
+                    <span
+                      className="wo-analysis"
+                      role="img"
+                      title={t('Has an analysis from your coach')}
+                      aria-label={t('Has an analysis from your coach')}
+                    >
+                      <Brain size={15} />
+                    </span>
+                  )}
                 </span>
                 <span className="wo-cell">{fmtDay(w.start_date)}</span>
                 <span className="wo-cell hide-sm">{fmtDuration(w.duration)}</span>

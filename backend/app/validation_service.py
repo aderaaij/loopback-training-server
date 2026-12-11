@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 
+from app.local_day import athlete_zone, day_in, today_for, workout_day
 from app.models.plan import SCHEDULED_STATUSES, Plan
 from app.models.queue import WorkoutQueue
 from app.models.user import User
@@ -29,14 +30,20 @@ HISTORY_WEEKS = 12
 
 
 def run_validation(db, user: User, plan: Plan | None = None) -> tuple[list[dict], list[dict]]:
-    """Validate the user's upcoming schedule. Returns (warnings, week summaries)."""
-    today = datetime.now(timezone.utc).date()
+    """Validate the user's upcoming schedule. Returns (warnings, week summaries).
+
+    Weeks are the athlete's: a run is counted on its own day and a planned
+    session on the day it falls on where the athlete lives (app/local_day.py).
+    """
+    tz = athlete_zone(user)
+    today = today_for(user)
     activity = plan.activity_type if plan else "running"
 
+    # Only the columns the check reads: a run's row carries its samples.
     history = [
-        HistoryRun(date=w.start_date.date(), distance_m=w.total_distance, duration_s=w.duration)
-        for w in db.scalars(
-            select(Workout).where(
+        HistoryRun(date=workout_day(start, recorded_in, tz), distance_m=distance, duration_s=duration)
+        for start, recorded_in, distance, duration in db.execute(
+            select(Workout.start_date, Workout.time_zone, Workout.total_distance, Workout.duration).where(
                 Workout.user_id == user.id,
                 Workout.activity_type == activity,
                 Workout.start_date >= datetime.now(timezone.utc) - timedelta(weeks=HISTORY_WEEKS),
@@ -47,7 +54,7 @@ def run_validation(db, user: User, plan: Plan | None = None) -> tuple[list[dict]
 
     planned = [
         session_from_composition(
-            item.workout_data, item.scheduled_date.date(), item.title, easy_speed
+            item.workout_data, day_in(item.scheduled_date, tz), item.title, easy_speed
         )
         for item in db.scalars(
             select(WorkoutQueue).where(
@@ -57,7 +64,7 @@ def run_validation(db, user: User, plan: Plan | None = None) -> tuple[list[dict]
                 WorkoutQueue.scheduled_date.is_not(None),
             )
         )
-        if item.scheduled_date.date() >= today
+        if day_in(item.scheduled_date, tz) >= today
     ]
 
     strength_dates = set()

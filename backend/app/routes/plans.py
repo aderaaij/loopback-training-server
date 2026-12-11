@@ -1,11 +1,12 @@
 import uuid
-from datetime import date, datetime, time, timezone
+from datetime import date
 
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 
 from app.auth import CurrentUser
 from app.database import DbSession
+from app.local_day import athlete_zone, day_in, instants_around, today_for, workout_day
 from app.models.plan import SCHEDULED_STATUSES, Plan
 from app.models.plan_note import PlanNote
 from app.models.queue import WorkoutQueue
@@ -39,7 +40,8 @@ def _progress_by_plan(db: DbSession, user: User, plans: list[Plan]) -> dict[uuid
     plus, for plans carrying a recurring schedule, the scheduled strength
     sessions — completed when a strength workout landed on the session's date
     (the same date-matching the calendar's `completed` flag uses), skipped
-    when the date passed unmatched, remaining otherwise."""
+    when the date passed unmatched, remaining otherwise. A workout's date is
+    its own day and "passed" is by the athlete's today (app/local_day.py)."""
     if not plans:
         return {}
     rows = db.execute(
@@ -61,18 +63,20 @@ def _progress_by_plan(db: DbSession, user: User, plans: list[Plan]) -> dict[uuid
     sessions_by_plan = {p.id: resolve_sessions((p.metadata_ or {}).get("schedule")) for p in plans}
     dates = [s["date"] for sessions in sessions_by_plan.values() for s in sessions]
     if dates:
+        lo, hi = instants_around(min(dates), max(dates))
+        tz = athlete_zone(user)
         done_dates = {
-            start.date()
-            for start in db.scalars(
-                select(Workout.start_date).where(
+            workout_day(start, recorded_in, tz)
+            for start, recorded_in in db.execute(
+                select(Workout.start_date, Workout.time_zone).where(
                     Workout.user_id == user.id,
                     Workout.activity_type == STRENGTH_ACTIVITY,
-                    Workout.start_date >= datetime.combine(min(dates), time.min, tzinfo=timezone.utc),
-                    Workout.start_date <= datetime.combine(max(dates), time.max, tzinfo=timezone.utc),
+                    Workout.start_date >= lo,
+                    Workout.start_date < hi,
                 )
             )
         }
-        today = datetime.now(timezone.utc).date()
+        today = today_for(user)
         for plan_id, sessions in sessions_by_plan.items():
             for s in sessions:
                 p = out.setdefault(plan_id, PlanProgress())
@@ -120,20 +124,20 @@ def _runs_by_date(db: DbSession, user: User, dates: list) -> dict:
     strength session could collide with."""
     if not dates:
         return {}
-    lo = datetime.combine(min(dates), time.min, tzinfo=timezone.utc)
-    hi = datetime.combine(max(dates), time.max, tzinfo=timezone.utc)
+    lo, hi = instants_around(min(dates), max(dates))
     rows = db.scalars(
         select(WorkoutQueue).where(
             WorkoutQueue.user_id == user.id,
             WorkoutQueue.status != "skipped",  # a skipped run no longer occupies its day
             WorkoutQueue.scheduled_date.is_not(None),
             WorkoutQueue.scheduled_date >= lo,
-            WorkoutQueue.scheduled_date <= hi,
+            WorkoutQueue.scheduled_date < hi,
         )
     ).all()
+    tz = athlete_zone(user)
     out: dict = {}
     for r in rows:
-        out.setdefault(r.scheduled_date.date(), []).append(r.title)
+        out.setdefault(day_in(r.scheduled_date, tz), []).append(r.title)
     return out
 
 
@@ -185,7 +189,7 @@ def create_plan(payload: PlanCreate, db: DbSession, user: CurrentUser):
     db.commit()
     db.refresh(plan)
     return _plan_read(plan, _progress_by_plan(db, user, [plan]).get(plan.id, PlanProgress()),
-                      datetime.now(timezone.utc).date())
+                      today_for(user))
 
 
 @router.get("", response_model=list[PlanRead])
@@ -204,7 +208,7 @@ def list_plans(
 
     plans = db.scalars(q).all()
     progress = _progress_by_plan(db, user, plans)
-    today = datetime.now(timezone.utc).date()
+    today = today_for(user)
     return [_plan_read(p, progress.get(p.id, PlanProgress()), today) for p in plans]
 
 
@@ -212,7 +216,7 @@ def list_plans(
 def get_plan(plan_id: uuid.UUID, db: DbSession, user: CurrentUser):
     plan = get_owned(db, Plan, plan_id, user)
     progress = _progress_by_plan(db, user, [plan])
-    return _plan_read(plan, progress.get(plan.id, PlanProgress()), datetime.now(timezone.utc).date())
+    return _plan_read(plan, progress.get(plan.id, PlanProgress()), today_for(user))
 
 
 @router.patch("/{plan_id}", response_model=PlanRead)
@@ -237,7 +241,7 @@ def update_plan(plan_id: uuid.UUID, payload: PlanUpdate, db: DbSession, user: Cu
     db.commit()
     db.refresh(plan)
     return _plan_read(plan, _progress_by_plan(db, user, [plan]).get(plan.id, PlanProgress()),
-                      datetime.now(timezone.utc).date())
+                      today_for(user))
 
 
 @router.post("/{plan_id}/complete", response_model=PlanCompleteResponse)
@@ -252,7 +256,7 @@ def complete_plan(plan_id: uuid.UUID, payload: PlanCompleteRequest, db: DbSessio
     if plan.status != "active":
         raise HTTPException(status_code=400, detail="Only an active plan can be completed")
 
-    today = datetime.now(timezone.utc).date()
+    today = today_for(user)
     completion: dict = {"completed_on": today.isoformat()}
     if payload.rating is not None:
         completion["rating"] = payload.rating

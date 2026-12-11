@@ -29,10 +29,12 @@ import type {
   PlanNoteContext,
   PlanScheduleResponse,
   PlanValidateResponse,
+  TimezoneSetting,
   QueueItem,
   SystemStatus,
   TimedSample,
   TokenScope,
+  TrainingLoad,
   WorkoutContext,
   WorkoutListItem,
   WorkoutRead,
@@ -46,6 +48,24 @@ export function useMe() {
   return useQuery({
     queryKey: ['me'],
     queryFn: () => api.get<MeResponse>('/api/auth/me'),
+  })
+}
+
+export function useTimezone(enabled = true) {
+  return useQuery({
+    queryKey: ['timezone'],
+    queryFn: () => api.get<TimezoneSetting>('/api/me/timezone'),
+    enabled,
+  })
+}
+
+export function useSetTimezone() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (timezone: string | null) => api.put<TimezoneSetting>('/api/me/timezone', { timezone }),
+    // The server works out every day from this, so anything already fetched
+    // (calendar, plan progress, summaries) may now sit on other days.
+    onSuccess: () => qc.invalidateQueries(),
   })
 }
 
@@ -373,6 +393,21 @@ export function useWorkoutContext(id: string | undefined) {
   })
 }
 
+/** Takes the coach's analysis off a workout. The athlete's to do; the coach
+ *  only writes and replaces one. */
+export function useRemoveWorkoutAnalysis() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/api/workouts/${id}/analysis`),
+    onSuccess: (_data, id) => {
+      // The context holds the text, the rows the mark that there is one.
+      qc.invalidateQueries({ queryKey: ['workout', id] })
+      qc.invalidateQueries({ queryKey: ['workouts'] })
+      qc.invalidateQueries({ queryKey: ['workouts-infinite'] })
+    },
+  })
+}
+
 export function useWorkoutSplits(id: string | undefined) {
   return useQuery({
     queryKey: ['workout', id, 'splits'],
@@ -401,6 +436,22 @@ export function useBestEfforts(days: number) {
   return useQuery({
     queryKey: ['workouts', 'best-efforts', days],
     queryFn: () => api.get<BestEfforts>('/api/workouts/best-efforts', { days }),
+  })
+}
+
+/** Training load per week, and the last 7 days against the usual week. */
+export function useTrainingLoad(weeks = 12) {
+  return useQuery({
+    // Under 'workouts', so deleting a workout refetches it too.
+    queryKey: ['workouts', 'load', weeks],
+    queryFn: () =>
+      api.get<TrainingLoad>('/api/workouts/load', {
+        weeks,
+        // The chart needs weeks, not days: leave the daily series out.
+        daily: false,
+        // A workout belongs to the athlete's local day, not the UTC one.
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }),
   })
 }
 

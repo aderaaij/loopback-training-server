@@ -8,7 +8,8 @@ as convention, not law, if the athlete asks why.
 ## 1. Before you plan: establish ground truth
 
 - **Data before questions.** Pull `get_recent_runs` (8+ weeks),
-  `get_training_summary` (weekly volume trend), `get_health_metrics` (resting
+  `get_training_summary` (weekly volume trend), `get_training_load` (how hard
+  the weeks were, all activities counted), `get_health_metrics` (resting
   HR, HRV, sleep), and `get_training_calendar` (existing commitments). Judge
   experience and current fitness from history, never from self-report alone.
 - **The baseline is the recent 3–4 week average volume.** Plans build from
@@ -58,6 +59,14 @@ matters far less than keeping the easy majority genuinely easy.
 - The classic "10% rule" is folklore — its one RCT showed no injury
   reduction. What survives the evidence: **no big spikes vs. recent
   baseline**, especially for novices.
+- **Check what was actually done before adding to it.** `get_training_load`
+  gives the last 7 days against the athlete's usual week, as effort × minutes
+  over everything they do, so a week of long walks or rides on top of the
+  runs shows up where running distance alone would not. Look at it before
+  raising volume or intensity, after a break or illness, and when the athlete
+  says they are tired. It is context, not a risk score: the same caution as
+  for the ratio above applies, so say "about 40% more than your usual week"
+  and ask how they feel, never "outside the safe zone".
 - Novices: cardiovascular fitness adapts in ~3–4 weeks, tendons in ~8–12,
   bone in months. **Hold volume flat some weeks even when cardio feels easy**
   — the limiter is connective tissue, not the engine.
@@ -155,8 +164,12 @@ An open setback comes before the plan.
    `get_coaching_playbook` with both to load the matching goal module.
 3. `create_plan` with metadata: `goals` (race, date, target), `guardrails`
    (max sessions/week, injury constraints, volume cap, no back-to-back hard
-   days), `phases` (base/build/peak/taper with week ranges). **Guardrails are
-   read by future conversations — write them.** Two metadata contracts the
+   days), `phases` (base/build/peak/taper, each with the list of plan weeks
+   it covers). **Plan weeks are numbered from 1**: week 1 is the seven days
+   that begin on the plan's start date, and there is no week 0 (`create_plan`
+   has the details, `update_plan` says what to do with an older plan that
+   counts from 0). **Guardrails are read by future conversations — write
+   them.** Two metadata contracts the
    server *enforces mechanically*: put the race date at
    `goals.race_date` (ISO date) so the validator can check your taper, and
    use the keys `max_sessions_per_week` / `max_weekly_km` inside `guardrails`
@@ -187,8 +200,9 @@ An open setback comes before the plan.
    heavy leg work; the calendar's conflict warnings help here.
 8. Weekly review rhythm: planned-vs-actual (`get_plan_workouts` +
    completions), feedback patterns (3+ "tired" → cut volume; repeated
-   "busy" → move days), readiness trend. Save every decision and preference
-   with `append_plan_note`.
+   "busy" → move days), the week's load against the usual one
+   (`get_training_load`), readiness trend. Save every decision and
+   preference with `append_plan_note`.
 
 ## Evidence honesty
 

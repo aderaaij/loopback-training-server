@@ -37,13 +37,29 @@ async def create_plan(
         end_date: Plan end date (YYYY-MM-DD), or null if open-ended.
         description: High-level what and why.
         metadata: Flexible JSON object for goals, guardrails, phases,
-            athlete context, etc. No required keys. Example:
+            athlete context, etc. No required keys. Example, for a plan of
+            eight weeks:
             {
                 "goals": [{"type": "weekly_volume", "target": 32, "unit": "km", "by_week": 8}],
                 "guardrails": ["Miss a run: don't make it up"],
-                "phases": [{"name": "Base", "weeks": [1, 2], "volume_target_km": 18}],
+                "phases": [
+                    {"name": "Base", "weeks": [1, 2, 3], "volume_target_km": 18},
+                    {"name": "Build", "weeks": [4, 5, 6, 7], "volume_target_km": 28},
+                    {"name": "Consolidate", "weeks": [8], "volume_target_km": 32}
+                ],
                 "athlete_context": {"fitness_level": "Detrained"}
             }
+            Week numbers are 1-based: week 1 is the plan's first week, the
+            seven days that begin on start_date, and week 2 is the seven
+            days after those. There is no week 0, also not for a short
+            first week. This goes for a phase's `weeks` (a list of every
+            week the phase covers) and for a goal's `by_week` (8 above is
+            the plan's eighth and last week). The app and the dashboard
+            count a plan's weeks from start_date, not from Monday: a plan
+            that starts on a Thursday has weeks from Thursday to
+            Wednesday. For plan weeks that are calendar weeks, put
+            start_date on the first day of the athlete's week (the first
+            session may come later in that week).
         status: Defaults to "active" — the block being run right now. Pass
             "upcoming" for a plan built ahead of its start date: it stays out
             of "which plan am I on" answers, while its sessions still appear
@@ -98,6 +114,12 @@ async def get_plan(plan_id: str) -> dict | list:
           queue runs empty). Nothing auto-completes;
           if true, offer the athlete a wrap-up (complete_plan on the dashboard
           or update_plan status="completed").
+
+        Week numbers in metadata (a phase's `weeks`, a goal's `by_week`)
+        are 1-based: week 1 is the seven days that begin on start_date
+        (see create_plan). The exception is an older plan with a week 0 in
+        its phases: that plan counts from 0, so each of its week numbers
+        is one lower, and its week 0 is the first week.
     """
     try:
         return await client.get_plan(plan_id)
@@ -170,6 +192,13 @@ async def update_plan(
             update_plan(status="active").
         description: Updated description.
         metadata: Replacement metadata object (replaces entire metadata, not merged).
+            Week numbers in it (a phase's `weeks`, a goal's `by_week`) are
+            1-based, as create_plan describes: week 1 begins on the plan's
+            start_date. An older plan may count from 0 instead; it has a
+            week 0 in its phases, and get_plan says how to read it. The
+            app shows such a plan correctly, so keep the numbering the
+            plan already has when you send its metadata back: do not
+            renumber it unasked, and never mix the two in one plan.
         end_date: New end date (YYYY-MM-DD).
 
     Returns:
@@ -463,8 +492,11 @@ async def validate_plan(plan_id: str) -> dict | list:
     Returns:
         {plan_id, warnings[], weeks[]} — warnings have {code, severity,
         message, week, data, estimated}; weeks summarize each planned week
-        (planned_km, actual_km, total_km, run_days, hard_days, longest_km,
-        baseline_km, ratio).
+        (week_start, planned_km, actual_km, total_km, run_days, hard_days,
+        longest_km, baseline_km, ratio). `week` and `week_start` are the
+        Monday (YYYY-MM-DD) of a calendar week, Monday to Sunday; `week`
+        is null on a warning about no one week. They are not the plan's
+        week numbers, which count from its start_date (see create_plan).
     """
     try:
         return await client.validate_plan(plan_id)
@@ -489,6 +521,8 @@ async def get_training_calendar(
     Args:
         date_from: Window start (YYYY-MM-DD). Defaults to today.
         date_to: Window end (YYYY-MM-DD). Defaults to today + 28 days.
+            Days are the athlete's: a run is on the date its scheduled
+            time falls on where they live (get_plan_context: timezone).
 
     Returns:
         {from, to, entries[]} where each entry has: date, kind ("run" or

@@ -168,8 +168,18 @@ class TrainingClient:
         return await self._request("GET", f"/api/workouts/{workout_id}", params=params)
 
     async def get_workout_context(self, workout_id: str) -> list | dict:
-        """Get plan linkage context (queue item, plan, feedback) for a workout."""
+        """Get plan linkage context (queue item, plan, feedback) for a workout,
+        and the analysis saved for it."""
         return await self._request("GET", f"/api/workouts/{workout_id}/context")
+
+    async def save_workout_analysis(
+        self, workout_id: str, summary: str, headline: str | None = None
+    ) -> list | dict:
+        """Save the coach's analysis of a workout, replacing an earlier one."""
+        body: dict[str, Any] = {"summary": summary}
+        if headline:
+            body["headline"] = headline
+        return await self._request("PUT", f"/api/workouts/{workout_id}/analysis", json=body)
 
     async def delete_workout(self, workout_id: str) -> dict:
         """Delete a workout by ID."""
@@ -227,6 +237,25 @@ class TrainingClient:
         if start_before:
             params["start_before"] = start_before
         return await self._request("GET", "/api/workouts/best-efforts", params=params)
+
+    async def get_training_load(
+        self,
+        weeks: int | None = None,
+        end_date: str | None = None,
+        timezone: str | None = None,
+        daily: bool = True,
+    ) -> list | dict:
+        """Training load per day and week, and the last week against the usual one."""
+        params: dict[str, Any] = {}
+        if weeks is not None:
+            params["weeks"] = weeks
+        if end_date:
+            params["end_date"] = end_date
+        if timezone:
+            params["timezone"] = timezone
+        if not daily:
+            params["daily"] = "false"
+        return await self._request("GET", "/api/workouts/load", params=params)
 
     async def get_pending_queue(self) -> list | dict:
         """Get pending queue items."""
@@ -320,13 +349,34 @@ class TrainingClient:
             params["action"] = action
         return await self._request("GET", "/api/workouts/feedback", params=params)
 
+    async def athlete_today(self) -> date:
+        """Today's date where the athlete lives.
+
+        With a zone on their account, the server works it out from that zone.
+        This process's own clock is the server's, which for an athlete in New
+        York on a UTC server is already tomorrow from the early evening on.
+
+        With no zone set, the answer is this process's own date, as it was
+        before the setting existed, so a server whose container has `TZ` set
+        goes on counting by it. A server from before the setting does not
+        answer, and then the local clock is all there is too.
+        """
+        try:
+            answer = await self._request("GET", "/api/me/timezone")
+            if answer.get("timezone"):
+                return date.fromisoformat(answer["today"])
+        except Exception:
+            pass
+        return date.today()
+
     async def get_missed_workouts(self) -> list | dict:
         """Get past-due incomplete workouts not yet checked in for their current day."""
         # Fetch inventory and feedback, compute the difference
         inventory = await self._request("GET", "/api/workouts/inventory")
         feedback = await self._request("GET", "/api/workouts/feedback", params={"limit": 100})
 
-        today = date.today()
+        # The inventory's days are the phone's calendar days.
+        today = await self.athlete_today()
         # The backend keeps one entry per workout (the latest check-in).
         feedback_by_workout: dict[str, dict] = {}
         if isinstance(feedback, list):
