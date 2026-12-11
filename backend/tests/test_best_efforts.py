@@ -105,6 +105,33 @@ def test_splits_without_dates_fall_back_on_their_duration():
     assert efforts["5k"].started_at is None
 
 
+def test_one_split_without_a_clock_time_leaves_the_rest_on_the_clock():
+    # Five kilometres with ten minutes paused in the third, then a last
+    # sliver of a split that starts and ends in the same instant.
+    splits = make_splits([300, 300, 900, 300, 300], paused={2: 600})
+    end = splits[-1]["endDate"]
+    splits.append({"index": 6, "distance": 20.0, "duration": 5.0, "startDate": end, "endDate": end})
+    efforts = run_efforts(splits)
+    # 35:00 on the clock, pause included: not the 25:00 the moving times add
+    # up to.
+    assert efforts["5k"].time == 2100
+    assert efforts["1k"].time == 300
+
+
+def test_a_split_without_dates_ends_the_stretch_in_a_run_that_has_them():
+    splits = make_splits([330, 300, 290, 280, 285, 295, 340])
+    for key in ("startDate", "endDate"):
+        del splits[3][key]
+    efforts = run_efforts(splits)
+    # Three kilometres on either side of it: no five in one piece.
+    assert "5k" not in efforts
+    # The fastest kilometre left is the fifth, and it starts when its split
+    # says it does, with nothing lost for the split that has no time.
+    assert efforts["1k"].time == 285
+    assert efforts["1k"].start_distance == 4000
+    assert efforts["1k"].started_at == datetime(2026, 10, 2, 6, 20, 0, tzinfo=timezone.utc)
+
+
 def test_splits_are_brought_in_line_with_the_recorded_distance():
     # The route adds up to 9.95 km where the watch recorded 10.05 km.
     splits = make_splits([300] * 9 + [285], metres=[1000] * 9 + [950])
@@ -370,3 +397,29 @@ def test_a_runs_splits_are_read_once_and_again_when_it_changes(client_a, monkeyp
     post_run(client_a, [290] * 5, workout_id=run)
     assert by_distance(client_a)["5k"]["all_time"]["time"] == 1450.0
     assert len(read) == 3
+
+
+def test_a_window_no_calendar_reaches_answers_400(client_a):
+    r = client_a.get(URL, params={"start_before": "0001-01-02T00:00:00Z"})
+    assert r.status_code == 400, r.text
+    # With its own start the same end is a window like any other.
+    r = client_a.get(URL, params={"start_before": "0001-01-02T00:00:00Z", "start_after": "0001-01-01T00:00:00Z"})
+    assert r.status_code == 200, r.text
+
+
+def test_a_run_deleted_while_the_efforts_are_read_is_left_out(client_a, monkeypatch):
+    gone = post_run(client_a, [280] * 5)
+    post_run(client_a, [310] * 5, days_ago=3)
+    real = workouts_routes._held_by_each_run
+
+    def without_the_deleted_run(db, rows):
+        held = real(db, rows)
+        held.pop(uuid.UUID(gone))
+        return held
+
+    monkeypatch.setattr(workouts_routes, "_held_by_each_run", without_the_deleted_run)
+    r = client_a.get(URL)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["runs"], body["runs_with_splits"]) == (1, 1)
+    assert {e["distance"]: e for e in body["efforts"]}["5k"]["all_time"]["time"] == 1550.0

@@ -361,18 +361,25 @@ def training_load(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="start_date must not be after end_date or today"
         )
-    start = week_start(start_date) if start_date is not None else default_start(end, weeks)
-    if (end - start).days >= MAX_WEEKS * 7:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=f"The window may span at most {MAX_WEEKS} weeks"
-        )
+    try:
+        start = week_start(start_date) if start_date is not None else default_start(end, weeks)
+        if (end - start).days >= MAX_WEEKS * 7:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail=f"The window may span at most {MAX_WEEKS} weeks"
+            )
 
-    # A day wider on each side than the local days asked for: a workout's
-    # local day can be the neighbour of its UTC day. summarize() drops what
-    # still falls outside.
-    first_needed = earliest_day_needed(start, end, today)
-    win_start = datetime.combine(first_needed - timedelta(days=1), time.min, tzinfo=timezone.utc)
-    win_end = datetime.combine(end + timedelta(days=2), time.min, tzinfo=timezone.utc)
+        # A day wider on each side than the local days asked for: a workout's
+        # local day can be the neighbour of its UTC day. summarize() drops what
+        # still falls outside.
+        first_needed = earliest_day_needed(start, end, today)
+        win_start = datetime.combine(first_needed - timedelta(days=1), time.min, tzinfo=timezone.utc)
+        win_end = datetime.combine(end + timedelta(days=2), time.min, tzinfo=timezone.utc)
+    except OverflowError as exc:
+        # The window and its baseline reach back from the dates asked for,
+        # and a date in the first weeks of year 1 leaves no room for that.
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="start_date or end_date is too far back"
+        ) from exc
     rows = db.execute(
         select(
             Workout.start_date,
@@ -472,7 +479,16 @@ def best_efforts(
     holds none.
     """
     until = _utc(start_before) if start_before is not None else None
-    since = _utc(start_after) if start_after is not None else (until or datetime.now(timezone.utc)) - timedelta(days=days)
+    try:
+        since = (
+            _utc(start_after)
+            if start_after is not None
+            else (until or datetime.now(timezone.utc)) - timedelta(days=days)
+        )
+    except OverflowError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="start_before is too far back for a window of that many days"
+        ) from exc
 
     rows = db.execute(
         select(
@@ -488,6 +504,8 @@ def best_efforts(
         .order_by(Workout.start_date, Workout.id)
     ).all()
     held = _held_by_each_run(db, rows)
+    # A run deleted since the rows were read has no splits to read any more.
+    rows = [row for row in rows if row.id in held]
 
     def in_window(row) -> bool:
         return row.start_date >= since and (until is None or row.start_date <= until)

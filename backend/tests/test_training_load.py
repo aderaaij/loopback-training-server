@@ -565,6 +565,26 @@ def test_days_are_counted_as_on_the_calendar(client_a):
     assert [w["load"] for w in asked["weekly"]] == [0.0, 150.0]
 
 
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"end_date": "0001-01-05"},
+        {"end_date": "0001-03-01"},
+        {"start_date": "0001-01-01", "end_date": "0001-01-03"},
+        {"end_date": "0001-01-01", "weeks": 1},
+    ],
+)
+def test_a_date_too_far_back_for_its_window_answers_400(client_a, params):
+    r = client_a.get(LOAD, params=params)
+    assert r.status_code == 400, r.text
+
+
+def test_the_earliest_window_that_fits_is_answered(client_a):
+    # Year 2 has room behind it for the weeks and for the baseline.
+    body = load(client_a, end_date="0002-06-30", weeks=4)
+    assert body["totals"]["workouts"] == 0
+
+
 def test_a_workout_without_a_duration_is_timed_by_the_clock(client_a):
     start = datetime(2026, 10, 13, 7, 0, tzinfo=timezone.utc)
     r = client_a.post(
