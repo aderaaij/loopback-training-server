@@ -19,7 +19,7 @@ The way down drops both columns. Nothing is lost by that: the zone of a
 workout is still in its metadata.
 
 Revision ID: e06ffa4b174d
-Revises: e4f5a6b7c8d9
+Revises: c4a1e8b2d6f3
 Create Date: 2026-12-10 12:00:00.000000
 
 """
@@ -32,7 +32,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'e06ffa4b174d'
-down_revision: Union[str, None] = 'e4f5a6b7c8d9'
+down_revision: Union[str, None] = 'c4a1e8b2d6f3'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
