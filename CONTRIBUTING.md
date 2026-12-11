@@ -67,7 +67,8 @@ approve the run, so don't worry if no checks appear straight away.
 - **Dashboard text goes through `t()`.** Write it in English and wrap it:
   `t('Daily steps')`, `t('Last synced {when}', { when })`, and
   `tn('{n} workout', '{n} workouts', n)` for counted text (all from
-  `frontend/src/lib/language.ts`). The English text is the key, so there is no
+  `frontend/src/lib/language.ts`). A sentence with an element inside it stays
+  one text: `tx('Use <b>Connect</b> instead', { b: (text) => <strong>{text}</strong> })`. The English text is the key, so there is no
   catalog to edit for a feature; translations in
   `frontend/src/lib/locales/` catch up separately, and `npm run i18n` (in
   `frontend/`) lists what they are missing. Call `t()` while rendering, not at

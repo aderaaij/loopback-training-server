@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react'
-import { type Catalog, type Params, pickLanguage, translate, translatePlural } from './i18n'
+import { Fragment, type ReactNode, createElement, useSyncExternalStore } from 'react'
+import { type Catalog, type Params, pickLanguage, translate, translateParts, translatePlural } from './i18n'
 import { nl } from './locales/nl'
 import { ptPT } from './locales/pt-PT'
 
@@ -130,4 +130,20 @@ export function t(text: string, params?: Params, context?: string): string {
 /** Counted text: `tn('{n} workout', '{n} workouts', n)`. */
 export function tn(one: string, other: string, n: number, params?: Params): string {
   return translatePlural(CATALOGS[language], LOCALES[language], one, other, n, params)
+}
+
+/**
+ * A sentence with an element inside it, kept whole so a translation can move
+ * the words around the element:
+ * `tx('Use <b>Connect</b> instead', { b: (text) => <strong>{text}</strong> })`.
+ */
+export function tx(
+  text: string,
+  tags: Record<string, (text: string) => ReactNode>,
+  params?: Params,
+  context?: string,
+): ReactNode {
+  return translateParts(CATALOGS[language], text, params, context).map((part, i) =>
+    createElement(Fragment, { key: i }, typeof part === 'string' ? part : (tags[part.tag]?.(part.text) ?? part.text)),
+  )
 }

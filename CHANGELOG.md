@@ -108,6 +108,11 @@ System screen.
   setting. A browser set to Dutch (`nl`, also `nl-BE`) gets it on its own, and
   **Settings → Language** offers it by name. The names of weekdays and months
   follow ("WO 9 DEC"), and numbers take a comma ("8,10 km").
+- **Settings and the sidebar in Portuguese.** Settings with its dialogs (new
+  token, revoke, change password, log out), the sidebar and the read-only
+  banner go through the translation layer and are translated to Portuguese.
+  For contributors: `tx()` takes a sentence with an element inside it, such as
+  bold text, so a translation can move the words around it.
 
 ### Changed
 
