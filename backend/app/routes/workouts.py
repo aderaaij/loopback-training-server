@@ -10,6 +10,7 @@ from sqlalchemy.orm import undefer
 from app.auth import CurrentUser
 from app.data_consent import BODY, ConsentScope, CurrentConsent
 from app.database import DbSession
+from app import local_day
 from app.local_day import athlete_zone, period_start, workout_day
 from app.models.feedback import WorkoutFeedback
 from app.models.plan import Plan
@@ -315,7 +316,8 @@ def training_load(
     timezone_name: str | None = Query(
         default=None,
         alias="timezone",
-        description="IANA zone that decides which day a workout belongs to and what today is (default UTC).",
+        description="IANA zone that decides what today is and which day a workout belongs to when it "
+        "does not carry its own (default: the athlete's zone, or UTC when none is set).",
     ),
     daily: bool = Query(default=True, description="false leaves the day-by-day series out."),
 ):
@@ -329,18 +331,22 @@ def training_load(
     The window runs to `end_date` (today when omitted, and never later) and
     starts on a Monday: `start_date` is moved back to the Monday of its week,
     so every week in the answer but the last is a whole one. Computed on each
-    call from six columns of the workouts in the window; nothing is stored
+    call from seven columns of the workouts in the window; nothing is stored
     and no workout's `data` is read.
 
     Everything here is training data, which a coach always sees, so the
     answer is the same for the athlete and for a coach token.
+
+    Days are counted as everywhere else (app/local_day.py): a workout in the
+    zone it was recorded in, a workout that names none and today in the
+    athlete's zone. `timezone` stands in for the athlete's zone when given.
     """
     try:
-        tz = parse_timezone(timezone_name) if timezone_name else timezone.utc
+        tz = parse_timezone(timezone_name) if timezone_name else athlete_zone(user)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
-    today = datetime.now(tz).date()
+    today = local_day.now().astimezone(tz).date()
     end = min(end_date or today, today)
     if start_date is not None and start_date > end:
         raise HTTPException(
@@ -361,6 +367,7 @@ def training_load(
     rows = db.execute(
         select(
             Workout.start_date,
+            Workout.time_zone,
             Workout.end_date,
             Workout.activity_type,
             Workout.duration,
@@ -377,7 +384,7 @@ def training_load(
         effort, rated = pick_effort(row.effort_score, row.estimated_effort_score)
         workouts.append(
             LoadWorkout(
-                day=row.start_date.astimezone(tz).date(),
+                day=workout_day(row.start_date, row.time_zone, tz),
                 activity_type=row.activity_type,
                 minutes=minutes_of(row.duration, row.start_date, row.end_date),
                 effort=effort,
@@ -387,11 +394,16 @@ def training_load(
 
     # How long the athlete has been recording at all, which decides whether
     # there is a baseline to compare the last week with.
-    first = db.scalar(select(func.min(Workout.start_date)).where(Workout.user_id == user.id))
-    first_day = first.astimezone(tz).date() if first is not None else None
+    first = db.execute(
+        select(Workout.start_date, Workout.time_zone)
+        .where(Workout.user_id == user.id)
+        .order_by(Workout.start_date)
+        .limit(1)
+    ).first()
+    first_day = workout_day(first.start_date, first.time_zone, tz) if first is not None else None
 
     return {
-        "timezone": timezone_name or "UTC",
+        "timezone": timezone_name or user.timezone or "UTC",
         **summarize(workouts, start, end, today, first_day, daily=daily),
     }
 

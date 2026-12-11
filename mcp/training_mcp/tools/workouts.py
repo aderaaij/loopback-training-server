@@ -526,15 +526,18 @@ async def get_training_load(
         to Apple Health (Hevy strength, Strava, a stretching app) usually
         have none. So read load and minutes together: a week with a lot of
         unscored time was not a light week.
-      - A workout belongs to the day it started on in `timezone`. Weeks run
-        Monday to Sunday.
+      - A workout belongs to the day it started on where it was recorded.
+        One that names no zone, and today, follow the athlete's zone. Weeks
+        run Monday to Sunday.
 
     Args:
         weeks: Calendar weeks to return, ending with the week of end_date
                (default 8, max 53).
         end_date: Last day (YYYY-MM-DD). Defaults to today.
-        timezone: IANA zone (e.g. "Europe/Amsterdam") that decides which day
-                  a workout belongs to and what today is; defaults to UTC.
+        timezone: Leave this out: days then follow the zone on the athlete's
+                  account (UTC when they set none). Give an IANA zone (e.g.
+                  "Europe/Amsterdam") only to count today, and workouts that
+                  name no zone, somewhere else.
         include_daily: False leaves the day-by-day series out, for a long
                        window where the weeks are enough.
 

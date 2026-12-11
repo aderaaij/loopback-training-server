@@ -537,6 +537,34 @@ def test_the_timezone_decides_which_day_and_week_a_workout_is_in(client_a):
     assert next(d for d in local["daily"] if d["load"])["date"] == "2026-10-12"
 
 
+def test_days_are_counted_as_on_the_calendar(client_a):
+    """The same rule as everywhere else (app/local_day.py): a workout in the
+    zone it was recorded in, one that names none in the athlete's zone."""
+    window = {"start_date": "2026-10-05", "end_date": "2026-10-18"}
+    # Sunday 22:30 UTC, recorded in New York: Sunday evening there.
+    upload(client_a, date(2026, 10, 11), "22:30", minutes=30, estimatedEffortScore=4, timeZone="America/New_York")
+    # The same moment from an app that names no zone.
+    upload(client_a, date(2026, 10, 11), "22:30", minutes=10, estimatedEffortScore=3)
+
+    # No zone on the account, none asked for: the zone-less one is on UTC's
+    # Sunday, and so is the New York one, on its own Sunday.
+    assert [w["load"] for w in load(client_a, **window)["weekly"]] == [0.0, 150.0]
+
+    # The athlete lives in Amsterdam, where that moment is Monday 00:30. The
+    # zone-less workout moves to Monday; the one recorded in New York stays.
+    r = client_a.put("/api/me/timezone", json={"timezone": "Europe/Amsterdam"})
+    assert r.status_code == 200, r.text
+    home = load(client_a, **window)
+    assert home["timezone"] == "Europe/Amsterdam"
+    assert [w["load"] for w in home["weekly"]] == [30.0, 120.0]
+
+    # A zone asked for stands in for the athlete's, and never for the
+    # workout's own.
+    asked = load(client_a, timezone="UTC", **window)
+    assert asked["timezone"] == "UTC"
+    assert [w["load"] for w in asked["weekly"]] == [0.0, 150.0]
+
+
 def test_a_workout_without_a_duration_is_timed_by_the_clock(client_a):
     start = datetime(2026, 10, 13, 7, 0, tzinfo=timezone.utc)
     r = client_a.post(

@@ -30,7 +30,7 @@ System screen.
   usual week"), not a risk score: there is no safe zone and no threshold, the
   tool tells the coach not to speak of one, and under four weeks of history
   there is no comparison at all. Nothing is stored and there is no
-  migration: it is computed on each request from six columns.
+  migration: it is computed on each request from seven columns.
 
 - **Dutch on the dashboard.** The second translation, covering the same ground
   as Portuguese: the sign-in and first-run setup screen, and the language

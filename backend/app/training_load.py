@@ -7,7 +7,7 @@ of distance; nothing described what was done, and distance says nothing about
 a ride, a gym session or how hard a run was.
 
 Pure: plain values in, plain values out, no database. The route
-(`GET /api/workouts/load`) reads six columns of the workouts in the window
+(`GET /api/workouts/load`) reads seven columns of the workouts in the window
 and hands them over. Nothing is stored, so there is nothing to migrate and
 nothing to go stale when a workout is uploaded again or deleted.
 
@@ -32,9 +32,10 @@ how many workouts and how many minutes it could not score, per activity, and
 minutes are always counted, scored or not. A week of gym work therefore
 shows as time without load rather than as a quiet week.
 
-**A workout belongs to the local day it started on**, in the timezone the
-caller names, like the nutrition summary. Weeks start on Monday, as they do
-in plan validation and on the Health screen.
+**A workout belongs to the local day it started on**, counted as everywhere
+else (app/local_day.py): in the zone it was recorded in, or else in the
+athlete's, which a caller may name. Weeks start on Monday, as they do in
+plan validation and on the Health screen.
 
 **The comparison keeps its two windows apart.** `recent` is the last seven
 complete days, `baseline` the 28 days before those, and the ratio is the
