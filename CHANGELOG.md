@@ -20,11 +20,34 @@ System screen.
   **Settings → Language** offers it by name. The names of weekdays and months
   follow ("WO 9 DEC"), and numbers take a comma ("8,10 km").
 
+### Changed
+
+- **The coach numbers a plan's weeks from 1.** A plan's phases and goals name
+  its weeks by number, and the coach had no rule for which number the first
+  week gets: some plans began at week 0, others at week 1, and the example in
+  `create_plan` set a goal for week 8 of a plan it gave two weeks. The plan
+  tools, the playbook and the instructions now say the same thing: week 1 is
+  the plan's first week, the seven days that begin on its start date, and
+  there is no week 0. A plan that already counts from 0 stays as it is; the
+  coach is told how to read one and not to renumber it. `validate_plan` now
+  says that the weeks in its answer are calendar weeks from Monday, not plan
+  weeks. Nothing stored changes.
+
 ### Fixed
 
 - **The language choice in Settings fits a phone screen.** With four choices the
   row was wider than its card and ran off the side of a phone. The choices now
   go onto a second row when they do not fit.
+- **The Health screen's nutrition averages follow the 1y range.** The macro
+  averages and the energy balance were worked out over the days their charts
+  draw, and the charts draw at most the 90 most recent logged days. For someone
+  who logs food on most days, 90d and 1y therefore showed the same averages.
+  They now cover every logged day in the selected range. At 1y the charts
+  still draw only the most recent days, since one bar per logged day stops
+  being readable beyond that, and say how many of the logged days that is.
+  The oldest day of a 30d or 90d range, which was left out for someone who
+  logs every day, is drawn and counted as well. Sleep, steps and the other
+  figures on the screen already followed the range.
 - **A date shows as the same day in every time zone.** The dashboard read a
   day that has no time (a plan's start and end, a calendar entry, a day on the
   Health screen, a strength session) as midnight UTC. In a browser west of

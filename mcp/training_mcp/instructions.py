@@ -122,7 +122,9 @@ _HEAD = """\
 
     Workflow for creating a training plan:
     1. Use create_plan to store the plan entity with goals, guardrails, phases, and
-       athlete context in the metadata blob. Get back the plan_id.
+       athlete context in the metadata blob. Get back the plan_id. Week numbers in
+       the metadata are 1-based: week 1 is the plan's first week, starting on its
+       start date (create_plan has the details).
     2. Use batch_create_workouts (or create_workout) with plan_id set on each workout
        to link them to the plan. Read the `validation` warnings in the response;
        fix critical ones (or get the athlete's sign-off) before calling the plan done.
