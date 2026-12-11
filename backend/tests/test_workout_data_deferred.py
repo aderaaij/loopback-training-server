@@ -120,6 +120,8 @@ def test_requests_that_return_no_samples_do_not_read_them(client_a, statements):
         ("PUT", f"/api/workouts/{run}/plan-deviation", deviation, 200),
         ("DELETE", f"/api/workouts/{run}/plan-deviation", None, 204),
         ("PUT", f"/api/workouts/{run}/shoe", {"shoeId": shoe["id"]}, 200),
+        ("PUT", f"/api/workouts/{run}/analysis", {"summary": "Even pace, strong finish."}, 200),
+        ("DELETE", f"/api/workouts/{run}/analysis", None, 204),
         # Takes the session from `run`, whose row is found and changed too.
         ("PUT", f"/api/workouts/{earlier}/plan-link", {"planWorkoutId": session["id"]}, 200),
         ("PUT", f"/api/workouts/{run}/plan-link", {"planWorkoutId": other_session["id"]}, 200),
