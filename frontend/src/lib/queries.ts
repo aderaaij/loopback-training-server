@@ -372,6 +372,21 @@ export function useWorkoutContext(id: string | undefined) {
   })
 }
 
+/** Takes the coach's analysis off a workout. The athlete's to do; the coach
+ *  only writes and replaces one. */
+export function useRemoveWorkoutAnalysis() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/api/workouts/${id}/analysis`),
+    onSuccess: (_data, id) => {
+      // The context holds the text, the rows the mark that there is one.
+      qc.invalidateQueries({ queryKey: ['workout', id] })
+      qc.invalidateQueries({ queryKey: ['workouts'] })
+      qc.invalidateQueries({ queryKey: ['workouts-infinite'] })
+    },
+  })
+}
+
 export function useWorkoutSplits(id: string | undefined) {
   return useQuery({
     queryKey: ['workout', id, 'splits'],

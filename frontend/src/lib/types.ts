@@ -189,6 +189,18 @@ export interface WorkoutListItem {
   estimated_effort_score: number | null
   /** Set when the run did not match the session it counts for. */
   plan_deviation?: PlanDeviation | null
+  /** The coach's analysis of this workout was saved; its text is in the context. */
+  has_analysis?: boolean
+  created_at: string
+  updated_at: string
+}
+
+/** What the coach concluded about one workout, written to the athlete.
+ *  Plain text or light Markdown (lib/lightMarkdown.ts). `created_at` is when
+ *  the first one was saved, `updated_at` when the text last changed. */
+export interface WorkoutAnalysis {
+  headline: string | null
+  summary: string
   created_at: string
   updated_at: string
 }
@@ -226,6 +238,8 @@ export interface WorkoutContext {
   plan: WorkoutContextPlan | null
   feedback: WorkoutContextFeedback | null
   plan_deviation?: PlanDeviation | null
+  /** Null until the coach saves one; there for an unplanned run too. */
+  analysis?: WorkoutAnalysis | null
 }
 
 export interface WorkoutContextQueueItem {
