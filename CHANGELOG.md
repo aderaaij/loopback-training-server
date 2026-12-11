@@ -10,7 +10,7 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
-## [Unreleased]
+## [0.1.43] — 2026-12-11
 
 ### Added
 
@@ -31,12 +31,22 @@ System screen.
   tool tells the coach not to speak of one, and under four weeks of history
   there is no comparison at all. Nothing is stored and there is no
   migration: it is computed on each request from seven columns.
-
-- **Dutch on the dashboard.** The second translation, covering the same ground
-  as Portuguese: the sign-in and first-run setup screen, and the language
-  setting. A browser set to Dutch (`nl`, also `nl-BE`) gets it on its own, and
-  **Settings → Language** offers it by name. The names of weekdays and months
-  follow ("WO 9 DEC"), and numbers take a comma ("8,10 km").
+- **Best efforts: your fastest 1 km, 5 km, 10 km, half marathon and marathon.**
+  The server works them out from the runs it already holds, and the Workouts
+  screen shows them in a card: the all-time best next to the best of the last
+  90 days, each with its pace, its date and a link to the run, and a "New best"
+  mark when a recent effort beat everything before it. The coach reads the same
+  numbers through a new tool, `get_best_efforts`, so it can set paces from a
+  performance that happened. `GET /api/workouts/best-efforts` is the endpoint
+  (`days`, or `start_after` and `start_before`, for the recent window;
+  `activity_type` for something other than running). What the numbers are: the
+  fastest stretch of that length inside any run, timed on the clock with pauses
+  counted, and measured along the run's kilometre splits. So a best is exact
+  for whole kilometres and slightly slow for an effort shorter than the splits
+  around it, such as a fast 400 m inside a kilometre. A run without a GPS route
+  (a treadmill run, for one) has no splits and is not counted; the card says
+  how many were left out. It is not a race result and not a prediction. Nothing
+  is stored and no table changes.
 - **The coach's analysis of a run stays on that run.** When you talk a run
   through with your assistant, what it concluded used to live in that
   conversation only. It now saves a short analysis on the run, written to you:
@@ -52,6 +62,23 @@ System screen.
   `GET /api/workouts/{id}/context`, and `has_analysis` on workout rows. The
   phone app shows it from a build that knows about it; older builds are
   unaffected. The demo seed gives two runs an analysis.
+- **A time zone on the account**, under **Settings → Calendar → Time zone** in
+  the dashboard (`GET`/`PUT /api/me/timezone`). It is where you live, and the
+  server counts your days there: which day a planned session is on, which day
+  a workout from an app that does not say where it was recorded is on (Hevy,
+  Strava, Garmin), and what "today" is for plan progress and for your coach.
+  Not set, days are counted in UTC, as they always were, so nothing changes
+  until you choose one; the dashboard offers your browser's zone. Your coach
+  is told the zone and the date there at the start of a conversation, and
+  suggests setting it when it is missing.
+- Workouts carry `local_date`, the calendar day they were done on, and
+  `time_zone`, where they were recorded when the recording says. The upload
+  takes an optional `timeZone`.
+- **Dutch on the dashboard.** The second translation, covering the same ground
+  as Portuguese: the sign-in and first-run setup screen, and the language
+  setting. A browser set to Dutch (`nl`, also `nl-BE`) gets it on its own, and
+  **Settings → Language** offers it by name. The names of weekdays and months
+  follow ("WO 9 DEC"), and numbers take a comma ("8,10 km").
 
 ### Changed
 
@@ -78,46 +105,6 @@ System screen.
   answering it went from 420 MB to 155 MB. A second upload of a run no longer
   reads the stored samples it is about to replace. The answers are the same,
   byte for byte, and nothing changes in the database.
-- **Best efforts: your fastest 1 km, 5 km, 10 km, half marathon and marathon.**
-  The server works them out from the runs it already holds, and the Workouts
-  screen shows them in a card: the all-time best next to the best of the last
-  90 days, each with its pace, its date and a link to the run, and a "New best"
-  mark when a recent effort beat everything before it. The coach reads the same
-  numbers through a new tool, `get_best_efforts`, so it can set paces from a
-  performance that happened. `GET /api/workouts/best-efforts` is the endpoint
-  (`days`, or `start_after` and `start_before`, for the recent window;
-  `activity_type` for something other than running). What the numbers are: the
-  fastest stretch of that length inside any run, timed on the clock with pauses
-  counted, and measured along the run's kilometre splits. So a best is exact
-  for whole kilometres and slightly slow for an effort shorter than the splits
-  around it, such as a fast 400 m inside a kilometre. A run without a GPS route
-  (a treadmill run, for one) has no splits and is not counted; the card says
-  how many were left out. It is not a race result and not a prediction. Nothing
-  is stored and no table changes.
-
-### Fixed
-
-- **A request the server cannot quote back gets a 422, not a 500.** A request
-  with a missing or mistyped field is answered with a 422 that quotes what was
-  sent. When that held text or numbers the answer cannot carry (half of a
-  two-part character such as an emoji, `NaN` or `Infinity`, or a body that is
-  neither JSON nor UTF-8), the answer failed while it was written and the
-  caller got "Internal Server Error", with a traceback in the server's log.
-  That was true of every route that takes a body, the sign-in included. Such
-  a request now gets the same 422 as any other, with the unreadable part
-  replaced. Every other 422 is unchanged.
-- **A time zone on the account**, under **Settings → Calendar → Time zone** in
-  the dashboard (`GET`/`PUT /api/me/timezone`). It is where you live, and the
-  server counts your days there: which day a planned session is on, which day
-  a workout from an app that does not say where it was recorded is on (Hevy,
-  Strava, Garmin), and what "today" is for plan progress and for your coach.
-  Not set, days are counted in UTC, as they always were, so nothing changes
-  until you choose one; the dashboard offers your browser's zone. Your coach
-  is told the zone and the date there at the start of a conversation, and
-  suggests setting it when it is missing.
-- Workouts carry `local_date`, the calendar day they were done on, and
-  `time_zone`, where they were recorded when the recording says. The upload
-  takes an optional `timeZone`.
 
 ### Fixed
 
@@ -134,6 +121,15 @@ System screen.
   time zone on the account (above), once one is set. Upgrading runs a
   migration that adds two columns and fills one from what is stored; the
   phone app needs no update.
+- **A request the server cannot quote back gets a 422, not a 500.** A request
+  with a missing or mistyped field is answered with a 422 that quotes what was
+  sent. When that held text or numbers the answer cannot carry (half of a
+  two-part character such as an emoji, `NaN` or `Infinity`, or a body that is
+  neither JSON nor UTF-8), the answer failed while it was written and the
+  caller got "Internal Server Error", with a traceback in the server's log.
+  That was true of every route that takes a body, the sign-in included. Such
+  a request now gets the same 422 as any other, with the unreadable part
+  replaced. Every other 422 is unchanged.
 - **The language choice in Settings fits a phone screen.** With four choices the
   row was wider than its card and ran off the side of a phone. The choices now
   go onto a second row when they do not fit.
