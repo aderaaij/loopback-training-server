@@ -446,6 +446,25 @@ class TrainingClient:
         """Get all queued workouts for a plan."""
         return await self._request("GET", f"/api/plans/{plan_id}/workouts")
 
+    async def get_plan_summary(self, plan_id: str) -> list | dict:
+        """How a plan went: its weeks, goals and figures, and the saved review."""
+        return await self._request("GET", f"/api/plans/{plan_id}/summary")
+
+    async def save_plan_review(
+        self,
+        plan_id: str,
+        summary: str,
+        headline: str | None = None,
+        goal_outcomes: list[dict] | None = None,
+    ) -> list | dict:
+        """Save the coach's review of a plan, replacing an earlier one."""
+        body: dict[str, Any] = {"summary": summary}
+        if headline:
+            body["headline"] = headline
+        if goal_outcomes:
+            body["goal_outcomes"] = goal_outcomes
+        return await self._request("PUT", f"/api/plans/{plan_id}/review", json=body)
+
     async def validate_plan(self, plan_id: str) -> list | dict:
         """Run the deterministic schedule-soundness check for a plan."""
         return await self._request("POST", f"/api/plans/{plan_id}/validate")

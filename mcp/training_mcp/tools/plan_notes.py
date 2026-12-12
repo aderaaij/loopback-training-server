@@ -76,6 +76,10 @@ async def get_plan_context(
             when the athlete does not share them.
           - setback_hint: what to do about them. Follow it when it is not
             empty: an open setback comes before the plan.
+          - review_hint: not empty when a plan that just ended, or is in
+            its last days, has no review from you yet. It names the plan.
+            Offer the athlete a look back at it (get_plan_summary, then
+            save_plan_review) before planning what comes next.
     """
     try:
         return await client.get_plan_context(

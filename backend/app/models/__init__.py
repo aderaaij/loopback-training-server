@@ -5,7 +5,7 @@ from app.models.feedback import WorkoutFeedback
 from app.models.health_metrics import DailyHealthMetrics
 from app.models.inventory import WorkoutInventory
 from app.models.nutrition import DailyNutrition
-from app.models.plan import Plan
+from app.models.plan import Plan, PlanReview
 from app.models.plan_note import PlanNote
 from app.models.user import User
 from app.models.api_token import ApiToken
@@ -18,4 +18,4 @@ from app.models.oauth import OAuthAuthorization
 from app.models.pairing import PairingCode
 from app.models.invite import Invite
 
-__all__ = ["Workout", "WorkoutAnalysis", "WorkoutQueue", "WorkoutAction", "WorkoutFeedback", "DailyHealthMetrics", "WorkoutInventory", "DailyNutrition", "Plan", "PlanNote", "User", "ApiToken", "AuthEvent", "SleepSample", "Shoe", "Setback", "SetbackCheckin", "FuelProduct", "FuelEntry", "OAuthAuthorization", "PairingCode", "Invite"]
+__all__ = ["Workout", "WorkoutAnalysis", "WorkoutQueue", "WorkoutAction", "WorkoutFeedback", "DailyHealthMetrics", "WorkoutInventory", "DailyNutrition", "Plan", "PlanReview", "PlanNote", "User", "ApiToken", "AuthEvent", "SleepSample", "Shoe", "Setback", "SetbackCheckin", "FuelProduct", "FuelEntry", "OAuthAuthorization", "PairingCode", "Invite"]

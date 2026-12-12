@@ -42,6 +42,11 @@ _HEAD = """\
          on that workout: the user reads it there in the app and the dashboard,
          and `get_workout_context` hands it back to you next time. Not for a
          quick look at a run or a general chat about training.
+      5. WHEN A PLAN ENDS, look back on it with the user before building the
+         next one: `get_plan_summary` has its figures, and `save_plan_review`
+         keeps your conclusion on the plan, where the user reads it in the
+         app. `get_plan_context` tells you when a plan is waiting for one
+         (`review_hint`).
 
     Available tools:
 
@@ -131,6 +136,11 @@ _HEAD = """\
       resolve critical warnings before presenting the plan as final.
       create_workout / batch_create_workouts also return these warnings
       inline as `validation` — always read them.
+    - get_plan_summary: How a plan went, in figures: its weeks, the first week
+      against the best and the last, its goals with what was measured for them,
+      and your saved review. The same summary the user sees on a finished plan.
+    - save_plan_review: Save your review of a whole plan, written to the user,
+      once you have looked back on it together (see CONTINUITY).
 
     Plan continuity tools (cross-conversation memory — see CONTINUITY note above):
     - get_plan_context: Active plan + recent notes + continuity hint. Call FIRST.
