@@ -21,7 +21,9 @@ System screen.
   illnesses and injuries that fell inside it, and each of its goals with what
   the workouts say about it (a week's distance, the longest run and runs per
   week are measured; other goals are returned as written). Nothing is stored,
-  so every plan there ever was has one. A plan's weeks are counted from its
+  so every plan there ever was has one. A plan stops on its end date, or
+  earlier on the day it was wrapped up; one closed without a wrap-up stops
+  on the day it was last changed. A plan's weeks are counted from its
   start date, as its own phases and goals count them. The phone app shows the
   summary on a finished plan from its next build.
 - **The coach's review of a plan is kept on the plan.** The coach saves what

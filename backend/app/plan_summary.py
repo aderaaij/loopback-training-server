@@ -16,6 +16,14 @@ How a plan is read, and why:
   plan without an end date, or one that is still running, is counted up to
   today and says so (`in_progress`).
 
+- **A plan closed without a wrap-up stops on the day it was last changed.**
+  The coach can set a plan to completed or archived itself, which leaves no
+  stamp, and a plan cut short that way often keeps an end date weeks ahead.
+  Counted to that date it would take in the runs of the block that
+  followed. The day of its last change is not the day it stopped, but the
+  plan was over by then at the latest, and that is the nearest thing known.
+  A later edit moves the day forward, never past the end date.
+
 - **A week is seven days from the start date**, the first one being week 1,
   whatever weekday the plan started on. That is the numbering the plan's own
   phases and goals use (see "Plan week numbers" in CLAUDE.md), so a figure
@@ -81,6 +89,9 @@ _DISTANCE_UNITS: dict[str, float] = {
     "miles": 1609.344,
 }
 
+# The statuses that say a plan is over, whatever its dates.
+CLOSED = frozenset({"completed", "archived", "abandoned"})
+
 # Resting heart rate: days averaged at each end, and how many of them need a
 # reading for the average to be given.
 _RESTING_DAYS = 7
@@ -128,11 +139,23 @@ class Week:
     runs: list[Run] = field(default_factory=list)
 
 
-def window(start: date, end: date | None, completed_on: date | None, today: date) -> Window:
-    """The days to count for a plan with these dates, as of `today`."""
+def stopped_on(status: str | None, completed_on: date | None, last_changed: date | None) -> date | None:
+    """The day a plan stopped, as far as it is known: the day it was wrapped
+    up, or for a plan closed without a wrap-up the day it was last changed,
+    by which it was over. None for a plan that is not closed."""
+    if completed_on is not None:
+        return completed_on
+    if (status or "").lower() in CLOSED:
+        return last_changed
+    return None
+
+
+def window(start: date, end: date | None, stopped: date | None, today: date) -> Window:
+    """The days to count for a plan with these dates, as of `today`.
+    `stopped` is `stopped_on` for the plan."""
     last = end
-    if completed_on is not None and (last is None or completed_on < last):
-        last = completed_on
+    if stopped is not None and (last is None or stopped < last):
+        last = stopped
     if last is None or last > today:
         return Window(first=start, last=today, in_progress=True)
     return Window(first=start, last=last, in_progress=False)

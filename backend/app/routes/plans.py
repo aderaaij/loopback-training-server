@@ -355,9 +355,12 @@ def _summary(db: DbSession, user: User, plan: Plan, body: bool, recovery: bool) 
     today = today_for(user)
     tz = athlete_zone(user)
     stamp = plan_summary.completion(plan.metadata_)
-    span = plan_summary.window(
-        plan.start_date, plan.end_date, stamp["completed_on"] if stamp else None, today
+    stopped = plan_summary.stopped_on(
+        plan.status,
+        stamp["completed_on"] if stamp else None,
+        day_in(plan.updated_at, tz) if plan.updated_at else None,
     )
+    span = plan_summary.window(plan.start_date, plan.end_date, stopped, today)
     weeks = plan_summary.weeks_of(span)
 
     runs: list[plan_summary.Run] = []

@@ -564,7 +564,10 @@ async def get_plan_summary(plan_id: str) -> dict | list:
         - plan_id, name, activity_type, status.
         - start_date, end_date, days: the days counted. They stop on the
           plan's end date, or on the day it was wrapped up when that came
-          first. in_progress true means they stop at today instead.
+          first. A plan you closed with update_plan (no wrap-up) stops on
+          the day it was last changed, so close a plan when it ends and
+          not weeks later. in_progress true means they stop at today
+          instead.
         - sessions: the plan's own session counts (runs_total,
           runs_completed, runs_skipped, runs_remaining), as in get_plan.
         - totals: workouts, distance and duration of EVERY workout of the

@@ -7,10 +7,11 @@ from datetime import date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event
+from sqlalchemy import event, update
 
 from app import local_day, plan_summary
 from app.main import app
+from app.models.plan import Plan
 from app.plan_summary import Run, Window
 
 # ── the arithmetic ──────────────────────────────────────────────────────────
@@ -51,6 +52,20 @@ def test_the_days_counted_end_where_the_plan_did():
     assert plan_summary.window(START, None, None, today) == Window(START, today, True)
     # No end date, wrapped up: that day.
     assert plan_summary.window(START, None, d("2026-04-02"), today) == Window(START, d("2026-04-02"), False)
+
+
+def test_a_plan_stopped_when_it_was_wrapped_up_or_else_when_it_was_last_changed():
+    changed = d("2026-04-12")
+    # Wrapped up: that day, whatever was changed afterwards.
+    assert plan_summary.stopped_on("completed", d("2026-04-02"), changed) == d("2026-04-02")
+    assert plan_summary.stopped_on("active", d("2026-04-02"), changed) == d("2026-04-02")
+    # Closed by its status alone: over by its last change.
+    for status in ("completed", "archived", "abandoned", "Archived"):
+        assert plan_summary.stopped_on(status, None, changed) == changed
+    # Not closed: nothing is known, and its dates decide.
+    for status in ("active", "upcoming", "paused", "", None):
+        assert plan_summary.stopped_on(status, None, changed) is None
+    assert plan_summary.stopped_on("archived", None, None) is None
 
 
 def test_a_plan_that_has_not_started_has_no_days():
@@ -436,6 +451,36 @@ def test_a_plan_wrapped_up_early_stops_that_day(client_a):
     got = summary(client_a, plan_id)
     assert (got["end_date"], got["in_progress"], got["status"]) == ("2026-05-01", False, "completed")
     assert got["completion"] == {"completed_on": "2026-05-01", "rating": 4, "feedback": "Cut short, and fine."}
+
+
+def test_a_plan_closed_without_a_wrap_up_stops_when_it_was_last_changed(client_a, session_factory):
+    """The coach archived it mid-block and left its end date weeks ahead.
+    The runs after that belong to what came next."""
+    plan_id = make_plan(client_a, start="2026-04-01", end="2026-06-30")
+    upload(client_a, "2026-04-03", 5)
+    upload(client_a, "2026-04-20", 8)
+    assert client_a.patch(f"/api/plans/{plan_id}", json={"status": "archived"}).status_code == 200
+    # The moment of that change, which the database stamped with its own clock.
+    with session_factory() as db:
+        db.execute(
+            update(Plan).where(Plan.id == uuid.UUID(plan_id)).values(updated_at=datetime.fromisoformat("2026-04-12T10:00:00+00:00"))
+        )
+        db.commit()
+
+    got = summary(client_a, plan_id)
+    assert (got["end_date"], got["in_progress"], got["completion"]) == ("2026-04-12", False, None)
+    assert got["totals"]["workouts"] == 1
+    assert [(w["week"], w["days"], w["complete"]) for w in got["weeks"]] == [(1, 7, True), (2, 5, False)]
+
+    # Changed again after its end date: the end date stands.
+    with session_factory() as db:
+        db.execute(
+            update(Plan)
+            .where(Plan.id == uuid.UUID(plan_id))
+            .values(end_date=date(2026, 4, 10), updated_at=datetime.fromisoformat("2026-04-25T10:00:00+00:00"))
+        )
+        db.commit()
+    assert summary(client_a, plan_id)["end_date"] == "2026-04-10"
 
 
 def test_a_running_plan_is_counted_up_to_today(client_a):

@@ -8,7 +8,7 @@ from app import local_day, plan_summary
 from app.auth import CurrentUser
 from app.data_consent import RECOVERY, CurrentConsent
 from app.database import DbSession
-from app.local_day import athlete_zone, today_for
+from app.local_day import athlete_zone, day_in, today_for
 from app.models.plan import Plan
 from app.models.plan_note import PlanNote
 from app.models.user import User
@@ -187,9 +187,14 @@ def _review_hint(db: DbSession, user: User, today: date) -> str:
         )
     ):
         stamp = plan_summary.completion(plan.metadata_)
+        stopped = plan_summary.stopped_on(
+            plan.status,
+            stamp["completed_on"] if stamp else None,
+            day_in(plan.updated_at, athlete_zone(user)) if plan.updated_at else None,
+        )
         last = plan.end_date
-        if stamp and stamp["completed_on"] and (last is None or stamp["completed_on"] < last):
-            last = stamp["completed_on"]
+        if stopped is not None and (last is None or stopped < last):
+            last = stopped
         if last is None:
             continue
         if not today - timedelta(days=_REVIEW_DAYS_AFTER) <= last <= today + timedelta(days=_REVIEW_DAYS_BEFORE):
