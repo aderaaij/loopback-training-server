@@ -75,3 +75,6 @@ class PlanContext(BaseModel):
     # does not share `recovery` with the coach.
     setbacks: list[SetbackOut] = []
     setback_hint: str = ""
+    # Set when a plan that just ended, or is about to, has no review from
+    # the coach yet: which plan, and what to do about it. Empty otherwise.
+    review_hint: str = ""

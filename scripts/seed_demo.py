@@ -7,7 +7,7 @@ Hevy-style strength sessions, daily health metrics, nutrition logs, a completed
 and an active training plan, a strength schedule, queued sessions (past ones
 completed, one skipped with feedback), fuelling products with a plan and a log
 on the recent long runs, the coach's analysis on the latest long run and the
-latest quality session, and coaching notes.
+latest quality session, its review of the finished plan, and coaching notes.
 
 Stdlib-only. Designed for the disposable demo stack:
 
@@ -336,6 +336,52 @@ def composition(kind: str, dist_km: float, sched: datetime, reps: int = 6) -> tu
     return title, desc, comp
 
 
+# ── the coach's review of a finished plan ────────────────────────────────────
+
+
+def plan_review(summary: dict) -> dict:
+    """What the coach saves on a finished plan after looking back on it with
+    the athlete (PUT /api/plans/{id}/review): written to her, from the plan's
+    own summary, so the text and the figures the app shows beside it agree."""
+    weeks = summary["weeks"]
+    idle = [w for w in weeks if not w["workouts"]]
+    change = summary["weekly_distance"]
+    first, best = change["first"]["value"] / 1000, change["best"]["value"] / 1000
+    longest = summary["totals"]["longest"]["distance"] / 1000
+    volume = summary["goals"][0]["measured"]
+    target = summary["goals"][0]["target"]
+    showed_up = (
+        f"you ran in every one of the {len(weeks)} weeks" if not idle
+        else f"{len(weeks) - len(idle)} of the {len(weeks)} weeks had a run in them"
+    )
+    goal = (
+        f"{target:g} km in a week was the target, and week {volume['week']} got there with {volume['actual']:g} km"
+        if volume["met"]
+        else f"your best week reached {volume['actual']:g} km of the {target:g} km you were after"
+    )
+    return {
+        "headline": "A base that held",
+        "summary": (
+            f"You ran {summary['totals']['workouts']} times in {len(weeks)} weeks and took your week from "
+            f"{first:.0f} km to {best:.0f} km, with a longest run of {longest:.0f} km.\n\n"
+            f"- **Showing up:** {showed_up}\n"
+            f"- **The goal:** {goal}\n\n"
+            "The next block starts from here. The distance is in place, so it adds one session a week "
+            "at 10K effort instead of more kilometres."
+        ),
+        "goal_outcomes": [
+            {
+                "position": 2,
+                "outcome": "partly" if idle else "met",
+                "note": (
+                    "A week without a run in the middle, and back at it the week after."
+                    if idle else "No week went by without a run."
+                ),
+            }
+        ],
+    }
+
+
 # ── the coach's analysis of a run ────────────────────────────────────────────
 
 
@@ -611,7 +657,10 @@ def main() -> None:
         "endDate": (plan_start - timedelta(weeks=3, days=1)).isoformat(),
         "description": "Six weeks of aerobic base: mostly easy volume, one light quality session a week.",
         "metadata": {
-            "goals": [{"type": "weekly_volume", "target": 26, "unit": "km", "by_week": 6}],
+            "goals": [
+                {"type": "weekly_volume", "target": 26, "unit": "km", "by_week": 6},
+                {"type": "habit", "detail": "A run in every week of the block"},
+            ],
             "phases": [
                 {"name": "Base", "weeks": [1, 2, 3, 4], "notes": "Easy aerobic volume"},
                 {"name": "Consolidate", "weeks": [5, 6], "notes": "Hold volume, add strides"},
@@ -619,7 +668,8 @@ def main() -> None:
             "completion": {
                 "completed_on": (plan_start - timedelta(weeks=3)).isoformat(),
                 "rating": 4,
-                "feedback": "Consistency was the win — 17 of 18 runs done. Ready for a 10K block.",
+                # No count of runs: the plan's summary has the real one beside it.
+                "feedback": "Consistency was the win: a run in every week. Ready for a 10K block.",
             },
         },
     })
@@ -786,6 +836,13 @@ def main() -> None:
             api.req("PUT", f"/api/workouts/{latest[2]['id']}/analysis", run_analysis(*latest))
             n_analysed += 1
     print(f"run analyses: {n_analysed}")
+
+    # ── the coach's review of the finished plan, from the plan's own summary ──
+    # Without workout rows there are no figures to write it from.
+    if not args.skip_workouts:
+        looked_back = api.req("GET", f"/api/plans/{prev_plan['id']}/summary")
+        api.req("PUT", f"/api/plans/{prev_plan['id']}/review", plan_review(looked_back))
+        print(f"plan review: {prev_plan['name']!r}")
 
     # ── strength (Hevy), flexibility (Bend), walks, one ride ──
     # The watch scores the effort of what it records itself, so the walks get

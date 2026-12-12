@@ -1,11 +1,12 @@
 """MCP tools for managing training plans."""
 
 import logging
-from typing import Any
+from typing import Annotated, Any
 
 from fastmcp import FastMCP
+from pydantic import Field
 
-from training_mcp.schemas import JsonTolerant, PlanStatus, WeeklyDays
+from training_mcp.schemas import GoalOutcome, JsonTolerant, PlanStatus, WeeklyDays
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
 
@@ -114,6 +115,9 @@ async def get_plan(plan_id: str) -> dict | list:
           queue runs empty). Nothing auto-completes;
           if true, offer the athlete a wrap-up (complete_plan on the dashboard
           or update_plan status="completed").
+        - has_review: true when your review of this plan has been saved
+          (save_plan_review). The text is not here: get_plan_summary
+          returns it, with the plan's figures.
 
         Week numbers in metadata (a phase's `weeks`, a goal's `by_week`)
         are 1-based: week 1 is the seven days that begin on start_date
@@ -535,4 +539,170 @@ async def get_training_calendar(
         return await client.get_training_calendar(date_from=date_from, date_to=date_to)
     except Exception as e:
         logger.exception(f"Error in get_training_calendar: {e}")
+        return {"error": str(e)}
+
+
+@plans_router.tool
+@text_result
+async def get_plan_summary(plan_id: str) -> dict | list:
+    """How a plan went, in figures, with your review of it when one was
+    saved. Read-only, and worked out from the athlete's recorded workouts
+    each time, so it is right for any plan, old ones included.
+
+    Use it to look back on a plan: when it has just ended or is in its last
+    days (get_plan_context says so in `review_hint`), before you build the
+    next block, and whenever the athlete asks how a block went. It is the
+    same summary the athlete sees on the finished plan in the phone app, so
+    quote these figures and not ones you added up yourself. For a plan that
+    is still running it counts up to today (`in_progress` true).
+
+    Args:
+        plan_id: UUID of the plan, from get_plan_context or list_plans.
+
+    Returns:
+        Object (snake_case; distances in METERS, durations in seconds):
+        - plan_id, name, activity_type, status.
+        - start_date, end_date, days: the days counted. They stop on the
+          plan's end date, or on the day it was wrapped up when that came
+          first. A plan you closed with update_plan (no wrap-up) stops on
+          the day it was last changed, so close a plan when it ends and
+          not weeks later. in_progress true means they stop at today
+          instead.
+        - sessions: the plan's own session counts (runs_total,
+          runs_completed, runs_skipped, runs_remaining), as in get_plan.
+        - totals: workouts, distance and duration of EVERY workout of the
+          plan's activity in those days, planned or not; planned_workouts
+          (they count for one of this plan's sessions) and extra_workouts
+          (done besides); longest: {workout_id, date, distance}.
+        - weeks: one row per week of the plan: week (1 = the seven days that
+          begin on start_date, as in the plan's own phases and goals; these
+          are NOT Monday-to-Sunday weeks, so they can differ from
+          get_training_summary), start_date, end_date, days, complete (false
+          for a last week cut short), workouts, distance, duration,
+          longest_distance.
+        - weekly_distance and longest_run: {first, best, last}, each {week,
+          value}. first is the first week that has a workout, best the
+          highest week, last the last complete week. Null when the plan's
+          days hold no workout.
+        - vo2_max: {first, last, highest: {date, value}, readings, series}:
+          the readings (mL/kg/min) Apple Health recorded inside the plan.
+          Only some outdoor runs and walks produce one and a single reading
+          moves with heat and hills, so mind `readings` before calling a
+          change a gain. Null when there was no reading.
+        - resting_heart_rate: {first, last: {value, days}}: the average
+          (bpm) over the plan's first seven days and over its last seven.
+          Null for a plan under two weeks or with too few readings.
+        - setbacks: illnesses and injuries that overlap the plan (kind,
+          severity, start_date, end_date, body_part, days inside the plan).
+          Read them before judging a low week.
+          vo2_max, resting_heart_rate and setbacks are ABSENT when the
+          athlete does not share that data with the coach. That is their
+          choice: leave the subject alone, and do not ask them to start
+          tracking it.
+        - goals: the plan's metadata.goals, each with position (its place
+          in that list, counted from 1), type, target, unit, by_week,
+          description, and:
+            measured: {actual, met, week} for the goals the workouts can
+              answer: weekly_volume (a week's distance), long_run (the
+              longest single workout) and frequency (workouts in a week).
+              actual is the best the plan reached, in the goal's unit; week
+              is the week the target was first reached in, or the best week
+              when it never was. The plan is not held to by_week. Null for
+              every other goal: those are yours to judge.
+            outcome: {outcome, note}: what your saved review said about this
+              goal; null when it said nothing.
+        - completion: {completed_on, rating, feedback}: the athlete's own
+          rating (1 to 5) and words from when they wrapped the plan up.
+          Null when they have not.
+        - review: the review saved with save_plan_review (headline, summary,
+          goal_outcomes, created_at, updated_at); null when there is none,
+          or the athlete removed it.
+    """
+    try:
+        return await client.get_plan_summary(plan_id)
+    except Exception as e:
+        logger.exception(f"Error in get_plan_summary: {e}")
+        return {"error": str(e)}
+
+
+@plans_router.tool
+@text_result
+async def save_plan_review(
+    plan_id: str,
+    summary: Annotated[str, Field(min_length=1, max_length=6000)],
+    headline: Annotated[str | None, Field(max_length=140)] = None,
+    goal_outcomes: JsonTolerant[Annotated[list[GoalOutcome], Field(max_length=30)] | None] = None,
+) -> dict | list:
+    """
+    Save your review of a whole plan on that plan. The athlete reads it
+    there afterwards, on the finished plan in the phone app, beside the
+    plan's figures; a later conversation gets it back from get_plan_summary.
+    Without this the look back exists only in the conversation it happened
+    in, or buried in the next plan's description.
+
+    Call this once you have looked back on a plan WITH the athlete: you read
+    get_plan_summary, talked through how the block went, and they have seen
+    your conclusion in the conversation and corrected what they disagreed
+    with. What is saved should be what they were told. The usual moment is
+    the conversation in which the next block is planned, in the plan's last
+    days or just after it ended. Do NOT save one for a plan the athlete has
+    not talked through with you, for a plan with most of its weeks still to
+    go, or as a place for a passing remark.
+
+    One review per plan: saving again REPLACES the earlier one, goal
+    outcomes included. When the plan already has one (get_plan_summary
+    returns it as `review`), write the new text as a whole, folding in what
+    still holds. There is no tool for removing a review; the athlete can, in
+    the app.
+
+    What the athlete tells you that matters beyond this plan (a preference,
+    a decision, an injury) goes in append_plan_note as well. What the next
+    block takes from this one still belongs in the next plan too: the review
+    is for the athlete to read, the plan is what you work from.
+
+    Args:
+        plan_id: UUID of the plan, from get_plan_context or list_plans.
+        summary: The review, written TO the athlete in the second person
+            ("you built from 20 to 30 km a week", never "the athlete
+            built"), in the language you talk with them in. About 120 to
+            300 words (6000 characters at most) saying: what the block set
+            out to do and whether it did, what the figures show (use
+            get_plan_summary's, in the athlete's units, `units_hint` from
+            get_plan_context), what got in the way, and what the next block
+            takes from it. Say plainly what did not go well; a block cut
+            short or half done gets an honest account, not a pep talk. It
+            has to stand on its own: the athlete reads it weeks later
+            without the conversation beside it.
+            Formatting: plain text, or this much Markdown and no more:
+            paragraphs separated by an empty line, **bold**, *italic*, and
+            bullet lines starting with "- ". No headings, tables, links or
+            images: the app shows anything else as the characters you typed.
+            A star means bold or italic and nothing else: write repeats as
+            "4 × 1 km" or "4 x 1 km", never "4*1 km".
+        headline: Optional. A few words that sum the block up, shown above
+            the text: "A steady build, one week lost to a cold". No
+            formatting, 140 characters at most.
+        goal_outcomes: Optional. Your verdict on single goals, shown beside
+            each goal: a list of {position, outcome, note}. position is the
+            goal's `position` in get_plan_summary's `goals`; outcome is
+            "met", "partly" or "missed"; note is one short sentence saying
+            why (280 characters at most). Give one for each goal that has
+            no `measured` figure and that you can honestly judge from the
+            data or from what the athlete said; leave a goal out rather
+            than guess. A goal with a `measured` figure already shows
+            whether it was met: add an outcome only to say something the
+            figure does not.
+
+    Returns:
+        The saved review: headline, summary, goal_outcomes, created_at
+        (when this plan first got one) and updated_at (when it last
+        changed). {"error": ...} when the id is not one of the athlete's
+        plans, or an outcome names a position the plan has no goal at.
+    """
+    try:
+        return await client.save_plan_review(
+            plan_id, summary, headline, [o.wire() for o in goal_outcomes] if goal_outcomes else None
+        )
+    except Exception as e:
+        logger.exception(f"Error in save_plan_review: {e}")
         return {"error": str(e)}

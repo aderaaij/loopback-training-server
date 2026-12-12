@@ -52,6 +52,9 @@ class PlanRead(BaseModel):
     # true. `progress: None` at least reads as "not computed".
     progress: PlanProgress | None = None
     finishable: bool = False
+    # The coach's review of this plan has been saved; the text itself is read
+    # with the plan's summary (GET /api/plans/{id}/summary).
+    has_review: bool = False
 
 
 class PlanCompleteRequest(BaseModel):

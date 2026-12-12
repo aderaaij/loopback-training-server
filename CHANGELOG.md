@@ -12,6 +12,31 @@ System screen.
 
 ## [Unreleased]
 
+### Added
+
+- **A plan can be looked back on.** `GET /api/plans/{id}/summary` says how a
+  plan went, worked out from the workouts and daily figures already stored:
+  what was done in each of its weeks, the first week against the best and the
+  last, the longest run, VO2 max and resting heart rate over its days, the
+  illnesses and injuries that fell inside it, and each of its goals with what
+  the workouts say about it (a week's distance, the longest run and runs per
+  week are measured; other goals are returned as written). Nothing is stored,
+  so every plan there ever was has one. A plan stops on its end date, or
+  earlier on the day it was wrapped up; one closed without a wrap-up stops
+  on the day it was last changed. A plan's weeks are counted from its
+  start date, as its own phases and goals count them. The phone app shows the
+  summary on a finished plan from its next build.
+- **The coach's review of a plan is kept on the plan.** The coach saves what
+  it concluded about a block with the new `save_plan_review` tool, after
+  reading the figures with `get_plan_summary` and talking them through: a
+  text written to the athlete, an optional headline, and a verdict (met,
+  partly, missed) on the goals no figure can answer. It is read back with the
+  summary, the athlete can remove it (`DELETE /api/plans/{id}/review`), and
+  plan reads carry `has_review`. `get_plan_context` now tells the coach when a
+  plan that just ended, or is in its last days, has no review yet
+  (`review_hint`). One new table, `plan_review`; the migration adds it and
+  changes nothing else.
+
 ### Changed
 
 - **Dutch covers the time zone setting and the nutrition averages.** The texts

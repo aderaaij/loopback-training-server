@@ -77,6 +77,11 @@ COACH_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("PATCH", "/api/plans/{plan_id}"),
         ("GET", "/api/plans/{plan_id}/workouts"),
         ("POST", "/api/plans/{plan_id}/validate"),
+        # How a plan went, and the coach's own review of it. It saves and
+        # replaces one; removing it (DELETE on the same path) is left to
+        # the athlete.
+        ("GET", "/api/plans/{plan_id}/summary"),
+        ("PUT", "/api/plans/{plan_id}/review"),
         ("GET", "/api/plans/{plan_id}/schedule"),
         ("PUT", "/api/plans/{plan_id}/schedule"),
         ("DELETE", "/api/plans/{plan_id}/schedule"),
