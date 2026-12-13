@@ -204,7 +204,7 @@ test('numbers and names are formatted for the language in use', () => {
     setLanguageChoice(language)
     return currentLocale()
   })
-  assert.deepEqual(locales, ['en-US', 'nl-NL', 'pt-PT'])
+  assert.deepEqual(locales, ['en-US', 'es-ES', 'nl-NL', 'pt-PT'])
   // Each is a locale Intl knows, not one it quietly replaces.
   for (const locale of locales) assert.deepEqual(Intl.NumberFormat.supportedLocalesOf(locale), [locale])
 })
