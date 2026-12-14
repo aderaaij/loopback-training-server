@@ -378,8 +378,8 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 | `DELETE` | `/api/workouts/{id}` | Delete a workout |
 | `GET` | `/api/shoes` | List pairs of shoes with their mileage (meters), in use first |
 | `POST` | `/api/shoes` | Add a pair (`name`, `startDistance`, `targetDistance`, `isDefault`) |
-| `PATCH` | `/api/shoes/{id}` | Change a pair: rename, set distances, make it the default, retire it |
-| `DELETE` | `/api/shoes/{id}` | Delete a pair (its workouts stay, without a pair) |
+| `PATCH` | `/api/shoes/{id}` | Change a pair: rename, set distances, make it the default, retire it (which also takes it off the sessions it was planned on) |
+| `DELETE` | `/api/shoes/{id}` | Delete a pair (its workouts stay, without a pair, and so do the sessions it was planned on) |
 
 ### Training Queue
 
@@ -396,6 +396,8 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 | `GET` | `/api/workouts/queue/scheduled?from=` | App-facing: delivered, still-due workouts as compositions; the app restores missing ones onto a new or reinstalled phone's watch |
 | `PATCH` | `/api/workouts/queue/{id}` | App-facing: confirm install → `synced` (never downgrades completed/skipped) |
 | `DELETE` | `/api/workouts/queue/{id}` | App-facing: mark item as synced (persists the record) |
+| `GET` | `/api/workouts/queue/{id}/shoe` | The pair of shoes planned on a session: `{sessionId, plannedShoeId}`, `null` when none is |
+| `PUT` | `/api/workouts/queue/{id}/shoe` | Plan a pair on a session ahead of the run (`{"shoeId": null}` takes it off). The workout that comes to count for the session takes the pair in place of the default one. 409 for a retired pair |
 
 ### Workout Actions
 

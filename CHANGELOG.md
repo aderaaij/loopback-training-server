@@ -19,6 +19,25 @@ System screen.
   banner go through the translation layer and are translated to Portuguese.
   For contributors: `tx()` takes a sentence with an element inside it, such as
   bold text, so a translation can move the words around it.
+- **A pair of shoes can be picked for a run before the run.** A planned
+  session can carry the pair the athlete means to wear, the way it can carry
+  a fuelling plan: `PUT /api/workouts/queue/{id}/shoe` with
+  `{"shoeId": "…"}` plans it, `{"shoeId": null}` takes it off, and `GET` on
+  the same path reads it. The workout that counts for the session takes that
+  pair when it is uploaded, in place of the default one, and counts as
+  checked (`shoe_confirmed`), so nobody is asked about it afterwards. A pair
+  set on the workout by hand always wins, and a run that was already
+  uploaded keeps the pair it has. A retired pair cannot be planned (409),
+  and retiring or deleting a pair takes it off the sessions it was planned
+  on. Sessions carry the pair wherever they are read: `planned_shoe_id` on
+  queue items, `plannedShoeId` on the workouts the phone fetches for the
+  watch and on the calendar's runs. One new column,
+  `workout_queue.planned_shoe_id`; the migration adds it and changes nothing
+  else. The phone app's side of this comes with a later build.
+- **The coach can plan the pair too.** `plan_shoe` puts a pair on a queued
+  session or takes it off, for when the athlete says which shoes a coming
+  run is for. `list_queued_workouts`, `get_pending_workouts`,
+  `get_workout_context` and `get_training_calendar` show the planned pair.
 
 ## [0.1.44] — 2026-12-12
 
