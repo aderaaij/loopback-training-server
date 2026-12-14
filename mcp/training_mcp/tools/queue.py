@@ -32,7 +32,10 @@ async def get_pending_workouts() -> dict | list:
 
     Returns:
         List of pending queue items, each with: id, activity_type, title,
-        description, workout_data, status, created_at, fetched_at, completed_at.
+        description, workout_data, status, planned_shoe_id, created_at,
+        fetched_at, completed_at. `planned_shoe_id` is the pair of shoes
+        picked for the session ahead of the run (an id from get_shoes), null
+        when none is; plan_shoe sets it.
     """
     try:
         return await client.get_pending_queue()
@@ -63,7 +66,9 @@ async def list_queued_workouts(
     Returns:
         List of queue items sorted by creation date (newest first), each with:
         id, activity_type, title, description, workout_data, status,
-        created_at, fetched_at, completed_at.
+        planned_shoe_id, created_at, fetched_at, completed_at.
+        `planned_shoe_id` is the pair of shoes picked for the session ahead of
+        the run (an id from get_shoes), null when none is; plan_shoe sets it.
     """
     try:
         return await client.list_queue(status=status, limit=limit)

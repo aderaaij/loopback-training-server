@@ -1,4 +1,5 @@
-"""The coach's shoe tools: listing pairs, changing them, assigning them to runs.
+"""The coach's shoe tools: listing pairs, changing them, assigning them to runs
+and planning them on sessions ahead of the run.
 
 The backend call is stubbed; what is under test is that the tools are
 advertised whatever the athlete shares, and what they ask of the backend.
@@ -12,6 +13,7 @@ from fastmcp import Client
 from training_mcp import consent as consent_module
 from training_mcp import middleware as middleware_module
 from training_mcp.consent import TRAINING
+from training_mcp.instructions import build
 from training_mcp.main import mcp
 from training_mcp.services.api_client import client
 
@@ -58,7 +60,7 @@ async def _call(tool: str, **args):
 async def test_shoes_are_offered_to_an_athlete_sharing_only_training(backend):
     async with Client(mcp) as session:
         tools = {t.name for t in await session.list_tools()}
-    assert {"get_shoes", "add_shoe", "update_shoe", "assign_shoe"} <= tools
+    assert {"get_shoes", "add_shoe", "update_shoe", "assign_shoe", "plan_shoe"} <= tools
 
 
 async def test_every_pair_is_listed_by_default(backend):
@@ -102,3 +104,41 @@ async def test_an_empty_change_never_reaches_the_backend(backend):
 async def test_a_pair_is_put_on_a_workout(backend):
     await _call("assign_shoe", workout_id="w-1", shoe_id=IN_USE["id"])
     assert backend[-1] == ("PUT", "/api/workouts/w-1/shoe", {"shoeId": IN_USE["id"]})
+
+
+async def test_a_pair_is_planned_on_a_session(backend):
+    await _call("plan_shoe", session_id="s-1", shoe_id=IN_USE["id"])
+    assert backend[-1] == ("PUT", "/api/workouts/queue/s-1/shoe", {"shoeId": IN_USE["id"]})
+
+
+async def test_leaving_the_pair_out_takes_the_plan_off(backend):
+    await _call("plan_shoe", session_id="s-1")
+    assert backend[-1] == ("PUT", "/api/workouts/queue/s-1/shoe", {"shoeId": None})
+
+
+async def test_a_refused_plan_comes_back_as_an_error(monkeypatch, backend):
+    async def _refuse(method, path, **kwargs):
+        raise RuntimeError("409: A retired pair can't be planned on a session")
+
+    monkeypatch.setattr(client, "_request", _refuse)
+    result = await _call("plan_shoe", session_id="s-1", shoe_id=RETIRED["id"])
+    assert "retired pair" in result["error"]
+
+
+async def test_the_coach_is_told_where_a_planned_pair_shows_and_what_it_does(backend):
+    """The tool only works when an assistant knows which id to pass, that it
+    plans and does not correct, and where to read what is planned."""
+    async with Client(mcp) as session:
+        tools = {t.name: t for t in await session.list_tools()}
+    # Line breaks in the description fall where the source wraps.
+    plan = " ".join((tools["plan_shoe"].description or "").split())
+    assert "The queue item's own `id`" in plan
+    assert "A retired pair is refused" in plan
+    assert "use assign_shoe on the run instead" in plan
+    assert "the athlete says which" in plan
+    assert "A pair the athlete sets on the run by hand always wins" in plan
+
+    for reader in ("list_queued_workouts", "get_pending_workouts", "get_workout_context"):
+        assert "planned_shoe_id" in (tools[reader].description or ""), reader
+    assert "plannedShoeId" in (tools["get_training_calendar"].description or "")
+    assert "- plan_shoe:" in build("2026-03-02")

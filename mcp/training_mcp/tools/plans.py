@@ -533,7 +533,10 @@ async def get_training_calendar(
         "strength"), title, activityType, status, planId, planName, routineId,
         completed, conflict. `conflict` marks same-day double-bookings only;
         adjacent-day concerns (hard run right after a strength day) surface
-        through validate_plan instead.
+        through validate_plan instead. A run also has queueId, the session's
+        id in the queue, and plannedShoeId, the pair of shoes picked for it
+        ahead of the run (an id from get_shoes; null when none, see
+        plan_shoe).
     """
     try:
         return await client.get_training_calendar(date_from=date_from, date_to=date_to)

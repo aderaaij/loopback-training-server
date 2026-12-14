@@ -229,6 +229,18 @@ def test_the_coach_plans_a_pair_whatever_the_athlete_shares(client_a):
     assert [i["planned_shoe_id"] for i in listed] == [pair]
 
 
+def test_a_coach_token_may_plan_a_pair(client_a):
+    token = client_a.post("/api/auth/tokens", json={"name": "Coach · test", "scope": "coach"}).json()["token"]
+    coach = TestClient(app)
+    coach.headers["Authorization"] = f"Bearer {token}"
+    pair = make_shoe(client_a)
+    session = make_session(client_a)
+
+    assert plan_pair(coach, session, pair).status_code == 200
+    assert [i["planned_shoe_id"] for i in coach.get("/api/queue").json()] == [pair]
+    assert plan_pair(coach, session, None).status_code == 200
+
+
 # ── a run takes the planned pair ────────────────────────────────────────────
 
 

@@ -63,6 +63,9 @@ COACH_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/workouts/actions/batch"),
         ("GET", "/api/workouts/queue/{item_id}/fuel"),
         ("PUT", "/api/workouts/queue/{item_id}/fuel"),
+        # The pair of shoes planned on a session. The coach reads it on the
+        # queue items themselves, so the GET on this path is not listed.
+        ("PUT", "/api/workouts/queue/{item_id}/shoe"),
         # Scheduled workouts
         ("GET", "/api/queue"),
         ("POST", "/api/queue"),
