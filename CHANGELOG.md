@@ -10,6 +10,25 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Fixed
+
+- **The coach no longer gets a run's running series whole.**
+  `get_workout_detail` reads a workout with `include_samples=false`, where the
+  sample arrays are replaced by a short summary. Only the route, cadence and
+  heart rate were on that list. A run can also carry power, speed, stride
+  length, vertical oscillation and ground contact time, up to 1800 points
+  each, and those were passed on as they were: several hundred kilobytes in
+  one tool answer. They are now summarised like the others, under
+  `data.samplesSummary` (`power`, `speed`, `strideLength`,
+  `verticalOscillation`, `groundContactTime`: count, average, lowest and
+  highest), and so is any other series of `{timestamp, value}` points a newer
+  phone app may send. No workout from the phone app has carried these five so
+  far, because the app never asked Apple Health for them; the app build that
+  does needs this server version. The dashboard and
+  `GET /api/workouts/{id}` without the parameter still get every array.
+
 ## [0.1.45] — 2026-12-14
 
 ### Added
