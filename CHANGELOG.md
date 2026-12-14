@@ -39,9 +39,10 @@ System screen.
   run is for. `list_queued_workouts`, `get_pending_workouts`,
   `get_workout_context` and `get_training_calendar` show the planned pair.
 - **Spanish on the dashboard.** The third translation after Portuguese and
-  Dutch, covering the same ground as Dutch: the sign-in and first-run setup
+  Dutch, covering the same ground as Dutch (the sign-in and first-run setup
   screen, the language and time zone settings, the coach's analysis, best
-  efforts and training load. A browser set to Spanish (`es`, any region) gets it
+  efforts and training load) plus the navigation, the connect cards and the
+  Settings screen. A browser set to Spanish (`es`, any region) gets it
   on its own, and **Settings → Language** offers it by name. Anything without a
   translation shows in English.
 
