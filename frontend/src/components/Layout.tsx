@@ -18,25 +18,27 @@ import type { Icon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
+import { t } from '../lib/language'
 import { useLiveness, useQueue } from '../lib/queries'
 import { LogoMark } from './LogoMark'
 import { usePageHeaderValue } from './PageHeader'
 import '../styles/layout.css'
 
-const NAV: { to: string; label: string; icon: Icon }[] = [
-  { to: '/', label: 'Overview', icon: SquaresFour },
-  { to: '/calendar', label: 'Calendar', icon: CalendarDots },
-  { to: '/workouts', label: 'Workouts', icon: PersonSimpleRun },
-  { to: '/plans', label: 'Plans', icon: FlagBanner },
-  { to: '/notes', label: 'Notes', icon: Brain },
-  { to: '/health', label: 'Health', icon: Heartbeat },
-  { to: '/queue', label: 'Queue', icon: Watch },
+// Functions, called while rendering: a label built when the file loads would keep the language it loaded in.
+const nav = (): { to: string; label: string; icon: Icon }[] => [
+  { to: '/', label: t('Overview'), icon: SquaresFour },
+  { to: '/calendar', label: t('Calendar'), icon: CalendarDots },
+  { to: '/workouts', label: t('Workouts'), icon: PersonSimpleRun },
+  { to: '/plans', label: t('Plans'), icon: FlagBanner },
+  { to: '/notes', label: t('Notes'), icon: Brain },
+  { to: '/health', label: t('Health'), icon: Heartbeat },
+  { to: '/queue', label: t('Queue'), icon: Watch },
 ]
 
 // Admins manage accounts, they aren't athletes — no workout data behind the athlete screens.
-const ADMIN_NAV: { to: string; label: string; icon: Icon }[] = [
-  { to: '/users', label: 'Users', icon: UsersThree },
-  { to: '/system', label: 'System', icon: HardDrives },
+const adminNav = (): { to: string; label: string; icon: Icon }[] => [
+  { to: '/users', label: t('Users'), icon: UsersThree },
+  { to: '/system', label: t('System'), icon: HardDrives },
 ]
 
 export function Layout() {
@@ -66,7 +68,7 @@ export function Layout() {
         </div>
 
         <nav className="sidebar-nav">
-          {(isAdmin ? ADMIN_NAV : NAV).map(({ to, label, icon: IconCmp }) => (
+          {(isAdmin ? adminNav() : nav()).map(({ to, label, icon: IconCmp }) => (
             <NavLink
               key={to}
               to={to}
@@ -85,13 +87,13 @@ export function Layout() {
           <div className="server-chip">
             <span className={`dot ${probing ? 'idle' : online ? 'ok' : 'err'}`} />
             <span className="server-name">
-              {window.location.hostname.split('.')[0]} · {probing ? 'checking…' : online ? 'online' : 'unreachable'}
+              {window.location.hostname.split('.')[0]} · {probing ? t('checking…') : online ? t('online') : t('unreachable')}
             </span>
           </div>
           <div className="sidebar-user">
             <button
               style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}
-              title="Settings"
+              title={t('Settings')}
               onClick={() => {
                 setDrawerOpen(false)
                 navigate('/settings')
@@ -100,10 +102,10 @@ export function Layout() {
               <span className="avatar">{initial}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="u-name">{user?.displayName || user?.username}</div>
-                <div className="u-role">{user?.role === 'admin' ? 'Admin' : user?.readOnly ? 'Read-only' : 'Member'}</div>
+                <div className="u-role">{user?.role === 'admin' ? t('Admin') : user?.readOnly ? t('Read-only') : t('Member')}</div>
               </div>
             </button>
-            <button className="signout" title="Log out" onClick={() => void logout()}>
+            <button className="signout" title={t('Log out')} onClick={() => void logout()}>
               <SignOut size={18} />
             </button>
           </div>
@@ -113,11 +115,11 @@ export function Layout() {
       <div className="main-col">
         <header className="topbar">
           <div className="topbar-left">
-            <button className="menu-btn" aria-label="Menu" onClick={() => setDrawerOpen(true)}>
+            <button className="menu-btn" aria-label={t('Menu')} onClick={() => setDrawerOpen(true)}>
               <List size={18} weight="bold" />
             </button>
             {header.backTo && (
-              <button className="back-btn" aria-label="Back" onClick={() => navigate(header.backTo!)}>
+              <button className="back-btn" aria-label={t('Back')} onClick={() => navigate(header.backTo!)}>
                 <CaretLeft size={17} weight="bold" />
               </button>
             )}
@@ -127,7 +129,7 @@ export function Layout() {
             </div>
           </div>
           {!isAdmin && (
-            <button className="bell-btn" aria-label="Attention items" onClick={() => navigate('/queue')}>
+            <button className="bell-btn" aria-label={t('Attention items')} onClick={() => navigate('/queue')}>
               <Bell size={18} />
               {pendingCount > 0 && <span className="bell-dot" />}
             </button>
@@ -138,7 +140,8 @@ export function Layout() {
           <div className="readonly-banner" role="status">
             <Eye size={16} weight="bold" />
             <span>
-              <strong>This account is read-only.</strong> Look round freely: nothing you change here is saved.
+              <strong>{t('This account is read-only.')}</strong>{' '}
+              {t('Look round freely: nothing you change here is saved.')}
             </span>
           </div>
         )}
