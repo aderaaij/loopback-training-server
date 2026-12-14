@@ -30,6 +30,9 @@ class QueueItemRead(BaseModel):
     plan_id: uuid.UUID | None
     status: str
     scheduled_date: datetime | None
+    # The pair of shoes picked for this session ahead of the run, null when
+    # none is (PUT /api/workouts/queue/{id}/shoe sets it).
+    planned_shoe_id: uuid.UUID | None = None
     created_at: datetime
     fetched_at: datetime | None
     completed_at: datetime | None
@@ -76,3 +79,20 @@ class QueueItemUpdate(BaseModel):
 
 class QueueStatusUpdate(BaseModel):
     status: str
+
+
+class SessionShoeUpdate(BaseModel):
+    """Body of PUT /api/workouts/queue/{id}/shoe. `shoeId: null` takes the
+    planned pair off. The same field as on a recorded workout's shoe route."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    shoe_id: uuid.UUID | None = Field(alias="shoeId")
+
+
+class SessionShoeRead(BaseModel):
+    """The pair planned on a session. camelCase, like the compositions the
+    app-facing queue routes return."""
+
+    session_id: uuid.UUID = Field(serialization_alias="sessionId")
+    planned_shoe_id: uuid.UUID | None = Field(serialization_alias="plannedShoeId")

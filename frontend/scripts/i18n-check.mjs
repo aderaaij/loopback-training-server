@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Compares the text the screens wrap in t() / tn() with each catalog in
+ * Compares the text the screens wrap in t() / tn() / tx() with each catalog in
  * src/lib/locales/, and lists:
  *   - text without a translation (it shows in English until it has one),
  *   - translations whose English is no longer in the code,
@@ -49,15 +49,17 @@ for (const file of sourceFiles(src)) {
   const visit = (node) => {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
       const name = node.expression.text
-      if (name === 't' || name === 'tn') {
+      if (name === 't' || name === 'tn' || name === 'tx') {
         const { line } = sf.getLineAndCharacterOfPosition(node.getStart())
         const where = `${relative(root, file)}:${line + 1}`
         const [first, second, third] = node.arguments
         if (!insideFunction(node)) problems.push(`${where}  ${name}() runs when the file loads; call it while rendering`)
-        if (name === 't') {
+        if (name !== 'tn') {
+          // tx(text, tags, params, context) has its context one place later.
+          const contextArg = name === 'tx' ? node.arguments[3] : third
           const text = literal(first)
-          const context = third ? literal(third) : undefined
-          if (text === null || context === null) problems.push(`${where}  t() with text or context that is not a plain string`)
+          const context = contextArg ? literal(contextArg) : undefined
+          if (text === null || context === null) problems.push(`${where}  ${name}() with text or context that is not a plain string`)
           else if (context) note(used.contexts, `${context}\u0000${text}`, where)
           else note(used.strings, text, where)
         } else {
@@ -102,11 +104,22 @@ for (const file of readdirSync(localesDir).filter((f) => f.endsWith('.ts')).sort
     }
     for (const key of has[kind]) if (!used[kind].has(key)) unused.push(show(key))
   }
+  // A translation keeps the {placeholders} and <tags> of its English text.
+  const marks = (text) => (text.match(/\{\w+\}|<\/?\w+>/g) ?? []).sort().join(' ')
+  const differs = []
+  const compare = (english, translated) => {
+    if (marks(english) !== marks(translated)) differs.push(`${JSON.stringify(english)}  →  ${JSON.stringify(translated)}`)
+  }
+  for (const [english, translated] of Object.entries(catalog.strings)) compare(english, translated)
+  for (const texts of Object.values(catalog.contexts ?? {})) {
+    for (const [english, translated] of Object.entries(texts)) compare(english, translated)
+  }
   const total = used.strings.size + used.contexts.size + used.plurals.size
   console.log(`${file}: ${total - missing.length} of ${total} translated`)
   if (missing.length) console.log(`  Without a translation (${missing.length}):\n${missing.map((m) => `    ${m}`).join('\n')}`)
   if (unused.length) console.log(`  No longer in the code (${unused.length}):\n${unused.map((u) => `    ${u}`).join('\n')}`)
-  findings += missing.length + unused.length
+  if (differs.length) console.log(`  Placeholders or tags differ from the English (${differs.length}):\n${differs.map((d) => `    ${d}`).join('\n')}`)
+  findings += missing.length + unused.length + differs.length
 }
 
 if (process.argv.includes('--strict') && findings) process.exit(1)

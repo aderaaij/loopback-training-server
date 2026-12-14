@@ -1,5 +1,6 @@
 import { Brain, DeviceMobile } from '@phosphor-icons/react'
 import { useState } from 'react'
+import { t } from '../lib/language'
 import { onApplePhone } from '../lib/phonePairing'
 import { useCreatePairingCode } from '../lib/queries'
 import type { AuthUser } from '../lib/types'
@@ -25,10 +26,10 @@ export function PhoneAppCard({ user }: { user: AuthUser }) {
         </span>
         <div style={{ flex: 1, minWidth: 160 }}>
           <div className="display" style={{ fontSize: 16, fontWeight: 600 }}>
-            Connect the iPhone app
+            {t('Connect the iPhone app')}
           </div>
           <div className="mono-meta" style={{ marginTop: 3 }}>
-            scan a QR code with the app instead of typing this server&apos;s address and your password
+            {t("scan a QR code with the app instead of typing this server's address and your password")}
           </div>
         </div>
         <button
@@ -41,7 +42,7 @@ export function PhoneAppCard({ user }: { user: AuthUser }) {
           }}
         >
           {/* A phone cannot scan its own screen: there the dialog leads with a link. */}
-          {onApplePhone() ? 'Connect this phone' : 'Show QR code'}
+          {onApplePhone() ? t('Connect this phone') : t('Show QR code')}
         </button>
       </div>
       {open && (
@@ -70,14 +71,14 @@ export function CoachCard() {
         </span>
         <div style={{ flex: 1, minWidth: 160 }}>
           <div className="display" style={{ fontSize: 16, fontWeight: 600 }}>
-            Connect Claude or another assistant
+            {t('Connect Claude or another assistant')}
           </div>
           <div className="mono-meta" style={{ marginTop: 3 }}>
-            an extension for Claude Desktop, ready-to-paste setup for Claude Code, Cursor and VS Code
+            {t('an extension for Claude Desktop, ready-to-paste setup for Claude Code, Cursor and VS Code')}
           </div>
         </div>
         <button className="btn-accent" style={{ padding: '9px 16px', fontSize: 13 }} onClick={() => setOpen(true)}>
-          Connect
+          {t('Connect')}
         </button>
       </div>
       {open && <ConnectCoachModal onClose={() => setOpen(false)} />}

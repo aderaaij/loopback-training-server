@@ -75,6 +75,7 @@ _HEAD = """\
     - add_shoe: Add a pair
     - update_shoe: Rename a pair, correct its distances, make it the default, retire it or bring it back
     - assign_shoe: Put a pair on a workout, or take it off
+    - plan_shoe: Pick the pair for a queued session ahead of the run, or take it off
 
     Write tools (training queue → Apple Watch):
     - get_pending_workouts: See what workouts are queued up (pending only)

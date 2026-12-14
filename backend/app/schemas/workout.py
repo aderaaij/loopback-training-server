@@ -293,6 +293,9 @@ class WorkoutContextQueueItem(BaseModel):
     status: str
     scheduled_date: datetime | None
     plan_id: uuid.UUID | None
+    # The pair that was picked for the session ahead of the run, if any. The
+    # pair the workout was done in is the workout's own shoe_id.
+    planned_shoe_id: uuid.UUID | None = None
     workout_data: dict | None
     completed_at: datetime | None
 

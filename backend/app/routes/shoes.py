@@ -14,6 +14,7 @@ from sqlalchemy import func, select, update
 
 from app.auth import CurrentUser
 from app.database import DbSession
+from app.models.queue import WorkoutQueue
 from app.models.shoe import Shoe
 from app.models.workout import Workout
 from app.tenancy import get_owned
@@ -155,6 +156,14 @@ def update_shoe(shoe_id: uuid.UUID, payload: ShoeUpdate, db: DbSession, user: Cu
             shoe.retired_at = func.now()
             # New runs must not keep landing on a pair that is put away.
             shoe.is_default = False
+            # Nor will it be worn on the sessions it was planned on. They
+            # stay without one when the pair is brought back: nobody planned
+            # it again.
+            db.execute(
+                update(WorkoutQueue)
+                .where(WorkoutQueue.user_id == user.id, WorkoutQueue.planned_shoe_id == shoe.id)
+                .values(planned_shoe_id=None)
+            )
         elif not payload.retired:
             shoe.retired_at = None
     if "is_default" in sent and payload.is_default is not None:
@@ -174,7 +183,8 @@ def update_shoe(shoe_id: uuid.UUID, payload: ShoeUpdate, db: DbSession, user: Cu
 
 @router.delete("/{shoe_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_shoe(shoe_id: uuid.UUID, db: DbSession, user: CurrentUser):
-    """Removes the pair. Its workouts stay, without a pair."""
+    """Removes the pair. Its workouts stay, without a pair, and so do the
+    sessions it was planned on (both by the foreign key's SET NULL)."""
     shoe = get_owned(db, Shoe, shoe_id, user)
     db.delete(shoe)
     db.commit()

@@ -609,6 +609,10 @@ class TrainingClient:
         """Put a pair on a workout, or take it off with None."""
         return await self._request("PUT", f"/api/workouts/{workout_id}/shoe", json={"shoeId": shoe_id})
 
+    async def set_session_shoe(self, session_id: str, shoe_id: str | None) -> list | dict:
+        """Plan a pair on a planned session, or take the plan off with None."""
+        return await self._request("PUT", f"/api/workouts/queue/{session_id}/shoe", json={"shoeId": shoe_id})
+
     async def list_setbacks(self, active: bool | None = None, since: str | None = None) -> list | dict:
         """Illnesses and injuries, open ones first."""
         params: dict[str, Any] = {}

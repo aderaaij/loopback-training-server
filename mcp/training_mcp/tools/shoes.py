@@ -30,7 +30,9 @@ async def get_shoes(include_retired: bool = True) -> dict | list:
     run they answer, including the ones where the current pair was right:
     that is what marks it checked and stops the question coming back. Skip
     the question when only one pair is in rotation, for older runs, and for
-    anything that is not a run.
+    anything that is not a run. A run that took the pair planned on its
+    session (plan_shoe) arrives with `shoe_confirmed: true` and needs no
+    question.
 
     Args:
         include_retired: Include pairs the athlete has put away (default true).
@@ -41,8 +43,9 @@ async def get_shoes(include_retired: bool = True) -> dict | list:
         camelCase and every distance is in METERS:
 
         - id: matches `shoe_id` on a workout (get_recent_runs,
-          get_workout_detail). Pass it to get_recent_runs as `shoe_id` to list
-          the runs done in this pair.
+          get_workout_detail) and `planned_shoe_id` on a queued session
+          (list_queued_workouts). Pass it to get_recent_runs as `shoe_id` to
+          list the runs done in this pair.
         - name: what the athlete called the pair.
         - distance: total on the pair — `startDistance` plus every workout
           assigned to it.
@@ -144,8 +147,9 @@ async def update_shoe(
         is_default: True makes this the pair new runs land on (replacing the
             current default); false leaves the athlete with no default. A
             retired pair cannot be the default.
-        retired: True puts the pair away (it also stops being the default);
-            false brings it back into rotation.
+        retired: True puts the pair away (it also stops being the default,
+            and comes off every session it was planned on); false brings it
+            back into rotation.
 
     Returns:
         The updated pair, in the shape get_shoes lists.
@@ -198,4 +202,39 @@ async def assign_shoe(workout_id: str, shoe_id: str | None = None) -> dict | lis
         return await client.set_workout_shoe(workout_id, shoe_id)
     except Exception as e:
         logger.exception(f"Error in assign_shoe: {e}")
+        return {"error": str(e)}
+
+
+@shoes_router.tool
+@text_result
+async def plan_shoe(session_id: str, shoe_id: str | None = None) -> dict | list:
+    """
+    Plan a pair of shoes on a queued session ahead of the run, or take the
+    plan off.
+
+    Use it when the athlete says which pair they will wear for a coming
+    session ("the race shoes for Sunday's long run"). The run that counts for
+    the session then takes that pair when it is uploaded, instead of the
+    default pair, and arrives already checked (`shoe_confirmed: true`).
+    Never plan a pair from the kind of session: the athlete says which.
+
+    It only plans. A run that has already been uploaded keeps the pair it
+    has, so for a session that is done use assign_shoe on the run instead.
+    A pair the athlete sets on the run by hand always wins over the plan.
+
+    Args:
+        session_id: The queue item's own `id` (from list_queued_workouts or
+            get_pending_workouts), not the `id` inside its `workout_data`.
+        shoe_id: The pair's id from get_shoes. A retired pair is refused.
+            Leave out to take the planned pair off the session; its run then
+            gets the default pair as usual.
+
+    Returns:
+        `sessionId` and `plannedShoeId` (null when none is planned). The
+        session's `planned_shoe_id` in list_queued_workouts says the same.
+    """
+    try:
+        return await client.set_session_shoe(session_id, shoe_id)
+    except Exception as e:
+        logger.exception(f"Error in plan_shoe: {e}")
         return {"error": str(e)}
