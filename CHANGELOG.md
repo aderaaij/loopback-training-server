@@ -10,6 +10,18 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Added
+
+- **Spanish on the dashboard.** The third translation after Portuguese and
+  Dutch, covering the same ground as Dutch (the sign-in and first-run setup
+  screen, the language and time zone settings, the coach's analysis, best
+  efforts and training load) plus the navigation, the connect cards and the
+  Settings screen. A browser set to Spanish (`es`, any region) gets it
+  on its own, and **Settings → Language** offers it by name. Anything without a
+  translation shows in English.
+
 ## [0.1.46] — 2026-12-14
 
 ### Fixed
