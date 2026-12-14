@@ -17,6 +17,7 @@ npm install
 npm run dev        # Vite on :5173, proxies /api → localhost:8001
 npx tsc -b         # typecheck
 npm run build      # production build (also runs inside the Docker build)
+npm test           # tests of the helpers in src/lib (Node 22.18 or newer)
 ```
 
 ## Notes

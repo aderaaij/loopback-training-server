@@ -6,7 +6,6 @@ the server instructions, which every athlete's client reads.
 """
 
 import logging
-from datetime import date as date_type
 from typing import Annotated, Any, Literal
 
 from fastmcp import FastMCP
@@ -238,7 +237,7 @@ async def log_setback_status(
         The setback with its check-ins.
     """
     try:
-        day = date or date_type.today().isoformat()
+        day = date or (await client.athlete_today()).isoformat()
         body: dict[str, Any] = {"status": status}
         if note is not None:
             body["note"] = note

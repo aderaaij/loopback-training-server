@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -10,6 +10,9 @@ from app.database import Base
 
 class WorkoutAction(Base):
     __tablename__ = "workout_action"
+    # Mirrors the migration that made the table. Without it the test schema
+    # (built from the models) accepts an action the real database refuses.
+    __table_args__ = (CheckConstraint("action IN ('edit', 'delete')", name="ck_workout_action_action"),)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(

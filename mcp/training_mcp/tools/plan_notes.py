@@ -63,6 +63,12 @@ async def get_plan_context(
           - units_hint: how to talk and author workouts for this athlete's
             units. Follow it: an athlete on miles should never be handed
             kilometers.
+          - timezone: the IANA zone the athlete lives in, or null when none
+            is set (days are then counted in UTC)
+          - today: today's date where the athlete is. Use it, not your own
+            idea of the date, for "today", "this week" and "yesterday".
+          - timezone_hint: how to read timestamps and write a session's
+            scheduled time for this athlete. Follow it.
           - setbacks: the athlete's open illnesses and injuries, plus those
             that ended in the last three weeks (kind, severity, startDate,
             endDate, days, checkins, and for open ones `recovery`: whether
@@ -70,6 +76,10 @@ async def get_plan_context(
             when the athlete does not share them.
           - setback_hint: what to do about them. Follow it when it is not
             empty: an open setback comes before the plan.
+          - review_hint: not empty when a plan that just ended, or is in
+            its last days, has no review from you yet. It names the plan.
+            Offer the athlete a look back at it (get_plan_summary, then
+            save_plan_review) before planning what comes next.
     """
     try:
         return await client.get_plan_context(

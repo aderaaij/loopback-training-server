@@ -1,14 +1,21 @@
 import uuid
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import func, or_, select
+from fastapi.responses import JSONResponse
+from sqlalchemy import and_, case, delete, func, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from app import plan_summary
 from app.auth import CurrentUser
+from app.data_consent import BODY, RECOVERY, CurrentConsent
 from app.database import DbSession
-from app.models.plan import SCHEDULED_STATUSES, Plan
+from app.local_day import athlete_zone, day_in, instants_around, today_for, workout_day
+from app.models.health_metrics import DailyHealthMetrics
+from app.models.plan import SCHEDULED_STATUSES, Plan, PlanReview
 from app.models.plan_note import PlanNote
 from app.models.queue import WorkoutQueue
+from app.models.setback import Setback
 from app.models.user import User
 from app.models.workout import Workout
 from app.routes.schedule import STRENGTH_ACTIVITY
@@ -26,6 +33,7 @@ from app.schemas.plan import (
     ScheduleSession,
     ScheduleSessionMove,
 )
+from app.schemas.plan_summary import PlanReviewRead, PlanReviewUpdate, PlanSummaryRead
 from app.schemas.queue import QueueItemRead
 from app.schemas.validation import PlanValidateResponse
 from app.tenancy import get_owned
@@ -39,7 +47,8 @@ def _progress_by_plan(db: DbSession, user: User, plans: list[Plan]) -> dict[uuid
     plus, for plans carrying a recurring schedule, the scheduled strength
     sessions — completed when a strength workout landed on the session's date
     (the same date-matching the calendar's `completed` flag uses), skipped
-    when the date passed unmatched, remaining otherwise."""
+    when the date passed unmatched, remaining otherwise. A workout's date is
+    its own day and "passed" is by the athlete's today (app/local_day.py)."""
     if not plans:
         return {}
     rows = db.execute(
@@ -61,18 +70,20 @@ def _progress_by_plan(db: DbSession, user: User, plans: list[Plan]) -> dict[uuid
     sessions_by_plan = {p.id: resolve_sessions((p.metadata_ or {}).get("schedule")) for p in plans}
     dates = [s["date"] for sessions in sessions_by_plan.values() for s in sessions]
     if dates:
+        lo, hi = instants_around(min(dates), max(dates))
+        tz = athlete_zone(user)
         done_dates = {
-            start.date()
-            for start in db.scalars(
-                select(Workout.start_date).where(
+            workout_day(start, recorded_in, tz)
+            for start, recorded_in in db.execute(
+                select(Workout.start_date, Workout.time_zone).where(
                     Workout.user_id == user.id,
                     Workout.activity_type == STRENGTH_ACTIVITY,
-                    Workout.start_date >= datetime.combine(min(dates), time.min, tzinfo=timezone.utc),
-                    Workout.start_date <= datetime.combine(max(dates), time.max, tzinfo=timezone.utc),
+                    Workout.start_date >= lo,
+                    Workout.start_date < hi,
                 )
             )
         }
-        today = datetime.now(timezone.utc).date()
+        today = today_for(user)
         for plan_id, sessions in sessions_by_plan.items():
             for s in sessions:
                 p = out.setdefault(plan_id, PlanProgress())
@@ -120,20 +131,20 @@ def _runs_by_date(db: DbSession, user: User, dates: list) -> dict:
     strength session could collide with."""
     if not dates:
         return {}
-    lo = datetime.combine(min(dates), time.min, tzinfo=timezone.utc)
-    hi = datetime.combine(max(dates), time.max, tzinfo=timezone.utc)
+    lo, hi = instants_around(min(dates), max(dates))
     rows = db.scalars(
         select(WorkoutQueue).where(
             WorkoutQueue.user_id == user.id,
             WorkoutQueue.status != "skipped",  # a skipped run no longer occupies its day
             WorkoutQueue.scheduled_date.is_not(None),
             WorkoutQueue.scheduled_date >= lo,
-            WorkoutQueue.scheduled_date <= hi,
+            WorkoutQueue.scheduled_date < hi,
         )
     ).all()
+    tz = athlete_zone(user)
     out: dict = {}
     for r in rows:
-        out.setdefault(r.scheduled_date.date(), []).append(r.title)
+        out.setdefault(day_in(r.scheduled_date, tz), []).append(r.title)
     return out
 
 
@@ -185,7 +196,7 @@ def create_plan(payload: PlanCreate, db: DbSession, user: CurrentUser):
     db.commit()
     db.refresh(plan)
     return _plan_read(plan, _progress_by_plan(db, user, [plan]).get(plan.id, PlanProgress()),
-                      datetime.now(timezone.utc).date())
+                      today_for(user))
 
 
 @router.get("", response_model=list[PlanRead])
@@ -204,7 +215,7 @@ def list_plans(
 
     plans = db.scalars(q).all()
     progress = _progress_by_plan(db, user, plans)
-    today = datetime.now(timezone.utc).date()
+    today = today_for(user)
     return [_plan_read(p, progress.get(p.id, PlanProgress()), today) for p in plans]
 
 
@@ -212,7 +223,7 @@ def list_plans(
 def get_plan(plan_id: uuid.UUID, db: DbSession, user: CurrentUser):
     plan = get_owned(db, Plan, plan_id, user)
     progress = _progress_by_plan(db, user, [plan])
-    return _plan_read(plan, progress.get(plan.id, PlanProgress()), datetime.now(timezone.utc).date())
+    return _plan_read(plan, progress.get(plan.id, PlanProgress()), today_for(user))
 
 
 @router.patch("/{plan_id}", response_model=PlanRead)
@@ -237,7 +248,7 @@ def update_plan(plan_id: uuid.UUID, payload: PlanUpdate, db: DbSession, user: Cu
     db.commit()
     db.refresh(plan)
     return _plan_read(plan, _progress_by_plan(db, user, [plan]).get(plan.id, PlanProgress()),
-                      datetime.now(timezone.utc).date())
+                      today_for(user))
 
 
 @router.post("/{plan_id}/complete", response_model=PlanCompleteResponse)
@@ -252,7 +263,7 @@ def complete_plan(plan_id: uuid.UUID, payload: PlanCompleteRequest, db: DbSessio
     if plan.status != "active":
         raise HTTPException(status_code=400, detail="Only an active plan can be completed")
 
-    today = datetime.now(timezone.utc).date()
+    today = today_for(user)
     completion: dict = {"completed_on": today.isoformat()}
     if payload.rating is not None:
         completion["rating"] = payload.rating
@@ -330,6 +341,268 @@ def validate_plan(plan_id: uuid.UUID, db: DbSession, user: CurrentUser):
     plan = get_owned(db, Plan, plan_id, user)
     warnings, weeks = run_validation(db, user, plan)
     return PlanValidateResponse(plan_id=plan.id, warnings=warnings, weeks=weeks)
+
+
+def _summary(db: DbSession, user: User, plan: Plan, body: bool, recovery: bool) -> dict:
+    """The plan's summary as a dict in the shape of `PlanSummaryRead`. The
+    arithmetic and its reasons are in app/plan_summary.py; this reads the
+    rows. `body` and `recovery` say whether VO2 max, and resting heart rate
+    and setbacks, may be in it: a key that may not is left out, not null.
+
+    None of the statements reads a workout's `data`: the plan's session
+    counts, its sessions' ids, the workouts of its days by column, the daily
+    metrics of its days, the setbacks and the review."""
+    today = today_for(user)
+    tz = athlete_zone(user)
+    stamp = plan_summary.completion(plan.metadata_)
+    stopped = plan_summary.stopped_on(
+        plan.status,
+        stamp["completed_on"] if stamp else None,
+        day_in(plan.updated_at, tz) if plan.updated_at else None,
+    )
+    span = plan_summary.window(plan.start_date, plan.end_date, stopped, today)
+    weeks = plan_summary.weeks_of(span)
+
+    runs: list[plan_summary.Run] = []
+    if weeks:
+        sessions = set(
+            db.scalars(
+                select(WorkoutQueue.id).where(WorkoutQueue.user_id == user.id, WorkoutQueue.plan_id == plan.id)
+            )
+        )
+        # A strength plan's workouts arrive under HealthKit's name for them.
+        activity = STRENGTH_ACTIVITY if plan.activity_type == "strength" else plan.activity_type
+        lo, hi = instants_around(span.first, span.last)
+        for row in db.execute(
+            select(
+                Workout.id,
+                Workout.start_date,
+                Workout.end_date,
+                Workout.time_zone,
+                Workout.total_distance,
+                Workout.duration,
+                Workout.plan_workout_id,
+            ).where(
+                Workout.user_id == user.id,
+                Workout.activity_type == activity,
+                Workout.start_date >= lo,
+                Workout.start_date < hi,
+            )
+        ):
+            day = workout_day(row.start_date, row.time_zone, tz)
+            if not span.first <= day <= span.last:
+                continue
+            duration = row.duration
+            if duration is None and row.end_date is not None:
+                duration = max(0.0, (row.end_date - row.start_date).total_seconds())
+            runs.append(
+                plan_summary.Run(
+                    id=row.id,
+                    day=day,
+                    distance=row.total_distance,
+                    duration=duration,
+                    planned=row.plan_workout_id in sessions,
+                )
+            )
+    plan_summary.tally(weeks, runs)
+    counted = [run for week in weeks for run in week.runs]
+    planned = sum(1 for run in counted if run.planned)
+    longest = plan_summary.longest(counted)
+
+    review = db.get(PlanReview, plan.id)
+    outcomes = {
+        o["position"]: {"outcome": o["outcome"], "note": o.get("note")}
+        for o in ((review.goal_outcomes or []) if review else [])
+    }
+
+    out: dict = {
+        "plan_id": plan.id,
+        "name": plan.name,
+        "activity_type": plan.activity_type,
+        "status": plan.status,
+        "start_date": span.first,
+        "end_date": span.last,
+        "days": span.days,
+        "in_progress": span.in_progress,
+        "timezone": getattr(tz, "key", "UTC"),
+        "sessions": _progress_by_plan(db, user, [plan]).get(plan.id, PlanProgress()),
+        "totals": {
+            "workouts": len(counted),
+            "distance": sum(run.distance or 0.0 for run in counted),
+            "duration": sum(run.duration or 0.0 for run in counted),
+            "planned_workouts": planned,
+            "extra_workouts": len(counted) - planned,
+            "longest": (
+                {"workout_id": longest.id, "date": longest.day, "distance": longest.distance} if longest else None
+            ),
+        },
+        "weeks": [
+            {
+                "week": w.week,
+                "start_date": w.start_date,
+                "end_date": w.end_date,
+                "days": w.days,
+                "complete": w.complete,
+                "workouts": w.workouts,
+                "distance": w.distance,
+                "duration": w.duration,
+                "longest_distance": w.longest_distance,
+            }
+            for w in weeks
+        ],
+        "weekly_distance": plan_summary.change(weeks, lambda w: w.distance),
+        "longest_run": plan_summary.change(weeks, lambda w: w.longest_distance or 0.0),
+        "goals": plan_summary.goals(plan.metadata_, weeks, outcomes),
+        "completion": stamp,
+        "review": review,
+    }
+
+    metrics = []
+    if weeks and (body or recovery):
+        metrics = db.execute(
+            select(DailyHealthMetrics.date, DailyHealthMetrics.vo2_max, DailyHealthMetrics.resting_heart_rate).where(
+                DailyHealthMetrics.user_id == user.id,
+                DailyHealthMetrics.date >= span.first,
+                DailyHealthMetrics.date <= span.last,
+            )
+        ).all()
+    if body:
+        out["vo2_max"] = plan_summary.readings([(m.date, m.vo2_max) for m in metrics])
+    if recovery:
+        out["resting_heart_rate"] = plan_summary.ends_compared(
+            [(m.date, m.resting_heart_rate) for m in metrics], span
+        )
+        out["setbacks"] = []
+        if weeks:
+            setbacks = db.scalars(
+                select(Setback)
+                .where(
+                    Setback.user_id == user.id,
+                    Setback.start_date <= span.last,
+                    or_(Setback.end_date.is_(None), Setback.end_date >= span.first),
+                )
+                .order_by(Setback.start_date)
+            ).all()
+            out["setbacks"] = [
+                {
+                    "kind": s.kind,
+                    "severity": s.severity,
+                    "start_date": s.start_date,
+                    "end_date": s.end_date,
+                    "body_part": s.body_part,
+                    "days": plan_summary.days_inside(s.start_date, s.end_date, span, today),
+                }
+                for s in setbacks
+            ]
+    return out
+
+
+@router.get("/{plan_id}/summary", response_model=PlanSummaryRead)
+def get_plan_summary(plan_id: uuid.UUID, db: DbSession, user: CurrentUser, consent: CurrentConsent):
+    """How a plan went: what was done in each of its weeks, the first week
+    against the best and the last, VO2 max and resting heart rate over its
+    days, each goal with what the workouts say about it, and the coach's
+    review when one was saved. Worked out on request; see app/plan_summary.py.
+
+    Any plan has one, also one that is still running (`in_progress`) or has
+    not started (no weeks). The phone app shows it on a finished plan and
+    the coach reads it before writing the review.
+
+    VO2 max is a `body` figure, resting heart rate and setbacks are
+    `recovery`. For a coach the athlete does not share them with, those keys
+    are absent, not null: null means "no reading" here.
+    """
+    plan = get_owned(db, Plan, plan_id, user)
+    body, recovery = consent.allows(BODY), consent.allows(RECOVERY)
+    read = PlanSummaryRead.model_validate(_summary(db, user, plan, body, recovery))
+    if body and recovery:
+        return read
+    withheld = set() if body else {"vo2_max"}
+    if not recovery:
+        withheld |= {"resting_heart_rate", "setbacks"}
+    # A Response bypasses response_model validation, which is the point: the
+    # model would put the dropped keys back as null.
+    return JSONResponse(read.model_dump(mode="json", exclude=withheld))
+
+
+@router.put("/{plan_id}/review", response_model=PlanReviewRead)
+def set_plan_review(plan_id: uuid.UUID, body: PlanReviewUpdate, db: DbSession, user: CurrentUser):
+    """Save what the coach concluded about a plan, for the athlete to read
+    on the finished plan and for a later conversation to pick up.
+
+    One per plan, so this is an upsert and a second save replaces the first,
+    goal outcomes included: `created_at` stays, `updated_at` moves. Saving
+    the very same review again changes nothing, `updated_at` included, so a
+    request that was sent twice does not read as a rewrite.
+
+    A goal outcome names its goal by position in the plan's
+    `metadata.goals`; a position the plan does not have is refused with the
+    number of goals it does have, since an outcome on the wrong goal would
+    be shown to the athlete as a verdict.
+
+    The coach calls this (it is in COACH_ROUTES), and the athlete's own
+    token may too. Taking a review away again is the athlete's alone, below.
+    """
+    plan = get_owned(db, Plan, plan_id, user)
+    outcomes = [o.model_dump() for o in body.goal_outcomes] if body.goal_outcomes else None
+    if outcomes:
+        positions = {position for position, _ in plan_summary.goal_list(plan.metadata_)}
+        unknown = [o["position"] for o in outcomes if o["position"] not in positions]
+        if unknown:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"goal_outcomes names position {unknown[0]}, and this plan's metadata.goals has "
+                    f"{len(positions)} goal(s), counted from 1. Read the plan's summary for the goals "
+                    "and their positions."
+                ),
+            )
+
+    now = datetime.now(timezone.utc)
+    # One statement, so two saves arriving together (an assistant repeating a
+    # tool call) both succeed instead of the second failing on the key.
+    stmt = pg_insert(PlanReview).values(
+        plan_id=plan.id,
+        user_id=user.id,
+        headline=body.headline,
+        summary=body.summary,
+        goal_outcomes=outcomes,
+        created_at=now,
+        updated_at=now,
+    )
+    unchanged = and_(
+        PlanReview.summary == stmt.excluded.summary,
+        PlanReview.headline.is_not_distinct_from(stmt.excluded.headline),
+        PlanReview.goal_outcomes.is_not_distinct_from(stmt.excluded.goal_outcomes),
+    )
+    stmt = stmt.on_conflict_do_update(
+        index_elements=[PlanReview.plan_id],
+        set_={
+            "headline": stmt.excluded.headline,
+            "summary": stmt.excluded.summary,
+            "goal_outcomes": stmt.excluded.goal_outcomes,
+            "updated_at": case((unchanged, PlanReview.updated_at), else_=stmt.excluded.updated_at),
+        },
+    ).returning(
+        PlanReview.headline,
+        PlanReview.summary,
+        PlanReview.goal_outcomes,
+        PlanReview.created_at,
+        PlanReview.updated_at,
+    )
+    saved = PlanReviewRead.model_validate(db.execute(stmt).one())
+    db.commit()
+    return saved
+
+
+@router.delete("/{plan_id}/review", status_code=status.HTTP_204_NO_CONTENT)
+def clear_plan_review(plan_id: uuid.UUID, db: DbSession, user: CurrentUser):
+    """Remove the coach's review from a plan. The athlete's to do, from the
+    app: the coach replaces a review, it does not remove one, so this is not
+    in COACH_ROUTES. Nothing to remove is not an error."""
+    plan = get_owned(db, Plan, plan_id, user)
+    db.execute(delete(PlanReview).where(PlanReview.plan_id == plan.id))
+    db.commit()
 
 
 @router.get("/{plan_id}/schedule", response_model=PlanScheduleResponse)

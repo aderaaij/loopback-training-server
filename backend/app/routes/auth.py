@@ -306,8 +306,8 @@ class PairingStatusResponse(_CamelModel):
 class RedeemPairingRequest(_CamelModel):
     # No limits declared here on purpose: what is not shaped like a code is
     # refused in pairing.redeem with the same 401 as a wrong one. A 422 would
-    # quote the value back, and text that cannot be encoded (half a surrogate
-    # pair) then fails while the refusal is being written, as a 500.
+    # quote the value back, and until app/request_errors.py it failed as a
+    # 500 on text that cannot be encoded (half a surrogate pair).
     code: str
     device_name: str | None = Field(default=None)
 

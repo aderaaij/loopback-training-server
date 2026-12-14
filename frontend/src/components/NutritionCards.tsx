@@ -19,6 +19,7 @@ import { ForkKnife } from '@phosphor-icons/react'
 import { ChartTooltip, Crosshair, GridLines, TipRow, useChartHover } from './charts'
 import { EmptyState, SectionLabel } from './ui'
 import { fmtDay, fmtDistance, fmtWeight, todayKey, weightValue } from '../lib/format'
+import { tn } from '../lib/language'
 import { useUnits } from '../lib/units'
 import type { HealthMetricsDay, NutritionDay, NutritionPeriod } from '../lib/types'
 
@@ -43,21 +44,27 @@ function mean(values: number[]): number | null {
 }
 
 /**
- * How many logged days a nutrition chart draws at a given range.
+ * The most logged days a nutrition chart draws: the newest ones in the range.
  *
- * Nutrition charts plot *logged* days, which are sparse — an unlogged day has
- * no row at all — so a 1y range rarely produces 365 bars. The cap is only a
- * legibility backstop, and unlike the health charts these are not bucketed
- * into weeks: a weekly mean over 2 logged days is an anecdote wearing the
- * costume of a summary, and the per-day pairing behind the energy balance
- * would have to be undone to build it.
+ * Nutrition charts plot *logged* days, one bar each, and unlike the health
+ * charts they are not bucketed into weeks: a weekly mean over 2 logged days is
+ * an anecdote wearing the costume of a summary, and the per-day pairing behind
+ * the energy balance would have to be undone to build it. So the long range
+ * needs a cap to stay legible. 91 is every day of the 90d range (today and the
+ * 90 before it), which leaves 30d and 90d whole; only 1y can run into it, and
+ * someone who logs most days does.
+ *
+ * The cap is on the bars and nothing else. The averages beside them are taken
+ * over every logged day in the selected range: taken over the drawn days they
+ * read the same at 90d and at 1y, since both drew the same newest days. When
+ * a chart draws fewer days than its average covers, its legend says so.
  */
-const nutritionWindow = (rangeDays: number) => Math.min(rangeDays, 90)
+const MAX_BARS = 91
 
-function MacroChart({ days, rangeDays }: { days: NutritionDay[]; rangeDays: number }) {
-  const withMacros = days
-    .filter((d) => MACROS.some((m) => d[m.key] != null))
-    .slice(-nutritionWindow(rangeDays))
+function MacroChart({ days }: { days: NutritionDay[] }) {
+  // Every logged day in the range backs the averages; the newest are drawn.
+  const logged = days.filter((d) => MACROS.some((m) => d[m.key] != null))
+  const withMacros = logged.slice(-MAX_BARS)
   // Before the early return — the hook count must not depend on the data.
   const hover = useChartHover(withMacros.length)
   const hovered = hover.index != null ? withMacros[hover.index] : null
@@ -67,9 +74,9 @@ function MacroChart({ days, rangeDays }: { days: NutritionDay[]; rangeDays: numb
   const H = 190
   const GAP = 2 // surface gap between stacked segments
   const bw = W / withMacros.length
-  const totals = withMacros.map((d) => MACROS.reduce((a, m) => a + (d[m.key] ?? 0), 0))
-  const max = Math.max(...totals, 1)
-  const avgTotal = mean(totals)
+  const total = (d: NutritionDay) => MACROS.reduce((a, m) => a + (d[m.key] ?? 0), 0)
+  const max = Math.max(...withMacros.map(total), 1)
+  const avgTotal = mean(logged.map(total))
 
   // Half width: the balance chart above owns the full-width slot now, and the
   // macro stack survives the squeeze (21 slots at ~25px) better than the
@@ -80,7 +87,7 @@ function MacroChart({ days, rangeDays }: { days: NutritionDay[]; rangeDays: numb
         <SectionLabel>Macros · grams per day</SectionLabel>
         <div className="hm-legend">
           {MACROS.map((m) => {
-            const avg = mean(withMacros.map((d) => d[m.key]).filter((v): v is number => v != null))
+            const avg = mean(logged.map((d) => d[m.key]).filter((v): v is number => v != null))
             return (
               <span key={m.key}>
                 <span className="line-swatch" style={{ background: m.color }} />
@@ -136,7 +143,19 @@ function MacroChart({ days, rangeDays }: { days: NutritionDay[]; rangeDays: numb
       {avgTotal != null && (
         <div className="chart-legend">
           <span className="cl" style={{ color: 'var(--muted)' }}>
-            {round(avgTotal)}g total per day on average · {withMacros.length} days shown
+            {logged.length > withMacros.length
+              ? tn(
+                  '{total}g total per day on average over {n} logged day · most recent {shown} shown',
+                  '{total}g total per day on average over {n} logged days · most recent {shown} shown',
+                  logged.length,
+                  { total: round(avgTotal), shown: withMacros.length },
+                )
+              : tn(
+                  '{total}g total per day on average · {n} day shown',
+                  '{total}g total per day on average · {n} days shown',
+                  withMacros.length,
+                  { total: round(avgTotal) },
+                )}
           </span>
         </div>
       )}
@@ -201,16 +220,10 @@ function pairEnergy(days: NutritionDay[], metrics: HealthMetricsDay[]): EnergyRo
  * Degrades to a plain intake chart when nothing has a TDEE — which is the
  * state of any install whose app build predates basal-energy sync.
  */
-function EnergyBalanceChart({
-  days,
-  metrics,
-  rangeDays,
-}: {
-  days: NutritionDay[]
-  metrics: HealthMetricsDay[]
-  rangeDays: number
-}) {
-  const rows = pairEnergy(days, metrics).slice(-nutritionWindow(rangeDays))
+function EnergyBalanceChart({ days, metrics }: { days: NutritionDay[]; metrics: HealthMetricsDay[] }) {
+  // Every logged day in the range backs the average; the newest are drawn.
+  const inRange = pairEnergy(days, metrics)
+  const rows = inRange.slice(-MAX_BARS)
   // Before the early return — the hook count must not depend on the data.
   const hover = useChartHover(rows.length)
   const hovered = hover.index != null ? rows[hover.index] : null
@@ -224,8 +237,9 @@ function EnergyBalanceChart({
 
   // Averaged over days that hold BOTH a complete intake and a complete TDEE —
   // never by differencing an intake average against a TDEE average, which
-  // silently compares a 5-day mean against a 21-day one.
-  const paired = rows.filter((r) => !r.day.partial && r.tdee != null)
+  // silently compares a 5-day mean against a 21-day one. And over every such
+  // day in the selected range, not only the drawn ones (see MAX_BARS).
+  const paired = inRange.filter((r) => !r.day.partial && r.tdee != null)
   const avgBalance = mean(paired.map((r) => r.intake - r.tdee!))
   const hasBurn = rows.some((r) => r.tdee != null)
 
@@ -329,6 +343,14 @@ function EnergyBalanceChart({
             </>
           )}
           {rows.some((r) => r.day.partial) && ' Dimmed days were still being logged.'}
+          {inRange.length > rows.length &&
+            ' ' +
+              tn(
+                'The bars are the most recent {shown} of {n} logged day in this range; the average is over all of them.',
+                'The bars are the most recent {shown} of {n} logged days in this range; the average is over all of them.',
+                inRange.length,
+                { shown: rows.length },
+              )}
         </span>
       </div>
     </div>
@@ -521,12 +543,10 @@ export function NutritionSection({
   days,
   periods,
   metrics,
-  rangeDays,
 }: {
   days: NutritionDay[]
   periods: NutritionPeriod[]
   metrics: HealthMetricsDay[]
-  rangeDays: number
 }) {
   const hasAny = days.length > 0
 
@@ -544,8 +564,8 @@ export function NutritionSection({
         </div>
       ) : (
         <div className="health-grid">
-          <EnergyBalanceChart days={days} metrics={metrics} rangeDays={rangeDays} />
-          <MacroChart days={days} rangeDays={rangeDays} />
+          <EnergyBalanceChart days={days} metrics={metrics} />
+          <MacroChart days={days} />
           <ProteinPerKgChart periods={periods} />
           <WeeklyTable periods={periods} />
         </div>

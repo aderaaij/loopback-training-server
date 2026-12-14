@@ -326,3 +326,17 @@ class WeeklyDays(BaseModel):
         if not any((self.mon, self.tue, self.wed, self.thu, self.fri, self.sat, self.sun)):
             raise ValueError("schedule must set at least one weekday")
         return self
+
+
+class GoalOutcome(BaseModel):
+    """The coach's verdict on one goal of a plan, for save_plan_review."""
+
+    position: int = Field(ge=1, description="The goal's `position` in get_plan_summary's `goals`, counted from 1.")
+    outcome: Literal["met", "partly", "missed"]
+    note: str | None = Field(default=None, max_length=280, description="One short sentence saying why.")
+
+    def wire(self) -> dict:
+        body: dict[str, Any] = {"position": self.position, "outcome": self.outcome}
+        if self.note and self.note.strip():
+            body["note"] = self.note.strip()
+        return body

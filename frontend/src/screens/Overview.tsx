@@ -13,6 +13,7 @@ import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { usePageHeader } from '../components/PageHeader'
 import { FinishBanners } from '../components/PlanCelebration'
+import { TrainingLoadCard } from '../components/TrainingLoadCard'
 import { ConflictPill, IconTile, SectionLabel, StatusPill } from '../components/ui'
 import { activityMeta, effortColor } from '../lib/activity'
 import { useAuth } from '../lib/auth'
@@ -393,6 +394,7 @@ export function Overview() {
         <div className="col-stack">
           <NextUp />
           <RecentWorkouts />
+          <TrainingLoadCard />
         </div>
         <div className="col-stack">
           <ActivePlanCard />

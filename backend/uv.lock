@@ -1632,6 +1632,7 @@ dependencies = [
     { name = "slowapi" },
     { name = "sqlalchemy" },
     { name = "training-mcp" },
+    { name = "tzdata" },
     { name = "uvicorn" },
 ]
 
@@ -1651,6 +1652,7 @@ requires-dist = [
     { name = "slowapi", specifier = ">=0.1.9" },
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "training-mcp", directory = "../mcp" },
+    { name = "tzdata", specifier = ">=2025.2" },
     { name = "uvicorn", specifier = ">=0.34" },
 ]
 provides-extras = ["test"]

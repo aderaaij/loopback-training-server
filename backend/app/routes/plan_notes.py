@@ -1,12 +1,14 @@
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import or_, select
 
+from app import local_day, plan_summary
 from app.auth import CurrentUser
 from app.data_consent import RECOVERY, CurrentConsent
 from app.database import DbSession
+from app.local_day import athlete_zone, day_in, today_for
 from app.models.plan import Plan
 from app.models.plan_note import PlanNote
 from app.models.user import User
@@ -148,8 +150,68 @@ def get_context(
         continuity_hint=hint,
         units=user.units,
         units_hint=_units_hint(user.units),
+        timezone=user.timezone,
+        today=today_for(user),
+        timezone_hint=_timezone_hint(user),
         setbacks=setbacks,
         setback_hint=setback_hint(setbacks),
+        review_hint=_review_hint(db, user, today_for(user)),
+    )
+
+
+# How long after a plan's last day the coach is still told it has no review,
+# and how long before it. The athlete usually plans the next block in the
+# last days of the current one, so the look back belongs there too.
+_REVIEW_DAYS_AFTER = 28
+_REVIEW_DAYS_BEFORE = 3
+
+
+def _review_hint(db: DbSession, user: User, today: date) -> str:
+    """What to tell the coach about a plan that ended, or is about to, and
+    has no review: empty when there is none.
+
+    The plan is the one whose last day is latest among the athlete's active
+    and completed plans without a review, when that day is between three
+    days ahead and four weeks back. Archived and abandoned plans are left
+    out (nobody wants to be walked back through a block they dropped), and
+    so are strength plans, whose figures live in another app.
+    """
+    best: tuple[date, Plan] | None = None
+    for plan in db.scalars(
+        select(Plan).where(
+            Plan.user_id == user.id,
+            Plan.status.in_(("active", "completed")),
+            Plan.activity_type != "strength",
+            Plan.start_date <= today,
+            ~Plan.has_review,
+        )
+    ):
+        stamp = plan_summary.completion(plan.metadata_)
+        stopped = plan_summary.stopped_on(
+            plan.status,
+            stamp["completed_on"] if stamp else None,
+            day_in(plan.updated_at, athlete_zone(user)) if plan.updated_at else None,
+        )
+        last = plan.end_date
+        if stopped is not None and (last is None or stopped < last):
+            last = stopped
+        if last is None:
+            continue
+        if not today - timedelta(days=_REVIEW_DAYS_AFTER) <= last <= today + timedelta(days=_REVIEW_DAYS_BEFORE):
+            continue
+        if best is None or last > best[0]:
+            best = (last, plan)
+    if best is None:
+        return ""
+    last, plan = best
+    # A plan wrapped up today is over, though today is not.
+    over = last < today or plan.status == "completed"
+    when = f"ended on {last.isoformat()}" if over else f"ends on {last.isoformat()}"
+    return (
+        f'The plan "{plan.name}" {when} and has no review yet. Before building what comes next, '
+        f'offer the athlete a look back at it: get_plan_summary("{plan.id}") has the figures. '
+        "Talk them through, then save your conclusion with save_plan_review; the athlete reads it "
+        "on the finished plan in the app. Offer it once, and drop it if they would rather not."
     )
 
 
@@ -174,6 +236,32 @@ def _units_hint(units: str | None) -> str:
         "The athlete has not chosen display units. Use kilometers, min/km and kg "
         "unless they talk in miles; if they do, follow them and suggest setting "
         "Units to Miles in the app or dashboard settings."
+    )
+
+
+def _timezone_hint(user: User) -> str:
+    """What the coach should do about where the athlete is.
+
+    Every timestamp it reads is UTC and its own clock is the server's, so
+    without this it names the wrong day for an evening run in the Americas
+    and schedules a session at an hour that is yesterday on the watch.
+    """
+    if user.timezone is None:
+        return (
+            "No time zone is set for this athlete, so `today` and the days of planned "
+            "sessions are counted in UTC. A workout's `local_date` is still the athlete's "
+            "own day when the workout says where it was recorded (Apple Watch workouts do). "
+            "If they live far from UTC (the Americas, Asia, Oceania), suggest setting "
+            "Time zone under Settings in the dashboard; you cannot set it."
+        )
+    offset = local_day.now().astimezone(athlete_zone(user)).strftime("%z")
+    offset = f"{offset[:3]}:{offset[3:]}"
+    return (
+        f"The athlete lives in {user.timezone} (UTC{offset} now); `today` is the date there. "
+        "Timestamps you read are UTC: convert before you name a day or a time of day, or use "
+        "a workout's `local_date`. Write a session's scheduled_date as their local time with "
+        f"its offset, for example 07:00 as T07:00:00{offset}, and mind that the offset "
+        "changes with daylight saving time."
     )
 
 

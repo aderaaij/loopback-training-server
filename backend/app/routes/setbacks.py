@@ -8,7 +8,7 @@ context leaves setbacks out. The app and dashboard are never filtered.
 """
 
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import or_, select
@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.auth import CurrentUser
 from app.data_consent import RECOVERY, CurrentConsent
 from app.database import DbSession
+from app.local_day import today_for
 from app.models.health_metrics import DailyHealthMetrics
 from app.models.setback import Setback, SetbackCheckin
 from app.schemas.setback import CheckinUpsert, SetbackCreate, SetbackOut, SetbackUpdate
@@ -35,8 +36,9 @@ RECENT_DAYS = 21
 
 
 def _out(db: Session, user, setback: Setback, today: date | None = None) -> SetbackOut:
-    """The setback as sent, with a recovery read while it is still open."""
-    today = today or datetime.now(timezone.utc).date()
+    """The setback as sent, with a recovery read while it is still open.
+    Its days are calendar days from the phone, so "today" is the athlete's."""
+    today = today or today_for(user)
     recovery = None
     if setback.end_date is None:
         first, _ = baseline_window(setback.start_date)
@@ -195,7 +197,7 @@ def delete_checkin(setback_id: uuid.UUID, day: date, db: DbSession, user: Curren
 def context_setbacks(db: Session, user, today: date | None = None) -> list[SetbackOut]:
     """What the coach should know at the start of a conversation: every open
     setback, plus the ones that ended in the last few weeks."""
-    today = today or datetime.now(timezone.utc).date()
+    today = today or today_for(user)
     rows = db.scalars(
         select(Setback)
         .where(

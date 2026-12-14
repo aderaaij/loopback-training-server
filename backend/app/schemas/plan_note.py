@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -63,8 +63,18 @@ class PlanContext(BaseModel):
     # this is the one call the coach makes at the start of every conversation.
     units: str | None = None
     units_hint: str = ""
+    # Where the athlete lives (IANA zone name; null = never set, days are
+    # counted in UTC), what day it is there, and what the coach should do
+    # about the two. Here for the reason units are: the coach's own clock is
+    # the server's, and this is the call it makes first.
+    timezone: str | None = None
+    today: date | None = None
+    timezone_hint: str = ""
     # Open illnesses and injuries plus the ones that ended recently, and what
     # to do about them. Empty when there are none, and also when the athlete
     # does not share `recovery` with the coach.
     setbacks: list[SetbackOut] = []
     setback_hint: str = ""
+    # Set when a plan that just ended, or is about to, has no review from
+    # the coach yet: which plan, and what to do about it. Empty otherwise.
+    review_hint: str = ""

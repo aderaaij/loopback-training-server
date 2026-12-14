@@ -78,5 +78,13 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      # Runs tsc -b (typecheck) followed by the production Vite build.
+      # Runs tsc -b (typecheck, the tests included) followed by the production
+      # Vite build.
       - run: npm run build
+      # oxlint. Its warnings are listed and pass; an error fails the job.
+      - run: npm run lint
+      # The helpers in src/lib, run by Node's own test runner: Node reads the
+      # TypeScript itself (22.18 or newer), so there is nothing to install for
+      # it. frontend/tests/resolve.mjs is the one piece added, see there.
+      - run: node --version
+      - run: npm test
