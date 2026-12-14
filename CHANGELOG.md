@@ -10,6 +10,16 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Added
+
+- **Settings and the sidebar in Portuguese.** Settings with its dialogs (new
+  token, revoke, change password, log out), the sidebar and the read-only
+  banner go through the translation layer and are translated to Portuguese.
+  For contributors: `tx()` takes a sentence with an element inside it, such as
+  bold text, so a translation can move the words around it.
+
 ## [0.1.44] — 2026-12-12
 
 ### Added

@@ -45,6 +45,38 @@ export function translate(catalog: Catalog | null, text: string, params?: Params
   return interpolate(found, params)
 }
 
+/**
+ * Splits text with marked parts, as `tx()` takes it: "Use <b>Connect</b>
+ * instead" gives 'Use ', { tag: 'b', text: 'Connect' }, ' instead'. A
+ * translation keeps the tags and moves them with the words they wrap.
+ */
+export function splitTags(text: string): (string | { tag: string; text: string })[] {
+  const parts: (string | { tag: string; text: string })[] = []
+  let last = 0
+  for (const match of text.matchAll(/<(\w+)>(.*?)<\/\1>/g)) {
+    if (match.index > last) parts.push(text.slice(last, match.index))
+    parts.push({ tag: match[1], text: match[2] })
+    last = match.index + match[0].length
+  }
+  if (last < text.length) parts.push(text.slice(last))
+  return parts
+}
+
+/**
+ * `text` translated and split at its tags, with the values filled in after
+ * the split: a value that contains "<b>" stays text and is not read as a tag.
+ */
+export function translateParts(
+  catalog: Catalog | null,
+  text: string,
+  params?: Params,
+  context?: string,
+): (string | { tag: string; text: string })[] {
+  return splitTags(translate(catalog, text, undefined, context)).map((part) =>
+    typeof part === 'string' ? interpolate(part, params) : { tag: part.tag, text: interpolate(part.text, params) },
+  )
+}
+
 const pluralRules = new Map<string, Intl.PluralRules>()
 
 /**
