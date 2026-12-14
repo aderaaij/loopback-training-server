@@ -22,6 +22,14 @@ class WorkoutQueue(Base):
     workout_data: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     status: Mapped[str] = mapped_column(String(50), index=True, default="pending")
     scheduled_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    # The pair the athlete means to wear, picked ahead of the run. The
+    # workout that counts for this session takes it when it arrives
+    # (`_planned_shoe_id` in routes/workouts.py). A column and not a key in
+    # workout_data, which an edit of the session replaces as a whole.
+    # Deleting the pair clears this, and so does retiring it (routes/shoes.py).
+    planned_shoe_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("shoe.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

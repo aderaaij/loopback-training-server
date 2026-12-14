@@ -126,6 +126,8 @@ def build_calendar(
             "planName": plan_names.get(r.plan_id),
             "routineId": None,
             "queueId": str(r.id),
+            # The pair of shoes picked for the run ahead of time, if any.
+            "plannedShoeId": str(r.planned_shoe_id) if r.planned_shoe_id else None,
             "workoutId": str(workout_for_run[r.id]) if r.id in workout_for_run else None,
             "completed": r.status == "completed",
             "conflict": False,
@@ -152,6 +154,7 @@ def build_calendar(
                 "planName": plan.name,
                 "routineId": s["routineId"],
                 "queueId": None,
+                "plannedShoeId": None,
                 "workoutId": str(done_by_date[d]) if d in done_by_date else None,
                 "completed": d in done_by_date,
                 "conflict": False,

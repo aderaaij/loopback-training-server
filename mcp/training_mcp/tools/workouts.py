@@ -100,7 +100,9 @@ async def get_recent_runs(
           up in get_shoes. Null means no pair was recorded, not barefoot.
         - shoe_confirmed: false means nobody has checked the pair — the run
           still has whatever it got automatically (the default pair, or none).
-          See get_shoes for when that is worth asking the athlete about.
+          See get_shoes for when that is worth asking the athlete about. A
+          run that took the pair planned on its session (plan_shoe) is true
+          from the start.
 
         - source: the HealthKit bundle id of the recording app —
           "com.apple.health.<UUID>" means recorded directly on the Apple Watch
@@ -222,7 +224,10 @@ async def get_workout_context(workout_id: str) -> dict | list:
         nullable keys:
         - queue_item: title, description, activity_type, live status (e.g.
           "completed", "skipped"), scheduled_date, plan_id, the workout_data
-          composition that was planned, completed_at.
+          composition that was planned, completed_at, and planned_shoe_id:
+          the pair picked for the session ahead of the run (plan_shoe), null
+          when none was. The pair the run was done in is the workout's own
+          shoe_id.
         - plan: id, name, activity_type, status, start_date, end_date.
         - feedback: reason, reason_note, action (move/adjust/skip), new_date,
           scheduled_date, dismissed, created_at. Survives queue-item deletion.
