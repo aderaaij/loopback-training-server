@@ -8,6 +8,7 @@ from app.auth import CurrentUser
 from app.database import DbSession
 from app.models.plan import Plan
 from app.models.queue import WorkoutQueue
+from app.models.shoe import Shoe
 from app.schemas.queue import (
     QueueBatchCreatedResponse,
     QueueItemCreate,
@@ -15,6 +16,8 @@ from app.schemas.queue import (
     QueueItemRead,
     QueueItemUpdate,
     QueueStatusUpdate,
+    SessionShoeRead,
+    SessionShoeUpdate,
 )
 from app.tenancy import get_owned
 from app.validation_service import owned_plan_or_none, run_validation
@@ -204,10 +207,14 @@ workout_queue_router = APIRouter()
 
 def _as_composition(item: WorkoutQueue) -> dict:
     """An item's workout_data with the queue item's id injected, so the app
-    can decode it as a QueuedWorkoutComposition."""
+    can decode it as a QueuedWorkoutComposition, and the pair of shoes
+    planned on it (`plannedShoeId`, null when none is)."""
     composition = dict(item.workout_data or {})
     # Use the queue item's ID so the app can DELETE /api/workouts/queue/{id}
     composition["id"] = str(item.id)
+    # Held in a column, never in workout_data: whatever a stored composition
+    # says under this key is not the planned pair.
+    composition["plannedShoeId"] = str(item.planned_shoe_id) if item.planned_shoe_id else None
     return composition
 
 
@@ -275,3 +282,42 @@ def app_mark_queue_item_synced_patch(item_id: uuid.UUID, db: DbSession, user: Cu
         item.status = "synced"
         item.fetched_at = item.fetched_at or datetime.now(timezone.utc)
         db.commit()
+
+
+def _session_shoe(item: WorkoutQueue) -> SessionShoeRead:
+    return SessionShoeRead(session_id=item.id, planned_shoe_id=item.planned_shoe_id)
+
+
+@workout_queue_router.get("/{item_id}/shoe", response_model=SessionShoeRead)
+def app_get_session_shoe(item_id: uuid.UUID, db: DbSession, user: CurrentUser):
+    """The pair of shoes planned on a session, `plannedShoeId: null` when
+    none is."""
+    return _session_shoe(get_owned(db, WorkoutQueue, item_id, user))
+
+
+@workout_queue_router.put("/{item_id}/shoe", response_model=SessionShoeRead)
+def app_set_session_shoe(item_id: uuid.UUID, body: SessionShoeUpdate, db: DbSession, user: CurrentUser):
+    """Plan a pair of shoes on a session ahead of the run, or take the plan
+    off with `shoeId: null`.
+
+    The workout that comes to count for the session takes the pair when it is
+    uploaded, in place of the athlete's default one (`_planned_shoe_id` in
+    routes/workouts.py has the rule). Nothing here touches a workout that
+    already counts for the session: its pair is set on the workout.
+
+    Any activity and a session in any status are fine, as for the fuelling
+    plan next to this. 409 for a retired pair: it is not going to be worn, and
+    retiring a pair takes it off the sessions it was planned on for the same
+    reason (routes/shoes.py).
+    """
+    item = get_owned(db, WorkoutQueue, item_id, user)
+    if body.shoe_id is not None:
+        shoe = get_owned(db, Shoe, body.shoe_id, user)  # 404s if the pair isn't the caller's
+        if shoe.retired_at is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="A retired pair can't be planned on a session"
+            )
+    item.planned_shoe_id = body.shoe_id
+    db.commit()
+    db.refresh(item)
+    return _session_shoe(item)

@@ -79,10 +79,59 @@ def _default_shoe_id(db: DbSession, user, payload: WorkoutCreate) -> uuid.UUID |
     ).first()
     if shoe is None:
         return None
-    started = payload.start_date
+    return shoe.id if _started_in_the_time_of(shoe, payload.start_date) else None
+
+
+def _started_in_the_time_of(shoe: Shoe, started: datetime) -> bool:
+    """Whether a workout began after the pair was added. Only such a workout
+    is ever put on a pair without someone choosing it by hand."""
     if started.tzinfo is None:
         started = started.replace(tzinfo=timezone.utc)
-    return shoe.id if started >= shoe.created_at else None
+    return started >= shoe.created_at
+
+
+def _planned_shoe_id(db: DbSession, user, session_id: uuid.UUID | None, started: datetime) -> uuid.UUID | None:
+    """The pair a workout takes from the session it counts for: the one the
+    athlete planned on that session ahead of the run
+    (`PUT /api/workouts/queue/{id}/shoe`), while it is still in rotation.
+
+    Any activity, unlike the default pair: someone picked this pair for this
+    session. The rule about time is the default pair's, though. A workout
+    from before the pair was added does not take it, because that distance is
+    already in the pair's starting mileage. It takes a session linked by hand
+    to an older workout, or a pair added and planned between a run and its
+    first upload, to get there; such a workout is left to the default rule or
+    as it is, and the athlete can still put the pair on it themselves.
+    """
+    if session_id is None:
+        return None
+    shoe = db.scalars(
+        select(Shoe)
+        .join(WorkoutQueue, WorkoutQueue.planned_shoe_id == Shoe.id)
+        .where(
+            WorkoutQueue.id == session_id,
+            WorkoutQueue.user_id == user.id,
+            Shoe.user_id == user.id,
+            Shoe.retired_at.is_(None),
+        )
+    ).first()
+    if shoe is None:
+        return None
+    return shoe.id if _started_in_the_time_of(shoe, started) else None
+
+
+def _take_planned_shoe(db: DbSession, user, workout: Workout) -> None:
+    """Put the planned pair on a workout that has just come to count for a
+    session, and mark it checked: a pair chosen ahead needs no "which pair was
+    it?" afterwards. Never over a pair someone set, changed or took off by
+    hand (`shoe_confirmed`), which is also what keeps a second change of
+    session from moving a pair that came from the first."""
+    if workout.shoe_confirmed:
+        return
+    planned = _planned_shoe_id(db, user, workout.plan_workout_id, workout.start_date)
+    if planned is not None:
+        workout.shoe_id = planned
+        workout.shoe_confirmed = True
 
 
 def _session_id(db, user, sent: uuid.UUID | None) -> uuid.UUID | None:
@@ -136,11 +185,17 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
         # A link the athlete made or removed by hand outlives a re-upload,
         # which only carries the app's automatic match.
         if not existing.plan_link_manual:
-            if existing.plan_workout_id != session_id:
+            came_to_count_for_another = existing.plan_workout_id != session_id
+            if came_to_count_for_another:
                 # Whatever was noted about the old session says nothing
                 # about the new one.
                 existing.plan_deviation = None
             existing.plan_workout_id = session_id
+            if came_to_count_for_another:
+                # The phone uploads a run two or three times and the session
+                # can arrive with a later one, after the first upload put
+                # the run on the default pair.
+                _take_planned_shoe(db, user, existing)
         existing.effort_score = payload.effort_score
         existing.estimated_effort_score = payload.estimated_effort_score
         existing.end_heart_rate = payload.end_heart_rate
@@ -159,15 +214,19 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
             .values(data=new_data)
             .execution_options(synchronize_session=False)
         )
-        # shoe_id and shoe_confirmed are left alone: the app re-uploads
-        # workouts, and that must not undo a pair the athlete picked or took
-        # off, nor forget that they did. plan_deviation likewise: it comes in
-        # through its own endpoint. The coach's analysis is a row of its own
-        # (WorkoutAnalysis) that nothing here writes.
+        # shoe_id and shoe_confirmed are otherwise left alone: the app
+        # re-uploads workouts, and that must not undo a pair the athlete
+        # picked or took off, nor forget that they did. The one thing that
+        # sets them here is above, a session with a planned pair arriving
+        # for a workout whose pair nobody has checked. plan_deviation
+        # likewise comes in through its own endpoint. The coach's analysis is
+        # a row of its own (WorkoutAnalysis) that nothing here writes.
         db.commit()
         db.refresh(existing)
         return _dated(existing, user)
 
+    # The pair picked for the session ahead of the run, else the default one.
+    planned_shoe_id = _planned_shoe_id(db, user, session_id, payload.start_date)
     workout = Workout(
         id=payload.id,
         user_id=user.id,
@@ -187,7 +246,8 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
         heart_rate_after_2min=payload.heart_rate_after_2min,
         vo2_max=payload.vo2_max,
         data=payload.data,
-        shoe_id=_default_shoe_id(db, user, payload),
+        shoe_id=planned_shoe_id or _default_shoe_id(db, user, payload),
+        shoe_confirmed=planned_shoe_id is not None,
     )
     db.add(workout)
     db.commit()
@@ -730,6 +790,9 @@ def set_workout_plan_link(workout_id: uuid.UUID, body: WorkoutPlanLinkUpdate, db
     counts one workout, so whichever workout was linked to it before is
     unlinked. A session this workout leaves behind is reopened. Either way
     the link is marked manual and later uploads of the workout leave it alone.
+
+    A workout whose pair of shoes nobody has checked takes the pair planned
+    on the session it is linked to, as an upload does.
     """
     workout = get_owned(db, Workout, workout_id, user)
     item = get_owned(db, WorkoutQueue, body.plan_workout_id, user) if body.plan_workout_id is not None else None
@@ -756,6 +819,9 @@ def set_workout_plan_link(workout_id: uuid.UUID, body: WorkoutPlanLinkUpdate, db
         # It compared the workout with the session it has just left. The
         # phone compares again for the new one.
         workout.plan_deviation = None
+        # And the pair planned on the new one is the workout's, unless
+        # someone already said which pair it was.
+        _take_planned_shoe(db, user, workout)
     db.flush()
 
     if previous_id is not None and previous_id != workout.plan_workout_id:
