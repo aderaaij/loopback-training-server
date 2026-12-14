@@ -166,10 +166,21 @@ async def get_workout_detail(workout_id: str) -> dict | list:
     Returns:
         Workout object with all fields including the nested data object
         (splits, structured activities, events, metadata). The raw per-second
-        sample arrays (GPS route, cadence, heart rate — several hundred kB)
-        are replaced by data.samplesSummary: per-series count plus avg/min/max,
-        and elevation gain/loss for the route. Use get_workout_heartrate for
-        the heart rate series and get_workout_splits for splits.
+        sample arrays (GPS route, cadence, heart rate, the running series —
+        several hundred kB) are replaced by data.samplesSummary: per-series
+        count plus avg/min/max, and elevation gain/loss for the route. Use
+        get_workout_heartrate for the heart rate series and
+        get_workout_splits for splits.
+
+        The running series are what the watch measures on a run besides
+        heart rate: power (watts), speed (m/s), strideLength (metres),
+        verticalOscillation (centimetres) and groundContactTime
+        (milliseconds). A run has them only when the watch measured them and
+        the athlete's phone app is recent enough to read them; one that is
+        missing means no signal, not zero. The averages are over the whole
+        run, warm-up, recoveries and pauses' edges included, so compare them
+        between runs of the same kind and not between an interval session and
+        an easy run.
 
         data.events contains only meaningful events (pause/resume); HealthKit
         segment events are pruned — they duplicate the interval structure that

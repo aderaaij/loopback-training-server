@@ -662,9 +662,11 @@ def get_workout(
     include_samples: bool = True,
 ):
     """Full workout detail. With `include_samples=false` the raw sample
-    arrays in `data` (route GPS points, cadence, heart rate — ~600 kB for a
-    GPS run) are replaced by a compact `data.samplesSummary`, and float noise
-    is rounded away — root columns included, not just the blob."""
+    arrays in `data` (route GPS points, cadence, heart rate and the running
+    series: power, speed, stride length, vertical oscillation, ground contact
+    time — ~600 kB and up for a GPS run) are replaced by a compact
+    `data.samplesSummary`, and float noise is rounded away — root columns
+    included, not just the blob."""
     workout = _dated(get_owned(db, Workout, workout_id, user, options=_WITH_SAMPLES), user)
     if include_samples:
         return _for_coach(workout, consent, WorkoutRead)

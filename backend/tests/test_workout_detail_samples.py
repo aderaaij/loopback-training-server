@@ -47,6 +47,49 @@ class TestStripSamples:
         assert summary["cadence"] == {"count": 2, "avg": 165.0, "min": 160.0, "max": 170.0}
         assert summary["heartRate"] == {"count": 3, "avg": 150.0, "min": 140, "max": 160}
 
+    def test_running_series_summarized_and_removed(self):
+        # The series a watch records for a run besides heart rate. Each is up
+        # to 1800 points on the wire; none may reach the compact view whole.
+        def series(values):
+            return [{"value": v, "timestamp": "t"} for v in values]
+
+        data = {
+            "power": series([210.0, 250.0]),
+            "speed": series([2.81, 2.96]),
+            "strideLength": series([1.04, 1.13]),
+            "verticalOscillation": series([8.4, 9.0]),
+            "groundContactTime": series([248.0, 262.0]),
+            "splits": [{"distance": 1000}],
+        }
+        out = strip_samples(data)
+
+        assert set(out) == {"splits", "samplesSummary"}
+        summary = out["samplesSummary"]
+        assert summary["power"] == {"count": 2, "avg": 230.0, "min": 210.0, "max": 250.0}
+        # Speed (m/s) and stride length (m) keep two decimals: their whole
+        # range is a few units wide.
+        assert summary["speed"] == {"count": 2, "avg": 2.88, "min": 2.81, "max": 2.96}
+        assert summary["strideLength"] == {"count": 2, "avg": 1.08, "min": 1.04, "max": 1.13}
+        assert summary["verticalOscillation"] == {"count": 2, "avg": 8.7, "min": 8.4, "max": 9.0}
+        assert summary["groundContactTime"] == {"count": 2, "avg": 255.0, "min": 248.0, "max": 262.0}
+
+    def test_series_without_a_line_is_summarized_under_its_own_key(self):
+        # A newer phone app can send a series this server has no name for.
+        data = {"legSpringStiffness": [{"value": v, "timestamp": "t"} for v in [9.25, 9.75]]}
+        out = strip_samples(data)
+        assert out == {"samplesSummary": {"legSpringStiffness": {"count": 2, "avg": 9.5, "min": 9.25, "max": 9.75}}}
+
+    def test_lists_that_are_not_series_are_kept(self):
+        # Splits, activities and events are lists of dicts too, without the
+        # `{timestamp, value}` shape of a series.
+        data = {
+            "splits": [{"index": 1, "startDate": "a", "endDate": "b", "distance": 1000}],
+            "activities": [{"startDate": "a", "endDate": "b", "value": 1}],
+            "laps": [],
+            "tags": ["a", "b"],
+        }
+        assert strip_samples(data) == data
+
     def test_data_without_samples_is_unchanged(self):
         data = {"splits": [{"distance": 1000}], "metadata": {"indoor": True}}
         assert strip_samples(data) == data
@@ -150,6 +193,11 @@ def _create_workout(client) -> str:
         "route": [_route_point(a, i) for i, a in enumerate([70.0, 74.0, 71.0])],
         "cadence": [{"value": 165.0, "timestamp": "2026-07-23T06:01:00Z"}],
         "heartRate": [{"value": 145, "timestamp": "2026-07-23T06:01:00Z"}],
+        "power": [{"value": 231.0, "timestamp": "2026-07-23T06:01:00Z"}],
+        "speed": [{"value": 2.42, "timestamp": "2026-07-23T06:01:00Z"}],
+        "strideLength": [{"value": 0.98, "timestamp": "2026-07-23T06:01:00Z"}],
+        "verticalOscillation": [{"value": 8.6, "timestamp": "2026-07-23T06:01:00Z"}],
+        "groundContactTime": [{"value": 256.0, "timestamp": "2026-07-23T06:01:00Z"}],
         "splits": [{"distance": 1000, "duration": 400}],
     }
     resp = client.post("/api/workouts", json=payload)
@@ -174,6 +222,11 @@ class TestWorkoutDetailIncludeSamples:
         assert data["samplesSummary"]["route"]["count"] == 3
         assert data["samplesSummary"]["route"]["elevationGainM"] == 4.0
         assert data["samplesSummary"]["heartRate"]["max"] == 145
+        # The running series are stored as sent and summarised like the rest:
+        # nothing but splits and the summary is left in the compact view.
+        assert set(data) == {"splits", "samplesSummary"}
+        assert data["samplesSummary"]["power"] == {"count": 1, "avg": 231.0, "min": 231.0, "max": 231.0}
+        assert data["samplesSummary"]["strideLength"]["avg"] == 0.98
         # The root float columns are rounded along with the blob.
         assert body["duration"] == 2656.85
         assert body["total_distance"] == 6435.32
@@ -182,5 +235,6 @@ class TestWorkoutDetailIncludeSamples:
         # afterwards still returns the full arrays and full precision.
         again = client_a.get(f"/api/workouts/{workout_id}").json()
         assert len(again["data"]["route"]) == 3
+        assert again["data"]["groundContactTime"] == [{"value": 256.0, "timestamp": "2026-07-23T06:01:00Z"}]
         assert "samplesSummary" not in again["data"]
         assert again["total_distance"] == 6435.324887804791
