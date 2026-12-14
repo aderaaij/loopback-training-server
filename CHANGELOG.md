@@ -14,6 +14,37 @@ System screen.
 
 ### Added
 
+- **Spanish on the dashboard.** The third translation after Portuguese and
+  Dutch, covering the same ground as Dutch (the sign-in and first-run setup
+  screen, the language and time zone settings, the coach's analysis, best
+  efforts and training load) plus the navigation, the connect cards and the
+  Settings screen. A browser set to Spanish (`es`, any region) gets it
+  on its own, and **Settings → Language** offers it by name. Anything without a
+  translation shows in English.
+
+## [0.1.46] — 2026-12-14
+
+### Fixed
+
+- **The coach no longer gets a run's running series whole.**
+  `get_workout_detail` reads a workout with `include_samples=false`, where the
+  sample arrays are replaced by a short summary. Only the route, cadence and
+  heart rate were on that list. A run can also carry power, speed, stride
+  length, vertical oscillation and ground contact time, up to 1800 points
+  each, and those were passed on as they were: several hundred kilobytes in
+  one tool answer. They are now summarised like the others, under
+  `data.samplesSummary` (`power`, `speed`, `strideLength`,
+  `verticalOscillation`, `groundContactTime`: count, average, lowest and
+  highest), and so is any other series of `{timestamp, value}` points a newer
+  phone app may send. No workout from the phone app has carried these five so
+  far, because the app never asked Apple Health for them; the app build that
+  does needs this server version. The dashboard and
+  `GET /api/workouts/{id}` without the parameter still get every array.
+
+## [0.1.45] — 2026-12-14
+
+### Added
+
 - **Settings and the sidebar in Portuguese.** Settings with its dialogs (new
   token, revoke, change password, log out), the sidebar and the read-only
   banner go through the translation layer and are translated to Portuguese.
@@ -33,18 +64,11 @@ System screen.
   queue items, `plannedShoeId` on the workouts the phone fetches for the
   watch and on the calendar's runs. One new column,
   `workout_queue.planned_shoe_id`; the migration adds it and changes nothing
-  else. The phone app's side of this comes with a later build.
+  else. The phone app shows the choice from build 1.0 (29).
 - **The coach can plan the pair too.** `plan_shoe` puts a pair on a queued
   session or takes it off, for when the athlete says which shoes a coming
   run is for. `list_queued_workouts`, `get_pending_workouts`,
   `get_workout_context` and `get_training_calendar` show the planned pair.
-- **Spanish on the dashboard.** The third translation after Portuguese and
-  Dutch, covering the same ground as Dutch (the sign-in and first-run setup
-  screen, the language and time zone settings, the coach's analysis, best
-  efforts and training load) plus the navigation, the connect cards and the
-  Settings screen. A browser set to Spanish (`es`, any region) gets it
-  on its own, and **Settings → Language** offers it by name. Anything without a
-  translation shows in English.
 
 ## [0.1.44] — 2026-12-12
 

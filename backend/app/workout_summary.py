@@ -1,6 +1,8 @@
 """Compact views of the HealthKit-derived Workout.data blob.
 
-A GPS run stores ~600 kB of raw route/cadence/heart-rate samples. Consumers
+A GPS run stores ~600 kB of raw route/cadence/heart-rate samples, and a run
+that carries the watch's running series (speed, power, stride length,
+vertical oscillation, ground contact time) up to five arrays more. Consumers
 that reason about a workout rather than chart it (the MCP feeding an LLM)
 request `include_samples=false` on the detail endpoint and get the output of
 `strip_samples` instead: the arrays replaced by a small `samplesSummary`,
@@ -75,14 +77,21 @@ def downsample_timed(samples: list, target: int) -> list:
     return out
 
 
-def _stats(samples: list) -> dict:
+def _stats(samples: list, ndigits: int = 1) -> dict:
     out: dict = {"count": len(samples)}
     values = _numbers([s.get("value") for s in samples if isinstance(s, dict)])
     if values:
-        out["avg"] = round(sum(values) / len(values), 1)
-        out["min"] = round(min(values), 1)
-        out["max"] = round(max(values), 1)
+        out["avg"] = round(sum(values) / len(values), ndigits)
+        out["min"] = round(min(values), ndigits)
+        out["max"] = round(max(values), ndigits)
     return out
+
+
+def _fine_stats(samples: list) -> dict:
+    """For series whose whole range is a few units wide: speed in m/s and
+    stride length in metres, where one decimal would round the differences
+    that matter away."""
+    return _stats(samples, ndigits=2)
 
 
 def _route_summary(points: list) -> dict:
@@ -106,11 +115,45 @@ def _route_summary(points: list) -> dict:
     return out
 
 
+# Every sample array the phone puts in a workout's data: its key, the name
+# its summary goes under, and how it is summarised. A new series in the
+# phone's upload (`DetailedWorkout` in the app) gets a line here, for its unit
+# and a fitting number of decimals; until it has one, `_is_series` below keeps
+# it from reaching the coach whole.
+_SAMPLE_ARRAYS = (
+    ("route", "route", _route_summary),
+    ("cadence", "cadence", _stats),  # steps/min
+    ("heartRate", "heartRate", _stats),  # bpm
+    ("heartRateSamples", "heartRate", _stats),  # legacy key, same content
+    ("power", "power", _stats),  # watts
+    ("speed", "speed", _fine_stats),  # m/s
+    ("strideLength", "strideLength", _fine_stats),  # metres
+    ("verticalOscillation", "verticalOscillation", _stats),  # centimetres
+    ("groundContactTime", "groundContactTime", _stats),  # milliseconds
+)
+_SAMPLE_KEYS = frozenset(key for key, _, _ in _SAMPLE_ARRAYS)
+
+
+def _is_series(value) -> bool:
+    """A sample array the table above does not name yet: a list of
+    `{timestamp, value}` points, the shape the phone gives every series.
+    Splits, activities and events carry start and end dates instead."""
+    return (
+        isinstance(value, list)
+        and bool(value)
+        and all(isinstance(p, dict) and "timestamp" in p and "value" in p for p in value)
+    )
+
+
 def strip_samples(data: dict) -> dict:
     """Return a copy of a workout data blob compacted for reasoning (LLM)
     consumers: the sample arrays removed with a `samplesSummary` key in their
     place (camelCase, matching the HealthKit-derived keys it sits alongside),
     redundant events pruned, and floats rounded to 2 decimals.
+
+    The arrays are the ones in `_SAMPLE_ARRAYS`, and any other top-level list
+    of `{timestamp, value}` points: a series a newer phone app sends before
+    this server knows its name is summarised too, under its own key.
 
     Event pruning: HealthKit `segment` events carry no metadata, overlap each
     other, and duplicate the interval structure already properly encoded in
@@ -120,17 +163,14 @@ def strip_samples(data: dict) -> dict:
     mis-scoped past the activity's end) — dropped wholesale."""
     out = dict(data)
     summary: dict = {}
-    for key, name, summarize in (
-        ("route", "route", _route_summary),
-        ("cadence", "cadence", _stats),
-        ("heartRate", "heartRate", _stats),
-        ("heartRateSamples", "heartRate", _stats),  # legacy key, same content
-    ):
+    for key, name, summarize in _SAMPLE_ARRAYS:
         value = out.get(key)
         if isinstance(value, list):
             del out[key]
             if name not in summary:
                 summary[name] = summarize(value)
+    for key in [k for k, v in out.items() if k not in _SAMPLE_KEYS and _is_series(v)]:
+        summary[key] = _fine_stats(out.pop(key))
     if summary:
         out["samplesSummary"] = summary
 

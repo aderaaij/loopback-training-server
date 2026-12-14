@@ -160,8 +160,9 @@ class TrainingClient:
 
     async def get_workout(self, workout_id: str, include_samples: bool = True) -> list | dict:
         """Get a single workout by ID. With include_samples=False the backend
-        replaces the raw route/cadence/heart-rate arrays (~600 kB for a GPS
-        run) with a compact data.samplesSummary."""
+        replaces the raw sample arrays (route, cadence, heart rate and the
+        running series: ~600 kB and up for a GPS run) with a compact
+        data.samplesSummary."""
         params: dict[str, Any] = {}
         if not include_samples:
             params["include_samples"] = "false"
