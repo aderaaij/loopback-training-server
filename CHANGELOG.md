@@ -10,7 +10,7 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
-## [Unreleased]
+## [0.1.45] — 2026-12-14
 
 ### Added
 
@@ -33,7 +33,7 @@ System screen.
   queue items, `plannedShoeId` on the workouts the phone fetches for the
   watch and on the calendar's runs. One new column,
   `workout_queue.planned_shoe_id`; the migration adds it and changes nothing
-  else. The phone app's side of this comes with a later build.
+  else. The phone app shows the choice from build 1.0 (29).
 - **The coach can plan the pair too.** `plan_shoe` puts a pair on a queued
   session or takes it off, for when the athlete says which shoes a coming
   run is for. `list_queued_workouts`, `get_pending_workouts`,
