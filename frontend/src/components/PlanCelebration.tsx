@@ -2,6 +2,7 @@ import { ChatCircleText, Star, Trophy } from '@phosphor-icons/react'
 import { useMemo, useState } from 'react'
 import { activityMeta } from '../lib/activity'
 import { fmtDay } from '../lib/format'
+import { t, tn } from '../lib/language'
 import { useCompletePlan, usePlans } from '../lib/queries'
 import type { Plan, PlanCompleteResponse } from '../lib/types'
 import { ErrorNote, Modal } from './ui'
@@ -73,29 +74,29 @@ export function PlanCelebrationModal({ plan, onClose }: { plan: Plan; onClose: (
         <div className="cel-trophy">
           <Trophy size={30} weight="fill" />
         </div>
-        <div className="display cel-title">Plan complete!</div>
+        <div className="display cel-title">{t('Plan complete!')}</div>
         <div className="cel-plan">{plan.name}</div>
         <div className="mono-meta">
-          {fmtDay(plan.start_date).toUpperCase()} — {plan.end_date ? fmtDay(plan.end_date).toUpperCase() : 'NOW'}
+          {fmtDay(plan.start_date).toUpperCase()} — {plan.end_date ? fmtDay(plan.end_date).toUpperCase() : t('NOW')}
         </div>
 
         <div className="cel-stats">
           {done > 0 && (
             <div className="cel-stat">
               <div className="v">{done}</div>
-              <div className="k">Sessions done</div>
+              <div className="k">{t('Sessions done')}</div>
             </div>
           )}
           {skipped > 0 && (
             <div className="cel-stat">
               <div className="v">{skipped}</div>
-              <div className="k">Skipped</div>
+              <div className="k">{t('Skipped', undefined, 'sessions')}</div>
             </div>
           )}
           {weeks && (
             <div className="cel-stat">
               <div className="v">{weeks}</div>
-              <div className="k">Weeks</div>
+              <div className="k">{t('Weeks')}</div>
             </div>
           )}
         </div>
@@ -103,7 +104,7 @@ export function PlanCelebrationModal({ plan, onClose }: { plan: Plan; onClose: (
         {result === null ? (
           <>
             <div className="field-label" style={{ marginTop: 20 }}>
-              How was this block?
+              {t('How was this block?')}
             </div>
             <div className="rating-row">
               {[1, 2, 3, 4, 5].map((n) => (
@@ -111,7 +112,7 @@ export function PlanCelebrationModal({ plan, onClose }: { plan: Plan; onClose: (
                   key={n}
                   type="button"
                   className={n <= rating ? 'on' : ''}
-                  aria-label={`${n} of 5`}
+                  aria-label={t('{n} of 5', { n })}
                   onClick={() => setRating(n === rating ? 0 : n)}
                 >
                   <Star size={26} weight={n <= rating ? 'fill' : 'regular'} />
@@ -122,7 +123,7 @@ export function PlanCelebrationModal({ plan, onClose }: { plan: Plan; onClose: (
               className="field-input"
               rows={4}
               style={{ marginTop: 12, resize: 'vertical', textAlign: 'left' }}
-              placeholder="What worked, what didn't? Your coach reads this when shaping the next block."
+              placeholder={t("What worked, what didn't? Your coach reads this when shaping the next block.")}
               value={feedback}
               onChange={(e) => setFeedback(e.target.value)}
             />
@@ -133,7 +134,7 @@ export function PlanCelebrationModal({ plan, onClose }: { plan: Plan; onClose: (
             )}
             <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
               <button className="btn-ghost" style={{ flex: 1, justifyContent: 'center' }} onClick={onClose}>
-                Not now
+                {t('Not now')}
               </button>
               <button
                 className="btn-accent"
@@ -141,7 +142,7 @@ export function PlanCelebrationModal({ plan, onClose }: { plan: Plan; onClose: (
                 disabled={complete.isPending}
                 onClick={submit}
               >
-                {complete.isPending ? 'Wrapping up…' : 'Complete plan'}
+                {complete.isPending ? t('Wrapping up…') : t('Complete plan')}
               </button>
             </div>
           </>
@@ -153,20 +154,23 @@ export function PlanCelebrationModal({ plan, onClose }: { plan: Plan; onClose: (
                 {result.next_plan ? (
                   <>
                     <div style={{ fontSize: 14, fontWeight: 600 }}>
-                      Next up: {result.next_plan.name}
+                      {t('Next up: {name}', { name: result.next_plan.name })}
                     </div>
                     <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 3 }}>
-                      Starts {fmtDay(result.next_plan.start_date)} — already on your plans.
+                      {t('Starts {date} — already on your plans.', { date: fmtDay(result.next_plan.start_date) })}
                     </div>
                   </>
                 ) : (
                   <>
                     <div style={{ fontSize: 14, fontWeight: 600 }}>
-                      No {meta.label.toLowerCase()} plan lined up yet
+                      {t('No {activity} plan lined up yet', { activity: meta.label.toLowerCase() })}
                     </div>
                     <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 3 }}>
-                      Start a conversation with your coach to shape the next block
-                      {feedback.trim() || rating ? ' — your feedback is already saved for them.' : '.'}
+                      {feedback.trim() || rating
+                        ? t(
+                            'Start a conversation with your coach to shape the next block — your feedback is already saved for them.',
+                          )
+                        : t('Start a conversation with your coach to shape the next block.')}
                     </div>
                   </>
                 )}
@@ -177,7 +181,7 @@ export function PlanCelebrationModal({ plan, onClose }: { plan: Plan; onClose: (
               style={{ width: '100%', justifyContent: 'center', marginTop: 18 }}
               onClick={onClose}
             >
-              Done
+              {t('Done')}
             </button>
           </>
         )}
@@ -203,13 +207,15 @@ export function FinishBanner({ plan }: { plan: Plan }) {
             <Trophy size={22} weight="fill" />
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="fb-title">{plan.name} is complete 🎉</div>
+            <div className="fb-title">{t('{name} is complete 🎉', { name: plan.name })}</div>
             <div className="fb-sub">
-              {done > 0 ? `All ${done} sessions are in the books.` : 'The plan window has wrapped up.'}
+              {done > 0
+                ? tn('The {n} session is in the books.', 'All {n} sessions are in the books.', done)
+                : t('The plan window has wrapped up.')}
             </div>
           </div>
           <button className="btn-accent" onClick={() => setOpen(true)}>
-            Celebrate & wrap up
+            {t('Celebrate & wrap up')}
           </button>
         </div>
       )}

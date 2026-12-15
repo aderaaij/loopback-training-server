@@ -4,6 +4,10 @@
   gap: 20px;
   align-items: start;
 }
+/* A column is as wide as its track, not as its longest row of steps. */
+.queue-grid > * {
+  min-width: 0;
+}
 @media (max-width: 1020px) {
   .queue-grid {
     grid-template-columns: 1fr;

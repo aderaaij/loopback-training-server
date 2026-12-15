@@ -12,7 +12,16 @@ import {
   StatusPill,
 } from '../components/ui'
 import { activityMeta } from '../lib/activity'
-import { distanceShortUnit, distanceValue, fmtDay, fmtDowDayTime, fmtDuration, goalMeters } from '../lib/format'
+import {
+  distanceShortUnit,
+  distanceValue,
+  fmtDay,
+  fmtDowDayTime,
+  fmtDuration,
+  fmtNumber,
+  goalMeters,
+} from '../lib/format'
+import { t, tn } from '../lib/language'
 import {
   useAcknowledgeFeedback,
   useDeleteQueueItem,
@@ -24,13 +33,40 @@ import { type Units, useUnits } from '../lib/units'
 import type { CompositionStep, QueueItem, WorkoutComposition } from '../lib/types'
 import '../styles/queue.css'
 
-const REASON_LABELS: Record<string, string> = {
-  busy: 'Too busy',
-  tired: 'Tired',
-  weather: 'Weather',
-  soreness: 'Soreness',
-  motivation: 'Motivation',
-  other: 'Other',
+/** Why a session was missed, in words. Spelled out so each one is a text `t()` can find. */
+function reasonLabel(reason: string): string {
+  switch (reason) {
+    case 'busy':
+      return t('Too busy')
+    case 'tired':
+      return t('Tired')
+    case 'weather':
+      return t('Weather')
+    case 'soreness':
+      return t('Soreness')
+    case 'motivation':
+      return t('Motivation')
+    case 'other':
+      return t('Other', undefined, 'reason')
+    default:
+      return reason
+  }
+}
+
+/** A step's purpose as the coach set it, in words; one this list lacks shows as sent, capitalised. */
+function purposeLabel(purpose: string): string {
+  switch (purpose) {
+    case 'warmup':
+      return t('Warm-up')
+    case 'work':
+      return t('Work')
+    case 'rest':
+      return t('Rest')
+    case 'cooldown':
+      return t('Cooldown')
+    default:
+      return purpose.charAt(0).toUpperCase() + purpose.slice(1)
+  }
 }
 
 function stepsOf(comp: WorkoutComposition, units: Units): { label: string; flex: number }[] {
@@ -41,11 +77,7 @@ function stepsOf(comp: WorkoutComposition, units: Units): { label: string; flex:
     if (g.type === 'time') return g.unit === 'minutes' ? g.value * 60 : g.value
     return 300 // distance goals get a nominal width
   }
-  const nameOf = (s: CompositionStep | undefined, fallback: string) => {
-    const p = s?.purpose
-    if (!p) return fallback
-    return p.charAt(0).toUpperCase() + p.slice(1)
-  }
+  const nameOf = (s: CompositionStep | undefined, fallback: string) => (s?.purpose ? purposeLabel(s.purpose) : fallback)
   const labelWithGoal = (s: CompositionStep | undefined, fallback: string) => {
     const g = s?.goal
     const name = nameOf(s, fallback)
@@ -54,21 +86,21 @@ function stepsOf(comp: WorkoutComposition, units: Units): { label: string; flex:
     }
     if (g?.type === 'distance' && g.value) {
       const dist = distanceValue(goalMeters(g.value, g.unit), units)
-      return `${name} ${dist.toFixed(dist < 10 ? 1 : 0)}${distanceShortUnit(units)}`
+      return `${name} ${fmtNumber(dist, dist < 10 ? 1 : 0)}${distanceShortUnit(units)}`
     }
     return name
   }
-  if (comp.warmup) out.push({ label: labelWithGoal(comp.warmup, 'Warm-up'), flex: secondsOf(comp.warmup) })
+  if (comp.warmup) out.push({ label: labelWithGoal(comp.warmup, t('Warm-up')), flex: secondsOf(comp.warmup) })
   for (const b of comp.blocks ?? []) {
     for (const s of b.steps ?? []) {
       const iter = b.iterations ?? 1
       out.push({
-        label: `${iter > 1 ? `${iter}× ` : ''}${labelWithGoal(s, 'Work')}`,
+        label: `${iter > 1 ? `${iter}× ` : ''}${labelWithGoal(s, t('Work'))}`,
         flex: secondsOf(s) * iter,
       })
     }
   }
-  if (comp.cooldown) out.push({ label: labelWithGoal(comp.cooldown, 'Cooldown'), flex: secondsOf(comp.cooldown) })
+  if (comp.cooldown) out.push({ label: labelWithGoal(comp.cooldown, t('Cooldown')), flex: secondsOf(comp.cooldown) })
   return out
 }
 
@@ -97,8 +129,14 @@ export function Queue() {
 
   const pendingCount = (queue ?? []).filter((q) => q.status === 'pending').length
   usePageHeader(
-    'Watch queue',
-    queue ? `${queue.length} items · ${pendingCount} pending · ${feedback?.length ?? 0} feedback` : undefined,
+    t('Watch queue'),
+    queue
+      ? [
+          tn('{n} item', '{n} items', queue.length),
+          tn('{n} pending', '{n} pending', pendingCount),
+          t('{n} feedback', { n: feedback?.length ?? 0 }),
+        ].join(' · ')
+      : undefined,
   )
 
   return (
@@ -106,17 +144,18 @@ export function Queue() {
       <div className="queue-grid">
         <div>
           <div style={{ marginBottom: 13 }}>
-            <SectionLabel>Watch queue</SectionLabel>
+            <SectionLabel>{t('Watch queue')}</SectionLabel>
           </div>
 
           {error && <ErrorNote error={error} />}
-          {isLoading && <Loading label="Loading queue…" />}
+          {isLoading && <Loading label={t('Loading queue…')} />}
 
           {!isLoading && (queue ?? []).length === 0 && !error && (
             <div className="card">
-              <EmptyState icon={Watch} title="Queue is empty">
-                Your LLM coach queues structured workouts here; the iOS app syncs them to the
-                Apple Watch. Nothing is waiting right now.
+              <EmptyState icon={Watch} title={t('Queue is empty')}>
+                {t(
+                  'Your LLM coach queues structured workouts here; the iOS app syncs them to the Apple Watch. Nothing is waiting right now.',
+                )}
               </EmptyState>
             </div>
           )}
@@ -126,7 +165,7 @@ export function Queue() {
               const meta = activityMeta(q.activity_type)
               const steps = q.workout_data ? stepsOf(q.workout_data, units) : []
               const metaParts = [
-                q.scheduled_date ? fmtDowDayTime(q.scheduled_date) : 'unscheduled',
+                q.scheduled_date ? fmtDowDayTime(q.scheduled_date) : t('unscheduled'),
                 q.plan_id ? planName.get(q.plan_id) : null,
               ].filter(Boolean)
               return (
@@ -138,7 +177,7 @@ export function Queue() {
                       <div className="q-meta">{metaParts.join(' · ')}</div>
                     </div>
                     <StatusPill status={q.status} />
-                    <button className="q-del" title="Delete queue item" onClick={() => setDeleting(q)}>
+                    <button className="q-del" title={t('Delete queue item')} onClick={() => setDeleting(q)}>
                       <Trash size={16} />
                     </button>
                   </div>
@@ -159,14 +198,13 @@ export function Queue() {
 
         <div>
           <div style={{ marginBottom: 13 }}>
-            <SectionLabel>Missed-workout feedback</SectionLabel>
+            <SectionLabel>{t('Missed-workout feedback')}</SectionLabel>
           </div>
 
           {(feedback ?? []).length === 0 && (
             <div className="card">
-              <EmptyState icon={CheckCircle} title="No missed workouts">
-                When a scheduled session is missed, the iOS app records why — those show up here
-                for review.
+              <EmptyState icon={CheckCircle} title={t('No missed workouts')}>
+                {t('When a scheduled session is missed, the iOS app records why — those show up here for review.')}
               </EmptyState>
             </div>
           )}
@@ -176,12 +214,12 @@ export function Queue() {
               const acked = f.acknowledgedAt != null
               const actionLabel =
                 f.action === 'move' && f.newDate
-                  ? `Rescheduled → ${fmtDay(f.newDate)}`
+                  ? t('Rescheduled → {date}', { date: fmtDay(f.newDate) })
                   : f.action === 'move'
-                    ? 'Rescheduled'
+                    ? t('Rescheduled')
                     : f.action === 'skip'
-                      ? 'Skipped'
-                      : 'Adjusted'
+                      ? t('Skipped')
+                      : t('Adjusted')
               return (
                 <div className={`fb-card${acked ? ' done' : ''}`} key={f.id}>
                   <div className="fb-top">
@@ -192,10 +230,10 @@ export function Queue() {
                     </div>
                   </div>
                   <div className="fb-facts">
-                    <span style={{ color: 'var(--muted)' }}>Reason</span>
-                    <span style={{ fontWeight: 600 }}>{REASON_LABELS[f.reason] ?? f.reason}</span>
+                    <span style={{ color: 'var(--muted)' }}>{t('Reason')}</span>
+                    <span style={{ fontWeight: 600 }}>{reasonLabel(f.reason)}</span>
                     <span style={{ color: 'var(--faint)' }}>·</span>
-                    <span style={{ color: 'var(--muted)' }}>Action</span>
+                    <span style={{ color: 'var(--muted)' }}>{t('Action')}</span>
                     <span style={{ fontWeight: 600, color: 'var(--accent)' }}>{actionLabel}</span>
                   </div>
                   {f.reasonNote && (
@@ -206,11 +244,11 @@ export function Queue() {
                   {acked ? (
                     <div className="fb-acked">
                       <CheckCircle size={16} weight="bold" />
-                      Acknowledged
+                      {t('Acknowledged')}
                     </div>
                   ) : (
                     <button className="fb-ack" disabled={ack.isPending} onClick={() => ack.mutate(f)}>
-                      {ack.isPending ? 'Saving…' : 'Acknowledge'}
+                      {ack.isPending ? t('Saving…') : t('Acknowledge')}
                     </button>
                   )}
                 </div>
@@ -222,14 +260,15 @@ export function Queue() {
 
       {deleting && (
         <ConfirmDialog
-          title="Delete this queue item?"
+          title={t('Delete this queue item?')}
           body={
-            <>
-              “{deleting.title}” will be removed from the watch queue.
-              {deleting.status === 'pending' ? ' The watch will never receive it.' : ''}
-            </>
+            deleting.status === 'pending'
+              ? t('“{title}” will be removed from the watch queue. The watch will never receive it.', {
+                  title: deleting.title,
+                })
+              : t('“{title}” will be removed from the watch queue.', { title: deleting.title })
           }
-          confirmLabel="Delete"
+          confirmLabel={t('Delete')}
           busy={del.isPending}
           onCancel={() => setDeleting(null)}
           onConfirm={() =>

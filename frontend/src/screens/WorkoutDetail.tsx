@@ -19,13 +19,14 @@ import {
   zoneBands,
 } from '../components/charts'
 import { ConfirmDialog, ErrorNote, Loading, SectionLabel, StatusPill } from '../components/ui'
-import { activityMeta, sourceMeta } from '../lib/activity'
+import { activityMeta, sourceMeta, statusLabel } from '../lib/activity'
 import {
   distanceUnit,
   distanceValue,
   fmtDayYear,
   fmtDistance,
   fmtDuration,
+  fmtNumber,
   fmtPace,
   fmtPaceWithUnit,
   goalMeters,
@@ -33,7 +34,7 @@ import {
   paceOf,
   paceUnit,
 } from '../lib/format'
-import { t } from '../lib/language'
+import { t, tn, tx } from '../lib/language'
 import { type Span, parseLightMarkdown } from '../lib/lightMarkdown'
 import { type Units, useUnits } from '../lib/units'
 import {
@@ -56,17 +57,12 @@ import type {
 } from '../lib/types'
 import '../styles/workouts.css'
 
-const ZONE_NAMES: [limit: number, label: string][] = [
-  [120, 'Z1 · Recovery'],
-  [140, 'Z2 · Aerobic'],
-  [155, 'Z3 · Tempo'],
-  [170, 'Z4 · Threshold'],
-  [999, 'Z5 · Max'],
-]
-
 function zoneOf(bpm: number): string {
-  for (const [limit, label] of ZONE_NAMES) if (bpm < limit) return label
-  return 'Z5 · Max'
+  if (bpm < 120) return t('Z1 · Recovery')
+  if (bpm < 140) return t('Z2 · Aerobic')
+  if (bpm < 155) return t('Z3 · Tempo')
+  if (bpm < 170) return t('Z4 · Threshold')
+  return t('Z5 · Max')
 }
 
 function HrTrace({ samples }: { samples: TimedSample[] }) {
@@ -85,10 +81,8 @@ function HrTrace({ samples }: { samples: TimedSample[] }) {
   return (
     <div className="chart-card">
       <div className="chart-head">
-        <SectionLabel>Heart rate</SectionLabel>
-        <span className="mono-meta">
-          {avg} avg · {peak} max
-        </span>
+        <SectionLabel>{t('Heart rate')}</SectionLabel>
+        <span className="mono-meta">{t('{avg} avg · {peak} max', { avg, peak })}</span>
       </div>
       <div className="chart-hover" {...hover.bind}>
         <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
@@ -115,13 +109,15 @@ function HrTrace({ samples }: { samples: TimedSample[] }) {
         <ChartTooltip index={hover.index} count={values.length} mode="point">
           {bpm != null && (
             <>
-              {elapsed != null && <span className="tip-date">{fmtDuration(elapsed)} in</span>}
-              <TipRow color="var(--accent)" label="Heart rate" value={`${Math.round(bpm)} bpm`} />
-              <TipRow label="Zone" value={zoneOf(bpm)} />
+              {elapsed != null && <span className="tip-date">{t('{time} in', { time: fmtDuration(elapsed) })}</span>}
+              <TipRow color="var(--accent)" label={t('Heart rate')} value={`${Math.round(bpm)} bpm`} />
+              <TipRow label={t('Zone')} value={zoneOf(bpm)} />
               {/* The trace is downsampled to ~140 buckets, so a reading is a
                   bucket mean rather than one sample — say so instead of
                   implying instrument precision. */}
-              <span className="tip-note">Averaged over ~{Math.max(1, Math.round(samples.length / values.length))} samples</span>
+              <span className="tip-note">
+                {t('Averaged over ~{n} samples', { n: Math.max(1, Math.round(samples.length / values.length)) })}
+              </span>
             </>
           )}
         </ChartTooltip>
@@ -151,18 +147,27 @@ function EffortCard({
   if (shown == null) return null
   const C = 2 * Math.PI * 50
   const frac = Math.max(0, Math.min(1, shown / 10))
+  const points = actual != null && estimated != null ? Math.abs(Math.round(actual - estimated)) : 0
   const calibration =
     actual != null && estimated != null && Math.round(actual) !== Math.round(estimated)
-      ? `${actual > estimated ? 'Harder' : 'Easier'} than the coach predicted (${Math.abs(
-          Math.round(actual - estimated),
-        )} point${Math.abs(Math.round(actual - estimated)) === 1 ? '' : 's'}) — logged for plan calibration.`
+      ? actual > estimated
+        ? tn(
+            'Harder than the coach predicted ({n} point) — logged for plan calibration.',
+            'Harder than the coach predicted ({n} points) — logged for plan calibration.',
+            points,
+          )
+        : tn(
+            'Easier than the coach predicted ({n} point) — logged for plan calibration.',
+            'Easier than the coach predicted ({n} points) — logged for plan calibration.',
+            points,
+          )
       : actual != null && estimated != null
-        ? 'Matched the coach’s estimate.'
+        ? t('Matched the coach’s estimate.')
         : null
 
   return (
     <div className="effort-card">
-      <SectionLabel>Effort</SectionLabel>
+      <SectionLabel>{t('Effort')}</SectionLabel>
       <div className="effort-ring-wrap">
         <div className="effort-ring">
           <svg width="120" height="120" viewBox="0 0 120 120" style={{ transform: 'rotate(-90deg)' }}>
@@ -180,13 +185,13 @@ function EffortCard({
           </svg>
           <div className="ring-center">
             <span className="ring-num">{Math.round(shown)}</span>
-            <span className="ring-sub">{actual != null ? 'ACTUAL /10' : 'ESTIMATED /10'}</span>
+            <span className="ring-sub">{actual != null ? t('ACTUAL /10') : t('ESTIMATED /10')}</span>
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {actual != null && estimated != null && (
             <div>
-              <div className="mono-label">LLM estimated</div>
+              <div className="mono-label">{t('LLM estimated')}</div>
               <div className="display" style={{ fontSize: 24, fontWeight: 600, color: 'var(--blue)' }}>
                 {Math.round(estimated)}
                 <span style={{ fontSize: 12, color: 'var(--faint)' }}>/10</span>
@@ -195,7 +200,7 @@ function EffortCard({
           )}
           {avgHr != null && (
             <div>
-              <div className="mono-label">Zone</div>
+              <div className="mono-label">{t('Zone')}</div>
               <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--green)' }}>{zoneOf(avgHr)}</div>
             </div>
           )}
@@ -246,10 +251,10 @@ function PlannedVsActual({
     const d = duration - planned.seconds
     const within = Math.abs(d) / planned.seconds <= 0.05
     rows.push({
-      label: 'Duration',
+      label: t('Duration'),
       plan: fmtDuration(planned.seconds),
       actual: fmtDuration(duration),
-      delta: within ? 'on tgt' : `${d > 0 ? '+' : '−'}${fmtDuration(Math.abs(d))}`,
+      delta: within ? t('on tgt') : `${d > 0 ? '+' : '−'}${fmtDuration(Math.abs(d))}`,
       color: within ? 'var(--green)' : 'var(--amber)',
     })
   }
@@ -257,10 +262,10 @@ function PlannedVsActual({
     const d = distance - planned.meters
     const within = Math.abs(d) / planned.meters <= 0.05
     rows.push({
-      label: 'Distance',
+      label: t('Distance'),
       plan: fmtDistance(planned.meters, units),
       actual: fmtDistance(distance, units),
-      delta: within ? 'on tgt' : `${d > 0 ? '+' : '−'}${distanceValue(Math.abs(d), units).toFixed(2)}`,
+      delta: within ? t('on tgt') : `${d > 0 ? '+' : '−'}${fmtNumber(distanceValue(Math.abs(d), units), 2)}`,
       color: d >= 0 || within ? 'var(--green)' : 'var(--amber)',
     })
   }
@@ -269,10 +274,10 @@ function PlannedVsActual({
   return (
     <div className="pva-card">
       <div className="pva-head">
-        <span style={{ flex: 1, textAlign: 'left' }}>{comp.displayName ?? 'Planned session'}</span>
-        <span className="pva-col">Planned</span>
+        <span style={{ flex: 1, textAlign: 'left' }}>{comp.displayName ?? t('Planned session')}</span>
+        <span className="pva-col">{t('Planned')}</span>
         <span className="pva-col" style={{ color: 'var(--text)' }}>
-          Actual
+          {t('Actual')}
         </span>
         <span className="pva-delta">Δ</span>
       </div>
@@ -294,39 +299,76 @@ function PlannedVsActual({
   )
 }
 
-const FEEDBACK_ACTION_LABEL: Record<string, string> = {
-  skip: 'Skipped',
-  move: 'Moved',
-  adjust: 'Adjusted',
+/** What was done about a missed session, in words. Spelled out so each one is a text `t()` can find. */
+function feedbackActionLabel(action: string): string {
+  switch (action) {
+    case 'skip':
+      return t('Skipped')
+    case 'move':
+      return t('Moved')
+    case 'adjust':
+      return t('Adjusted')
+    default:
+      return action
+  }
 }
 
 /** The words the phone app sends for why a run differed from its session. */
-const DEVIATION_REASON_LABEL: Record<string, string> = {
-  pain: 'Pain or injury',
-  ill: 'Felt ill',
-  tired: 'Tired',
-  time: 'Ran out of time',
-  weather: 'Weather',
-  too_hard: 'Too hard',
-  felt_good: 'Felt good',
-  company: 'Ran with others',
-  route: 'Route was longer',
-  make_up: 'Making up for a missed run',
-  forgot_to_stop: 'Forgot to stop the watch',
-  eased_off: 'Eased off',
-  by_feel: 'Ran by feel',
-  terrain: 'Terrain or route',
-  watch_trouble: 'Watch trouble',
-  did_it_anyway: "Did it without the watch's steps",
-  other: 'Other',
+function deviationReasonLabel(reason: string): string {
+  switch (reason) {
+    case 'pain':
+      return t('Pain or injury')
+    case 'ill':
+      return t('Felt ill')
+    case 'tired':
+      return t('Tired')
+    case 'time':
+      return t('Ran out of time')
+    case 'weather':
+      return t('Weather')
+    case 'too_hard':
+      return t('Too hard')
+    case 'felt_good':
+      return t('Felt good')
+    case 'company':
+      return t('Ran with others')
+    case 'route':
+      return t('Route was longer')
+    case 'make_up':
+      return t('Making up for a missed run')
+    case 'forgot_to_stop':
+      return t('Forgot to stop the watch')
+    case 'eased_off':
+      return t('Eased off')
+    case 'by_feel':
+      return t('Ran by feel')
+    case 'terrain':
+      return t('Terrain or route')
+    case 'watch_trouble':
+      return t('Watch trouble')
+    case 'did_it_anyway':
+      return t("Did it without the watch's steps")
+    case 'other':
+      return t('Other', undefined, 'reason')
+    default:
+      return reason
+  }
 }
 
 function deviationSummary(d: PlanDeviation, units: Units): string {
   const amount = (v: number) => (d.measure === 'distance' ? fmtDistance(v, units) : fmtDuration(v))
-  const approx = d.estimated ? 'about ' : ''
-  if (d.kind === 'shorter') return `Shorter than planned: ${amount(d.actual)} of ${approx}${amount(d.planned)}`
-  if (d.kind === 'longer') return `Longer than planned: ${amount(d.actual)}, planned ${approx}${amount(d.planned)}`
-  return d.difference === 'pace' ? 'Most paced steps run slower than their target' : 'Run without the planned steps'
+  const amounts = { actual: amount(d.actual), planned: amount(d.planned) }
+  if (d.kind === 'shorter') {
+    return d.estimated
+      ? t('Shorter than planned: {actual} of about {planned}', amounts)
+      : t('Shorter than planned: {actual} of {planned}', amounts)
+  }
+  if (d.kind === 'longer') {
+    return d.estimated
+      ? t('Longer than planned: {actual}, planned about {planned}', amounts)
+      : t('Longer than planned: {actual}, planned {planned}', amounts)
+  }
+  return d.difference === 'pace' ? t('Most paced steps run slower than their target') : t('Run without the planned steps')
 }
 
 function PlanLinkCard({ context, units }: { context: WorkoutContext; units: Units }) {
@@ -339,7 +381,7 @@ function PlanLinkCard({ context, units }: { context: WorkoutContext; units: Unit
   return (
     <div className="chart-card" style={{ background: 'var(--card)' }}>
       <div className="chart-head">
-        <SectionLabel>Planned session</SectionLabel>
+        <SectionLabel>{t('Planned session')}</SectionLabel>
         {qi && <StatusPill status={qi.status} />}
       </div>
       {qi && (
@@ -347,23 +389,32 @@ function PlanLinkCard({ context, units }: { context: WorkoutContext; units: Unit
           <div style={{ fontSize: 14.5, fontWeight: 600 }}>{qi.title}</div>
           {qi.scheduled_date && (
             <div className="mono-meta">
-              scheduled {fmtDayYear(qi.scheduled_date)} · {fmtTime(qi.scheduled_date)}
+              {t('scheduled {date} · {time}', {
+                date: fmtDayYear(qi.scheduled_date),
+                time: fmtTime(qi.scheduled_date),
+              })}
             </div>
           )}
           {plan && (
             <div style={{ fontSize: 13, color: 'var(--muted)' }}>
-              Part of{' '}
-              <Link to={`/plans/${plan.id}`} style={{ color: 'var(--accent)', fontWeight: 600 }}>
-                {plan.name}
-              </Link>{' '}
-              ({plan.status})
+              {tx(
+                'Part of <plan>{name}</plan> ({status})',
+                {
+                  plan: (text) => (
+                    <Link to={`/plans/${plan.id}`} style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                      {text}
+                    </Link>
+                  ),
+                },
+                { name: plan.name, status: statusLabel(plan.status) },
+              )}
             </div>
           )}
         </div>
       )}
       {fb && !fb.dismissed && (
         <div style={{ fontSize: 13, color: 'var(--amber)', marginTop: qi ? 10 : 4, lineHeight: 1.5 }}>
-          {FEEDBACK_ACTION_LABEL[fb.action] ?? fb.action} — {fb.reason}
+          {feedbackActionLabel(fb.action)} — {fb.reason}
           {fb.reason_note ? ` · ${fb.reason_note}` : ''}
           {fb.new_date ? ` → ${fmtDayYear(fb.new_date)}` : ''}
         </div>
@@ -373,8 +424,8 @@ function PlanLinkCard({ context, units }: { context: WorkoutContext; units: Unit
           <div style={{ color: 'var(--amber)' }}>{deviationSummary(deviation, units)}</div>
           <div style={{ color: 'var(--muted)' }}>
             {deviation.reason
-              ? `${DEVIATION_REASON_LABEL[deviation.reason] ?? deviation.reason}${deviation.note ? ` · ${deviation.note}` : ''}`
-              : 'No reason given yet'}
+              ? `${deviationReasonLabel(deviation.reason)}${deviation.note ? ` · ${deviation.note}` : ''}`
+              : t('No reason given yet')}
           </div>
         </div>
       )}
@@ -457,15 +508,15 @@ function Splits({ splits, units }: { splits: WorkoutSplit[]; units: Units }) {
     <div className="chart-card" style={{ background: 'var(--card)', paddingBottom: 10 }}>
       <div className="chart-head">
         {/* The server cuts splits per km. Rows stay km-indexed; only the pace converts. */}
-        <SectionLabel>1 km splits</SectionLabel>
-        <span className="mono-meta">avg {fmtPaceWithUnit(avg, units)}</span>
+        <SectionLabel>{t('1 km splits')}</SectionLabel>
+        <span className="mono-meta">{t('avg {pace}', { pace: fmtPaceWithUnit(avg, units) })}</span>
       </div>
       {usable.map((s, i) => {
         const pace = paceOfSplit(s)
         const isFast = pace === fast
         const pct = slow === fast ? 100 : Math.round(45 + ((slow - pace) / (slow - fast)) * 55)
         const partial = s.distance != null && s.distance < 950
-        const label = partial ? (s.distance! / 1000).toFixed(2) : String(s.index ?? i + 1)
+        const label = partial ? fmtNumber(s.distance! / 1000, 2) : String(s.index ?? i + 1)
         return (
           <div className="split-row" key={i}>
             <span className="s-km">{label}</span>
@@ -517,8 +568,8 @@ function CadenceChart({ samples }: { samples: TimedSample[] }) {
   return (
     <div className="chart-card">
       <div className="chart-head">
-        <SectionLabel>Cadence</SectionLabel>
-        <span className="mono-meta">{avg} avg spm</span>
+        <SectionLabel>{t('Cadence')}</SectionLabel>
+        <span className="mono-meta">{t('{avg} avg spm', { avg })}</span>
       </div>
       <div className="chart-hover" {...hover.bind}>
         <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
@@ -546,8 +597,8 @@ function CadenceChart({ samples }: { samples: TimedSample[] }) {
         <ChartTooltip index={hover.index} count={values.length}>
           {spm != null && (
             <>
-              {elapsed != null && <span className="tip-date">{fmtDuration(elapsed)} in</span>}
-              <TipRow color="var(--accent)" label="Cadence" value={`${Math.round(spm)} spm`} />
+              {elapsed != null && <span className="tip-date">{t('{time} in', { time: fmtDuration(elapsed) })}</span>}
+              <TipRow color="var(--accent)" label={t('Cadence')} value={`${Math.round(spm)} spm`} />
             </>
           )}
         </ChartTooltip>
@@ -573,7 +624,7 @@ export function WorkoutDetail() {
   const meta = activityMeta(workout?.activity_type)
   const src = sourceMeta(workout?.source)
   usePageHeader(
-    workout ? meta.label : 'Workout',
+    workout ? meta.label : t('Workout'),
     workout
       ? `${fmtDayYear(workout.start_date)} · ${fmtTime(workout.start_date)} · ${src.name}`
       : undefined,
@@ -612,7 +663,7 @@ export function WorkoutDetail() {
     return JSON.stringify(summary, null, 2)
   }, [workout])
 
-  if (isLoading) return <Loading label="Loading workout…" />
+  if (isLoading) return <Loading label={t('Loading workout…')} />
   if (error) return <ErrorNote error={error} />
   if (!workout) return null
 
@@ -620,16 +671,16 @@ export function WorkoutDetail() {
 
   const stats = [
     workout.total_distance != null && {
-      label: 'Distance',
-      value: distanceValue(workout.total_distance, units).toFixed(2),
+      label: t('Distance'),
+      value: fmtNumber(distanceValue(workout.total_distance, units), 2),
       unit: distanceUnit(units),
       color: 'var(--text)',
     },
-    { label: 'Duration', value: fmtDuration(workout.duration), unit: '', color: 'var(--text)' },
-    pace != null && { label: 'Avg pace', value: fmtPace(pace, units), unit: paceUnit(units), color: 'var(--accent)' },
-    avgHr != null && { label: 'Avg HR', value: String(avgHr), unit: 'bpm', color: 'var(--text)' },
+    { label: t('Duration'), value: fmtDuration(workout.duration), unit: '', color: 'var(--text)' },
+    pace != null && { label: t('Avg pace'), value: fmtPace(pace, units), unit: paceUnit(units), color: 'var(--accent)' },
+    avgHr != null && { label: t('Avg HR'), value: String(avgHr), unit: 'bpm', color: 'var(--text)' },
     workout.total_energy_burned != null && {
-      label: 'Energy',
+      label: t('Energy'),
       value: String(Math.round(workout.total_energy_burned)),
       unit: 'kcal',
       color: 'var(--text)',
@@ -666,9 +717,9 @@ export function WorkoutDetail() {
             <HrTrace samples={hrSamples} />
           ) : (
             <div className="chart-card">
-              <SectionLabel>Heart rate</SectionLabel>
+              <SectionLabel>{t('Heart rate')}</SectionLabel>
               <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 12 }}>
-                No heart-rate samples recorded for this session.
+                {t('No heart-rate samples recorded for this session.')}
               </div>
             </div>
           )}
@@ -701,9 +752,9 @@ export function WorkoutDetail() {
       {route.length > 1 && (
         <div className="route-card">
           <div className="card-head">
-            <SectionLabel>Route</SectionLabel>
+            <SectionLabel>{t('Route')}</SectionLabel>
             <span className="mono-meta">
-              GPS · {route.length.toLocaleString()} points · OSM tiles
+              {t('GPS · {n} points · OSM tiles', { n: fmtNumber(route.length, 0, true) })}
             </span>
           </div>
           <Suspense fallback={<div className="route-map" />}>
@@ -725,7 +776,7 @@ export function WorkoutDetail() {
           }}
         >
           <BracketsCurly size={17} color="var(--muted)" />
-          Raw metadata JSON
+          {t('Raw metadata JSON')}
         </span>
         {rawOpen ? <CaretUp size={16} color="var(--muted)" /> : <CaretDown size={16} color="var(--muted)" />}
       </button>
@@ -734,15 +785,17 @@ export function WorkoutDetail() {
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>
         <button className="btn-danger-outline" onClick={() => setConfirmDelete(true)}>
           <Trash size={16} />
-          Delete workout
+          {t('Delete workout')}
         </button>
       </div>
 
       {confirmDelete && (
         <ConfirmDialog
-          title="Delete this workout?"
-          body="This permanently removes the workout and all its samples from the server. The copy in Apple Health is not affected."
-          confirmLabel="Delete"
+          title={t('Delete this workout?')}
+          body={t(
+            'This permanently removes the workout and all its samples from the server. The copy in Apple Health is not affected.',
+          )}
+          confirmLabel={t('Delete')}
           busy={deleteWorkout.isPending}
           onCancel={() => setConfirmDelete(false)}
           onConfirm={() => {
