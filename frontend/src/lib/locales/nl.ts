@@ -6,8 +6,12 @@ import type { Catalog } from '../i18n'
  *
  * Style: "je", never "u". Where Dutch speakers use the English word it stays
  * English and is written the English way: dashboard, admin, admin account,
- * setup, token, server, self-hosted. The phone app's Dutch is the reference
- * for words both share ("Inloggen"). Names stay as they are: Loopback, Apple
+ * setup, token, server, self-hosted, feedback, online. The phone app's Dutch is
+ * the reference for words both share: run, training (a workout), schema (a
+ * plan), sessie, coach ("hij"), tussentijden, warming-up, cooling-down, tempo.
+ * "Het token". A button says what it does in the infinitive ("Annuleren",
+ * "Verwijderen"), as the dashboard did from the start ("Inloggen"), where the
+ * app follows iOS ("Annuleer"). Names stay as they are: Loopback, Apple
  * Health, Hevy, Claude, ChatGPT.
  *
  * A text that stays English on purpose is still listed, with the English as
@@ -46,7 +50,177 @@ export const nl: Catalog = {
     'New here? Ask your household admin for an invitation link':
       'Nieuw hier? Vraag de admin van je huishouden om een uitnodigingslink',
 
-    // screens/WorkoutDetail.tsx (the coach's analysis only, so far)
+    // components/Layout.tsx
+    Overview: 'Overzicht',
+    Calendar: 'Agenda',
+    Workouts: 'Trainingen',
+    Plans: "Schema's",
+    Notes: 'Notities',
+    Health: 'Gezondheid',
+    Queue: 'Wachtrij',
+    Users: 'Gebruikers',
+    System: 'Systeem',
+    'checking…': 'controleren…',
+    online: 'online',
+    unreachable: 'onbereikbaar',
+    Settings: 'Instellingen',
+    Admin: 'Admin',
+    'Read-only': 'Alleen kijken',
+    Member: 'Lid',
+    'Log out': 'Uitloggen',
+    Menu: 'Menu',
+    Back: 'Terug',
+    'Attention items': 'Wat aandacht vraagt',
+    'This account is read-only.': 'Met dit account kun je alleen kijken.',
+    'Look round freely: nothing you change here is saved.': 'Kijk gerust rond: niets wat je hier verandert wordt bewaard.',
+
+    // components/ui.tsx
+    Conflict: 'Conflict',
+    'Something went wrong': 'Er ging iets mis',
+    Cancel: 'Annuleren',
+    'Working…': 'Bezig…',
+
+    // components/ConnectCards.tsx
+    'Connect the iPhone app': 'De iPhone-app verbinden',
+    "scan a QR code with the app instead of typing this server's address and your password":
+      'scan een QR-code met de app in plaats van het adres van deze server en je wachtwoord te typen',
+    'Connect this phone': 'Deze telefoon verbinden',
+    'Show QR code': 'QR-code tonen',
+    'Connect Claude or another assistant': 'Claude of een andere assistent verbinden',
+    'an extension for Claude Desktop, ready-to-paste setup for Claude Code, Cursor and VS Code':
+      'een extensie voor Claude Desktop, en een setup om te plakken voor Claude Code, Cursor en VS Code',
+    Connect: 'Verbinden',
+
+    // lib/activity.ts (the names of activity types are under TrainingLoadCard)
+    Workout: 'Training',
+    Unknown: 'Onbekend',
+    pending: 'wachtend', // short, for the status pill; the app says "In afwachting"
+    fetched: 'opgehaald',
+    synced: 'gesynchroniseerd',
+    completed: 'voltooid',
+    skipped: 'overgeslagen',
+    missed: 'gemist',
+    planned: 'gepland',
+    active: 'actief',
+    archived: 'gearchiveerd',
+
+    // screens/Overview.tsx
+    'Hey {name}': 'Hoi {name}',
+    'Hey there': 'Hoi',
+    'no recent data': 'geen recente gegevens',
+    today: 'vandaag',
+    yesterday: 'gisteren',
+    Sleep: 'Slaap',
+    'last night': 'afgelopen nacht',
+    'Resting HR': 'Rusthartslag',
+    HRV: 'HRV',
+    Weight: 'Gewicht',
+    'Next up': 'Volgende',
+    'Calendar →': 'Agenda →',
+    'Nothing scheduled in the next 4 weeks — ask your coach to queue a session.':
+      'Niets gepland in de komende 4 weken — vraag je coach om een sessie klaar te zetten.',
+    'Recent workouts': 'Recente trainingen',
+    'All →': 'Alle →',
+    'No workouts yet. They arrive from the iPhone app once it is connected.':
+      'Nog geen trainingen. Ze komen binnen via de iPhone-app zodra die verbonden is.',
+    'Set it up →': 'Instellen →',
+    EFFORT: 'INSPANNING',
+    'Active plan': 'Actief schema',
+    'No active plan. Your LLM coach creates one from a conversation.':
+      'Geen actief schema. Je AI-coach maakt er een in een gesprek.',
+    'W{week}/{total}': 'W{week}/{total}', // the same in Dutch
+    'Current phase ·': 'Huidige fase ·',
+    'Ends {date}': 'Eindigt op {date}',
+    'Open-ended': 'Zonder einddatum',
+    'Waiting for the iPhone to fetch them': 'Wachten tot de iPhone ze ophaalt',
+    'Needs attention': 'Vraagt aandacht',
+    'What your coach knows': 'Wat je coach weet',
+    'Inspect exactly what the LLM sees →': 'Bekijk precies wat de AI ziet →',
+
+    // components/PlanCelebration.tsx
+    'Plan complete!': 'Schema voltooid!',
+    NOW: 'NU',
+    'Sessions done': 'Sessies gedaan',
+    Weeks: 'Weken',
+    'How was this block?': 'Hoe was dit blok?',
+    '{n} of 5': '{n} van 5',
+    "What worked, what didn't? Your coach reads this when shaping the next block.":
+      'Wat werkte, wat niet? Je coach leest dit bij het maken van het volgende blok.',
+    'Not now': 'Niet nu',
+    'Wrapping up…': 'Afronden…',
+    'Complete plan': 'Schema afronden',
+    'Next up: {name}': 'Hierna: {name}',
+    'Starts {date} — already on your plans.': "Begint op {date} — staat al bij je schema's.",
+    'No {activity} plan lined up yet': 'Er staat nog geen schema voor {activity} klaar',
+    'Start a conversation with your coach to shape the next block — your feedback is already saved for them.':
+      'Begin een gesprek met je coach om het volgende blok vorm te geven — je feedback ligt al voor hem klaar.',
+    'Start a conversation with your coach to shape the next block.':
+      'Begin een gesprek met je coach om het volgende blok vorm te geven.',
+    Done: 'Klaar',
+    '{name} is complete 🎉': '{name} is voltooid 🎉',
+    'The plan window has wrapped up.': 'De periode van het schema is voorbij.',
+    'Celebrate & wrap up': 'Vieren en afronden',
+
+    // screens/Calendar.tsx
+    Completed: 'Voltooid',
+    Missed: 'Gemist',
+    Skipped: 'Overgeslagen',
+    Upcoming: 'Komend',
+    'runs from the watch queue · strength from plan schedules':
+      "runs uit de wachtrij voor het horloge · kracht uit de schema's",
+    'Run and strength session on the same day': 'Run en krachtsessie op dezelfde dag',
+    Month: 'Maand',
+    Week: 'Week',
+    Run: 'Run',
+    'Loading schedule…': 'Agenda laden…',
+    'Previous month': 'Vorige maand',
+    'Next month': 'Volgende maand',
+    '+{n} more': '+{n} meer',
+    Prev: 'Vorige',
+    Next: 'Volgende',
+    'This week': 'Deze week',
+    Rest: 'Rust',
+    'recovery day': 'hersteldag',
+    'Hevy routine': 'Hevy-routine',
+    strength: 'kracht',
+    'watch queue': 'wachtrij voor het horloge',
+
+    // screens/Queue.tsx
+    'Too busy': 'Te druk',
+    Tired: 'Moe',
+    Weather: 'Weer',
+    Soreness: 'Spierpijn',
+    Motivation: 'Motivatie',
+    'Warm-up': 'Warming-up',
+    Work: 'Werk',
+    Cooldown: 'Cooling-down',
+    'Watch queue': 'Wachtrij voor het horloge',
+    '{n} feedback': '{n} feedback',
+    'Loading queue…': 'Wachtrij laden…',
+    'Queue is empty': 'De wachtrij is leeg',
+    'Your LLM coach queues structured workouts here; the iOS app syncs them to the Apple Watch. Nothing is waiting right now.':
+      'Je AI-coach zet hier trainingen met stappen klaar; de iOS-app zet ze op je Apple Watch. Er staat nu niets klaar.',
+    unscheduled: 'zonder datum',
+    'Delete queue item': 'Item uit de wachtrij verwijderen',
+    'Missed-workout feedback': 'Feedback op gemiste trainingen',
+    'No missed workouts': 'Geen gemiste trainingen',
+    'When a scheduled session is missed, the iOS app records why — those show up here for review.':
+      'Mis je een geplande sessie, dan legt de iOS-app vast waarom — dat zie je hier terug om na te kijken.',
+    'Rescheduled → {date}': 'Verplaatst → {date}',
+    Rescheduled: 'Verplaatst',
+    Adjusted: 'Aangepast',
+    Reason: 'Reden',
+    Action: 'Actie',
+    Acknowledged: 'Gezien',
+    'Saving…': 'Opslaan…',
+    Acknowledge: 'Markeren als gezien',
+    'Delete this queue item?': 'Dit item uit de wachtrij verwijderen?',
+    '“{title}” will be removed from the watch queue. The watch will never receive it.':
+      '“{title}” wordt uit de wachtrij voor het horloge gehaald. Je horloge krijgt deze training nooit.',
+    '“{title}” will be removed from the watch queue.': '“{title}” wordt uit de wachtrij voor het horloge gehaald.',
+    Delete: 'Verwijderen',
+
+    // screens/WorkoutDetail.tsx
     'Coach’s analysis': 'Analyse van je coach',
     'Written {date}': 'Geschreven op {date}',
     'Updated {date}': 'Bijgewerkt op {date}',
@@ -54,11 +228,85 @@ export const nl: Catalog = {
     'Remove this analysis?': 'Deze analyse verwijderen?',
     'This takes your coach’s analysis off this workout, here and in the phone app. The workout itself stays as it is, and your coach can write a new one.':
       'Hiermee haal je de analyse van je coach van deze training af, hier en in de app op je telefoon. De training zelf blijft zoals hij is, en je coach kan een nieuwe analyse schrijven.',
+    'Z1 · Recovery': 'Z1 · Herstel',
+    'Z2 · Aerobic': 'Z2 · Aeroob',
+    'Z3 · Tempo': 'Z3 · Tempo',
+    'Z4 · Threshold': 'Z4 · Drempel',
+    'Z5 · Max': 'Z5 · Max',
+    'Heart rate': 'Hartslag',
+    '{avg} avg · {peak} max': '{avg} gem. · {peak} max',
+    '{time} in': 'na {time}',
+    Zone: 'Zone',
+    'Averaged over ~{n} samples': 'Gemiddelde van ~{n} metingen',
+    'Matched the coach’s estimate.': 'Gelijk aan de inschatting van je coach.',
+    Effort: 'Inspanning',
+    'ACTUAL /10': 'WERKELIJK /10',
+    'ESTIMATED /10': 'GESCHAT /10',
+    'LLM estimated': 'Geschat door AI',
+    Duration: 'Duur',
+    'on tgt': 'op doel',
+    'Planned session': 'Geplande sessie',
+    Planned: 'Gepland',
+    Actual: 'Werkelijk',
+    Moved: 'Verplaatst',
+    'Pain or injury': 'Pijn of blessure',
+    'Felt ill': 'Voelde me ziek',
+    'Ran out of time': 'Geen tijd meer',
+    'Too hard': 'Te zwaar',
+    'Felt good': 'Voelde goed',
+    'Ran with others': 'Met anderen gelopen',
+    'Route was longer': 'Route was langer',
+    'Making up for a missed run': 'Een gemiste run ingehaald',
+    'Forgot to stop the watch': 'Horloge vergeten te stoppen',
+    'Eased off': 'Rustiger aan gedaan',
+    'Ran by feel': 'Op gevoel gelopen',
+    'Terrain or route': 'Terrein of route',
+    'Watch trouble': 'Problemen met het horloge',
+    "Did it without the watch's steps": 'Gedaan zonder de stappen op het horloge',
+    'Shorter than planned: {actual} of about {planned}': 'Korter dan gepland: {actual} van ongeveer {planned}',
+    'Shorter than planned: {actual} of {planned}': 'Korter dan gepland: {actual} van {planned}',
+    'Longer than planned: {actual}, planned about {planned}': 'Langer dan gepland: {actual}, gepland ongeveer {planned}',
+    'Longer than planned: {actual}, planned {planned}': 'Langer dan gepland: {actual}, gepland {planned}',
+    'Most paced steps run slower than their target': 'De meeste stappen met een tempodoel waren langzamer dan hun doel',
+    'Run without the planned steps': 'Gelopen zonder de geplande stappen',
+    'scheduled {date} · {time}': 'gepland op {date} · {time}',
+    'Part of <plan>{name}</plan> ({status})': 'Onderdeel van <plan>{name}</plan> ({status})',
+    'No reason given yet': 'Nog geen reden opgegeven',
+    '1 km splits': 'Tussentijden per km',
+    'avg {pace}': 'gem. {pace}',
+    Cadence: 'Cadans',
+    '{avg} avg spm': 'gem. {avg} spm',
+    'Loading workout…': 'Training laden…',
+    'Avg pace': 'Gem. tempo',
+    'Avg HR': 'Gem. HS',
+    Energy: 'Energie',
+    'No heart-rate samples recorded for this session.': 'Voor deze sessie is geen hartslag opgenomen.',
+    Route: 'Route',
+    'GPS · {n} points · OSM tiles': 'GPS · {n} punten · OSM-kaart',
+    'Raw metadata JSON': 'Ruwe metadata (JSON)',
+    'Delete workout': 'Training verwijderen',
+    'Delete this workout?': 'Deze training verwijderen?',
+    'This permanently removes the workout and all its samples from the server. The copy in Apple Health is not affected.':
+      'Hiermee verwijder je de training en al haar metingen voorgoed van de server. De kopie in Apple Health blijft staan.',
 
-    // screens/Workouts.tsx (the mark for an analysis only, so far)
+    // screens/Workouts.tsx
     'Has an analysis from your coach': 'Met een analyse van je coach',
+    'This month': 'Deze maand',
+    'Run distance': 'Afstand gelopen',
+    'Avg run pace': 'Gem. looptempo',
+    'all activity types': 'alle soorten activiteit',
+    All: 'Alle',
+    'Loading workouts…': 'Trainingen laden…',
+    'No workouts yet': 'Nog geen trainingen',
+    'Workouts arrive automatically once the iOS app is installed and connected — every HealthKit session (Apple Watch, Strava, Hevy, Garmin, Bend) syncs here.':
+      'Trainingen komen vanzelf binnen zodra de iOS-app is geïnstalleerd en verbonden — elke sessie uit HealthKit (Apple Watch, Strava, Hevy, Garmin, Bend) komt hier terecht.',
+    Activity: 'Activiteit',
+    Date: 'Datum',
+    Source: 'Bron',
+    'Loading…': 'Laden…',
+    'Load more': 'Meer laden',
 
-    // screens/Settings.tsx (the language picker and the time zone, so far)
+    // screens/Settings.tsx
     Language: 'Taal',
     'Dashboard language': 'Taal van het dashboard',
     'kept in this browser · the phone app follows iOS': 'bewaard in deze browser · de app op je telefoon volgt iOS',
@@ -71,6 +319,67 @@ export const nl: Catalog = {
       'kon niet worden opgeslagen · mogelijk kent de server deze zone niet',
     'Use {zone}': 'Gebruik {zone}',
     'Not set (UTC)': 'Niet ingesteld (UTC)',
+    'created {date}': 'aangemaakt op {date}',
+    'last used {when}': 'laatst gebruikt {when}',
+    'expired {date}': 'verlopen op {date}',
+    'expires {date}': 'verloopt op {date}',
+    'no expiry': 'verloopt niet',
+    'Password changed': 'Wachtwoord gewijzigd',
+    'No other sessions existed. This device stays logged in.': 'Er waren geen andere sessies. Dit apparaat blijft ingelogd.',
+    'Change password': 'Wachtwoord wijzigen',
+    'Changing it signs out every other session; this device stays logged in.':
+      'Als je het wijzigt, worden alle andere sessies uitgelogd; dit apparaat blijft ingelogd.',
+    'Current password': 'Huidig wachtwoord',
+    'New password (min {n} characters)': 'Nieuw wachtwoord (min. {n} tekens)',
+    'Confirm new password': 'Bevestig nieuw wachtwoord',
+    "Passwords don't match.": 'De wachtwoorden komen niet overeen.',
+    Never: 'Nooit',
+    '30 days': '30 dagen',
+    '90 days': '90 dagen',
+    '1 year': '1 jaar',
+    'Token created': 'Token aangemaakt',
+    "Copy it now — it's shown <b>only this once</b> and can't be retrieved later. Use it as <code>Authorization: Bearer …</code>":
+      'Kopieer het nu — je ziet het <b>alleen deze ene keer</b> en kunt het later niet meer opvragen. Gebruik het als <code>Authorization: Bearer …</code>',
+    Copied: 'Gekopieerd',
+    'Copy token': 'Token kopiëren',
+    'New token': 'Nieuw token',
+    'For a script or integration of your own. It can do everything you can, so for an AI assistant use <b>Connect</b> instead: that token works for the coach only.':
+      'Voor een eigen script of koppeling. Het kan alles wat jij kunt, dus gebruik voor een AI-assistent liever <b>Verbinden</b>: dat token werkt alleen voor de coach.',
+    Name: 'Naam',
+    'My script': 'Mijn script',
+    Expires: 'Verloopt',
+    'Creating…': 'Aanmaken…',
+    'Create token': 'Aanmaken', // the dialog's title already says "Nieuw token"; two words wrap on a phone
+    Metric: 'Metrisch',
+    Imperial: 'Imperiaal',
+    Monday: 'Maandag',
+    Sunday: 'Zondag',
+    Profile: 'Profiel',
+    Units: 'Eenheden',
+    'Distance, pace & weight': 'Afstand, tempo en gewicht',
+    '{units} · also used by the app and your coach': '{units} · ook voor de app en je coach',
+    'miles, min/mi, lb': 'mijlen, min/mi, lb',
+    'kilometers, min/km, kg': 'kilometers, min/km, kg',
+    'Week starts on': 'Week begint op',
+    'first day of the week on the calendar': 'eerste dag van de week in de agenda',
+    'Phone app': 'App op je telefoon',
+    'AI coach': 'AI-coach',
+    'Devices & tokens': 'Apparaten en tokens',
+    'Loading tokens…': 'Tokens laden…',
+    'Unnamed token': 'Token zonder naam',
+    'This device': 'Dit apparaat',
+    'Works for the coach only: it cannot manage your account, your tokens or what you share.':
+      'Werkt alleen voor de coach: het kan je account, je tokens en wat je deelt niet beheren.',
+    'Coach only': 'Alleen coach',
+    Revoke: 'Intrekken',
+    'Log out · revoke this session': 'Uitloggen · deze sessie intrekken',
+    'Revoke “{name}”?': '“{name}” intrekken?',
+    'this token': 'dit token',
+    'The device using this token stops authenticating immediately. It can be re-added by logging in again on that device.':
+      'Het apparaat met dit token wordt meteen afgemeld. Je voegt het weer toe door op dat apparaat opnieuw in te loggen.',
+    'Log out?': 'Uitloggen?',
+    "This revokes the web dashboard's token on the server and clears it from this browser.":
+      'Hiermee trek je het token van het webdashboard in op de server en wis je het uit deze browser.',
 
     // components/BestEfforts.tsx
     'Best efforts': 'Beste prestaties',
@@ -127,7 +436,43 @@ export const nl: Catalog = {
     Snowboarding: 'Snowboarden',
     Other: 'Overig',
   },
+  contexts: {
+    // A reason, on the queue's feedback and on a workout's page: "Anders".
+    reason: { Other: 'Anders' },
+  },
   plurals: {
+    // components/PlanCelebration.tsx
+    'The {n} session is in the books.': { one: 'De {n} sessie zit erop.', other: 'Alle {n} sessies zitten erop.' },
+    // screens/Overview.tsx
+    '{n} watch item pending sync': {
+      one: '{n} item voor het horloge wacht op synchronisatie',
+      other: '{n} items voor het horloge wachten op synchronisatie',
+    },
+    '{n} missed workout needs review': {
+      one: '{n} gemiste training om na te kijken',
+      other: '{n} gemiste trainingen om na te kijken',
+    },
+    '{n} active note': { one: '{n} actieve notitie', other: '{n} actieve notities' },
+    // screens/Queue.tsx
+    '{n} item': { one: '{n} item', other: '{n} items' },
+    '{n} pending': { one: '{n} wachtend', other: '{n} wachtend' },
+    // screens/Settings.tsx
+    '{n} other session was signed out. This device stays logged in.': {
+      one: 'Er is {n} andere sessie uitgelogd. Dit apparaat blijft ingelogd.',
+      other: 'Er zijn {n} andere sessies uitgelogd. Dit apparaat blijft ingelogd.',
+    },
+    '{n} active token': { one: '{n} actief token', other: '{n} actieve tokens' },
+    // screens/WorkoutDetail.tsx
+    'Harder than the coach predicted ({n} point) — logged for plan calibration.': {
+      one: 'Zwaarder dan je coach voorspelde ({n} punt) — vastgelegd om het schema bij te stellen.',
+      other: 'Zwaarder dan je coach voorspelde ({n} punten) — vastgelegd om het schema bij te stellen.',
+    },
+    'Easier than the coach predicted ({n} point) — logged for plan calibration.': {
+      one: 'Lichter dan je coach voorspelde ({n} punt) — vastgelegd om het schema bij te stellen.',
+      other: 'Lichter dan je coach voorspelde ({n} punten) — vastgelegd om het schema bij te stellen.',
+    },
+    // screens/Workouts.tsx
+    '{n} workout': { one: '{n} training', other: '{n} trainingen' },
     // components/NutritionCards.tsx (the counted lines only, so far)
     '{total}g total per day on average over {n} logged day · most recent {shown} shown': {
       one: 'gemiddeld {total}g per dag in totaal over {n} gelogde dag · de laatste {shown} getoond',

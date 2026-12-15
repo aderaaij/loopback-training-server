@@ -25,6 +25,11 @@ System screen.
   activity types and the status on a pill (pending, completed, planned) are
   translated wherever they show, the Plans screens included. Text the server
   or the coach wrote stays as it was written.
+- **Dutch catches up.** Everything the dashboard translates so far is now in
+  Dutch too: the menu, Settings and the connect cards, and the everyday
+  screens above. Words follow the phone app's Dutch (run, training, schema,
+  coach), and where Dutch speakers use the English word it stays English
+  (token, feedback, setup).
 
 ### Fixed
 
