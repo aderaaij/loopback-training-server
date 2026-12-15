@@ -689,7 +689,9 @@ export function WorkoutDetail() {
 
   return (
     <div className="screen">
-      <div className="det-stats" style={{ gridTemplateColumns: `repeat(${Math.min(stats.length, 5)}, 1fr)` }}>
+      {/* The column count goes to the stylesheet as a variable, not as
+          grid-template-columns: an inline value would beat the phone layout. */}
+      <div className="det-stats" style={{ ['--det-cols' as string]: Math.min(stats.length, 5) }}>
         {stats.map((s) => (
           <div className="det-stat" key={s.label}>
             <div className="label">{s.label}</div>
