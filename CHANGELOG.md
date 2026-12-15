@@ -30,6 +30,11 @@ System screen.
   screens above. Words follow the phone app's Dutch (run, training, schema,
   coach), and where Dutch speakers use the English word it stays English
   (token, feedback, setup).
+- **Spanish catches up.** The everyday screens above and the plan-complete
+  banner are in Spanish too, so Spanish now has everything the dashboard
+  translates. Words follow the phone app's Spanish (carrera, sesión,
+  entrenador, parciales), and the reasons a run went differently read the
+  same as in the app.
 
 ### Fixed
 
