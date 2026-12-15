@@ -42,6 +42,11 @@ System screen.
   column wider than the window, which pushed the status and the delete button
   towards the edge, or off it with longer step names. A column now keeps to
   the window and a step name that does not fit is cut short.
+- **A workout's figures fit a phone screen.** The row of figures at the top of
+  a workout (distance, duration, pace, heart rate, energy) kept one column per
+  figure at any width, so on a phone the last ones were cut off or not shown at
+  all. Below 900 pixels they now sit two to a row, and a fifth takes the whole
+  last row.
 
 ## [0.1.47] — 2026-12-14
 

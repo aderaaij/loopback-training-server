@@ -235,7 +235,9 @@
 
 .det-stats {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  /* --det-cols is the number of stats, set by the page. minmax(0, …) lets a
+     column shrink below its content instead of pushing the row wider. */
+  grid-template-columns: repeat(var(--det-cols, 5), minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 16px;
 }
@@ -616,8 +618,12 @@
 
 @media (max-width: 900px) {
   .det-stats {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
+  }
+  /* An odd one out at the end takes the whole row. */
+  .det-stat:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
   .det-grid,
   .det-grid-half {
