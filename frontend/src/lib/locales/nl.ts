@@ -9,7 +9,7 @@ import type { Catalog } from '../i18n'
  * setup, token, server, self-hosted, feedback, online. The phone app's Dutch is
  * the reference for words both share: run, training (a workout), schema (a
  * plan), sessie, coach ("hij"), tussentijden, warming-up, cooling-down, tempo.
- * "Het token". A button says what it does in the infinitive ("Annuleren",
+ * "De token" (both are accepted; Arden prefers it). A button says what it does in the infinitive ("Annuleren",
  * "Verwijderen"), as the dashboard did from the start ("Inloggen"), where the
  * app follows iOS ("Annuleer"). Names stay as they are: Loopback, Apple
  * Health, Hevy, Claude, ChatGPT.
@@ -339,17 +339,17 @@ export const nl: Catalog = {
     '1 year': '1 jaar',
     'Token created': 'Token gegenereerd',
     "Copy it now — it's shown <b>only this once</b> and can't be retrieved later. Use it as <code>Authorization: Bearer …</code>":
-      'Kopieer het nu — je ziet het <b>alleen deze ene keer</b> en kunt het later niet meer opvragen. Gebruik het als <code>Authorization: Bearer …</code>',
+      'Kopieer hem nu — je ziet hem <b>alleen deze ene keer</b> en kunt hem later niet meer opvragen. Gebruik hem als <code>Authorization: Bearer …</code>',
     Copied: 'Gekopieerd',
     'Copy token': 'Token kopiëren',
-    'New token': 'Nieuw token',
+    'New token': 'Nieuwe token',
     'For a script or integration of your own. It can do everything you can, so for an AI assistant use <b>Connect</b> instead: that token works for the coach only.':
-      'Voor een eigen script of koppeling. Het kan alles wat jij kunt, dus gebruik voor een AI-assistent liever <b>Verbinden</b>: dat token werkt alleen voor de coach.',
+      'Voor een eigen script of koppeling. Hij kan alles wat jij kunt, dus gebruik voor een AI-assistent liever <b>Verbinden</b>: die token werkt alleen voor de coach.',
     Name: 'Naam',
     'My script': 'Mijn script',
     Expires: 'Verloopt',
     'Creating…': 'Genereren…',
-    'Create token': 'Genereren', // the dialog's title already says "Nieuw token"; two words wrap on a phone
+    'Create token': 'Genereren', // the dialog's title already says "Nieuwe token"; two words wrap on a phone
     Metric: 'Metrisch',
     Imperial: 'Imperiaal',
     Monday: 'Maandag',
@@ -369,17 +369,17 @@ export const nl: Catalog = {
     'Unnamed token': 'Token zonder naam',
     'This device': 'Dit apparaat',
     'Works for the coach only: it cannot manage your account, your tokens or what you share.':
-      'Werkt alleen voor de coach: het kan je account, je tokens en wat je deelt niet beheren.',
+      'Werkt alleen voor de coach: hij kan je account, je tokens en wat je deelt niet beheren.',
     'Coach only': 'Alleen coach',
     Revoke: 'Intrekken',
     'Log out · revoke this session': 'Uitloggen · deze sessie intrekken',
     'Revoke “{name}”?': '“{name}” intrekken?',
-    'this token': 'dit token',
+    'this token': 'deze token',
     'The device using this token stops authenticating immediately. It can be re-added by logging in again on that device.':
-      'Het apparaat met dit token wordt meteen afgemeld. Je voegt het weer toe door op dat apparaat opnieuw in te loggen.',
+      'Het apparaat met deze token wordt meteen afgemeld. Je voegt het weer toe door op dat apparaat opnieuw in te loggen.',
     'Log out?': 'Uitloggen?',
     "This revokes the web dashboard's token on the server and clears it from this browser.":
-      'Hiermee trek je het token van het webdashboard in op de server en wis je het uit deze browser.',
+      'Hiermee trek je de token van het webdashboard in op de server en wis je hem uit deze browser.',
 
     // components/BestEfforts.tsx
     'Best efforts': 'Beste prestaties',
@@ -461,7 +461,7 @@ export const nl: Catalog = {
       one: 'Er is {n} andere sessie uitgelogd. Dit apparaat blijft ingelogd.',
       other: 'Er zijn {n} andere sessies uitgelogd. Dit apparaat blijft ingelogd.',
     },
-    '{n} active token': { one: '{n} actief token', other: '{n} actieve tokens' },
+    '{n} active token': { one: '{n} actieve token', other: '{n} actieve tokens' },
     // screens/WorkoutDetail.tsx
     'Harder than the coach predicted ({n} point) — logged for plan calibration.': {
       one: 'Zwaarder dan je coach voorspelde ({n} punt) — vastgelegd om het schema bij te stellen.',
