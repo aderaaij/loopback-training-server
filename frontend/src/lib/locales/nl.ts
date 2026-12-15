@@ -337,7 +337,7 @@ export const nl: Catalog = {
     '30 days': '30 dagen',
     '90 days': '90 dagen',
     '1 year': '1 jaar',
-    'Token created': 'Token aangemaakt',
+    'Token created': 'Token gegenereerd',
     "Copy it now — it's shown <b>only this once</b> and can't be retrieved later. Use it as <code>Authorization: Bearer …</code>":
       'Kopieer het nu — je ziet het <b>alleen deze ene keer</b> en kunt het later niet meer opvragen. Gebruik het als <code>Authorization: Bearer …</code>',
     Copied: 'Gekopieerd',
@@ -348,8 +348,8 @@ export const nl: Catalog = {
     Name: 'Naam',
     'My script': 'Mijn script',
     Expires: 'Verloopt',
-    'Creating…': 'Aanmaken…',
-    'Create token': 'Aanmaken', // the dialog's title already says "Nieuw token"; two words wrap on a phone
+    'Creating…': 'Genereren…',
+    'Create token': 'Genereren', // the dialog's title already says "Nieuw token"; two words wrap on a phone
     Metric: 'Metrisch',
     Imperial: 'Imperiaal',
     Monday: 'Maandag',
