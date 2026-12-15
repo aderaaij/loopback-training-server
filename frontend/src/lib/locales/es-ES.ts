@@ -5,9 +5,16 @@ import type { Catalog } from '../i18n'
  * English. `npm run i18n` lists what is missing and what is no longer used.
  *
  * Style: "tú", never "usted". Words Spanish speakers use in English stay
- * English: token, admin. Where Spanish has a plain word it is used: panel
- * (dashboard), servidor, entrenamiento (workout). Names stay as they are:
- * Loopback, Apple Health, Hevy, Claude, ChatGPT.
+ * English: token, admin, feedback (the queue's missed-workout feedback; what
+ * you write about a plan is "comentarios", as in the app). Where Spanish has a
+ * plain word it is used: panel (dashboard), servidor, entrenamiento (workout).
+ * Names stay as they are: Loopback, Apple Health, Hevy, Claude, ChatGPT.
+ *
+ * The phone app's Spanish is the reference for words both share: carrera (a
+ * run), sesión, plan, bloque, entrenador (the coach), parciales, ritmo,
+ * calentamiento, vuelta a la calma, and the reasons a run went differently.
+ * An LLM is "la IA". A missed workout is "no realizado" as a status and
+ * "perdido" in a sentence.
  */
 export const esES: Catalog = {
   strings: {
@@ -212,8 +219,244 @@ export const esES: Catalog = {
     'The device using this token stops authenticating immediately. It can be re-added by logging in again on that device.': 'El dispositivo que usa este token deja de autenticarse de inmediato. Se puede volver a añadir iniciando sesión de nuevo en ese dispositivo.',
     'Log out?': '¿Cerrar sesión?',
     'This revokes the web dashboard\'s token on the server and clears it from this browser.': 'Esto revoca en el servidor el token del panel web y lo borra de este navegador.',
+
+    // lib/activity.ts (the names of activity types are under TrainingLoadCard).
+    // A status pill sits on a workout or a plan, both masculine.
+    Workout: 'Entrenamiento',
+    Unknown: 'Desconocido',
+    pending: 'pendiente',
+    fetched: 'descargado',
+    synced: 'sincronizado',
+    completed: 'completado',
+    skipped: 'omitido',
+    missed: 'no realizado',
+    planned: 'previsto',
+    active: 'activo',
+    archived: 'archivado',
+
+    // screens/Overview.tsx
+    'Hey {name}': 'Hola, {name}',
+    'Hey there': 'Hola',
+    'no recent data': 'sin datos recientes',
+    today: 'hoy',
+    yesterday: 'ayer',
+    Sleep: 'Sueño',
+    'last night': 'anoche',
+    'Resting HR': 'FC en reposo',
+    HRV: 'VFC',
+    Weight: 'Peso',
+    'Next up': 'A continuación',
+    'Calendar →': 'Calendario →',
+    'Nothing scheduled in the next 4 weeks — ask your coach to queue a session.':
+      'Nada previsto en las próximas 4 semanas — pide a tu entrenador que ponga una sesión en cola.',
+    'Recent workouts': 'Entrenamientos recientes',
+    'All →': 'Todos →',
+    'No workouts yet. They arrive from the iPhone app once it is connected.':
+      'Aún no hay entrenamientos. Llegan desde la app para iPhone en cuanto está conectada.',
+    'Set it up →': 'Configurar →',
+    EFFORT: 'ESFUERZO',
+    'Active plan': 'Plan activo',
+    'No active plan. Your LLM coach creates one from a conversation.':
+      'No hay ningún plan activo. Tu entrenador de IA crea uno a partir de una conversación.',
+    'W{week}/{total}': 'S{week}/{total}',
+    'Current phase ·': 'Fase actual ·',
+    'Ends {date}': 'Termina el {date}',
+    'Open-ended': 'Sin fecha de fin',
+    'Waiting for the iPhone to fetch them': 'Esperando a que el iPhone los descargue',
+    'Needs attention': 'Requiere atención',
+    'What your coach knows': 'Lo que sabe tu entrenador',
+    'Inspect exactly what the LLM sees →': 'Mira exactamente lo que ve la IA →',
+
+    // components/PlanCelebration.tsx
+    'Plan complete!': '¡Plan completado!',
+    NOW: 'AHORA',
+    'Sessions done': 'Sesiones hechas',
+    Weeks: 'Semanas',
+    'How was this block?': '¿Qué tal este bloque?',
+    '{n} of 5': '{n} de 5',
+    "What worked, what didn't? Your coach reads this when shaping the next block.":
+      '¿Qué funcionó y qué no? Tu entrenador lo lee al dar forma al próximo bloque.',
+    'Not now': 'Ahora no',
+    'Wrapping up…': 'Cerrando…',
+    'Complete plan': 'Completar el plan',
+    'Next up: {name}': 'A continuación: {name}',
+    'Starts {date} — already on your plans.': 'Empieza el {date} — ya está en tus planes.',
+    'No {activity} plan lined up yet': 'Aún no hay un plan de {activity}',
+    'Start a conversation with your coach to shape the next block — your feedback is already saved for them.':
+      'Empieza una conversación con tu entrenador para dar forma al próximo bloque — ya tiene guardados tus comentarios.',
+    'Start a conversation with your coach to shape the next block.':
+      'Empieza una conversación con tu entrenador para dar forma al próximo bloque.',
+    '{name} is complete 🎉': '{name} ha terminado 🎉',
+    'The plan window has wrapped up.': 'El periodo del plan ha terminado.',
+    'Celebrate & wrap up': 'Celebrar y cerrar',
+
+    // screens/Calendar.tsx
+    Completed: 'Completado',
+    Missed: 'No realizado',
+    Skipped: 'Omitido',
+    Upcoming: 'Próximo',
+    'runs from the watch queue · strength from plan schedules': 'carreras de la cola del reloj · fuerza de los planes',
+    'Run and strength session on the same day': 'Carrera y sesión de fuerza el mismo día',
+    Month: 'Mes',
+    Week: 'Semana',
+    Run: 'Carrera',
+    'Loading schedule…': 'Cargando el calendario…',
+    'Previous month': 'Mes anterior',
+    'Next month': 'Mes siguiente',
+    '+{n} more': '+{n} más',
+    Prev: 'Anterior',
+    Next: 'Siguiente',
+    'This week': 'Esta semana',
+    Rest: 'Descanso',
+    'recovery day': 'día de recuperación',
+    'Hevy routine': 'rutina de Hevy',
+    strength: 'fuerza',
+    'watch queue': 'cola del reloj',
+
+    // screens/Queue.tsx
+    'Too busy': 'Demasiado ocupado',
+    Tired: 'Cansado',
+    Weather: 'Clima',
+    Soreness: 'Agujetas',
+    Motivation: 'Motivación',
+    'Warm-up': 'Calentamiento',
+    Work: 'Trabajo',
+    Cooldown: 'Vuelta a la calma',
+    'Watch queue': 'Cola del reloj',
+    '{n} feedback': '{n} feedback', // English, as Spanish speakers say it; it also keeps the queue's subtitle on one line on a phone
+    'Loading queue…': 'Cargando la cola…',
+    'Queue is empty': 'La cola está vacía',
+    'Your LLM coach queues structured workouts here; the iOS app syncs them to the Apple Watch. Nothing is waiting right now.':
+      'Tu entrenador de IA pone aquí en cola entrenamientos estructurados; la app de iOS los sincroniza con el Apple Watch. Ahora mismo no hay nada en espera.',
+    unscheduled: 'sin fecha',
+    'Delete queue item': 'Eliminar de la cola',
+    'Missed-workout feedback': 'Feedback de entrenamientos perdidos',
+    'No missed workouts': 'No hay entrenamientos perdidos',
+    'When a scheduled session is missed, the iOS app records why — those show up here for review.':
+      'Cuando no haces una sesión prevista, la app de iOS anota el motivo — aquí aparecen para que los revises.',
+    'Rescheduled → {date}': 'Reprogramado → {date}',
+    Rescheduled: 'Reprogramado',
+    Adjusted: 'Ajustado',
+    Reason: 'Motivo',
+    Action: 'Acción',
+    Acknowledged: 'Visto',
+    Acknowledge: 'Marcar como visto',
+    'Delete this queue item?': '¿Eliminar este entrenamiento de la cola?',
+    '“{title}” will be removed from the watch queue. The watch will never receive it.':
+      '«{title}» se quitará de la cola del reloj. El reloj nunca lo recibirá.',
+    '“{title}” will be removed from the watch queue.': '«{title}» se quitará de la cola del reloj.',
+    Delete: 'Eliminar',
+
+    // screens/WorkoutDetail.tsx
+    'Z1 · Recovery': 'Z1 · Recuperación',
+    'Z2 · Aerobic': 'Z2 · Aeróbica',
+    'Z3 · Tempo': 'Z3 · Tempo',
+    'Z4 · Threshold': 'Z4 · Umbral',
+    'Z5 · Max': 'Z5 · Máx.',
+    'Heart rate': 'Frecuencia cardiaca',
+    '{avg} avg · {peak} max': '{avg} media · {peak} máx.',
+    '{time} in': 'a los {time}',
+    Zone: 'Zona',
+    'Averaged over ~{n} samples': 'Media de ~{n} muestras',
+    'Matched the coach’s estimate.': 'Coincide con lo que estimó tu entrenador.',
+    Effort: 'Esfuerzo',
+    'ACTUAL /10': 'REAL /10',
+    'ESTIMATED /10': 'ESTIMADO /10',
+    'LLM estimated': 'Estimado por la IA',
+    Duration: 'Duración',
+    'on tgt': 'en objetivo',
+    'Planned session': 'Sesión planificada',
+    Planned: 'Previsto',
+    Actual: 'Real',
+    Moved: 'Movido',
+    'Pain or injury': 'Dolor o lesión',
+    'Felt ill': 'Me encontraba mal',
+    'Ran out of time': 'Me quedé sin tiempo',
+    'Too hard': 'Demasiado duro',
+    'Felt good': 'Me sentí bien',
+    'Ran with others': 'Corrí con otras personas',
+    'Route was longer': 'La ruta fue más larga',
+    'Making up for a missed run': 'Recuperando una carrera perdida',
+    'Forgot to stop the watch': 'Olvidé parar el reloj',
+    'Eased off': 'Bajé el ritmo',
+    'Ran by feel': 'Corrí por sensaciones',
+    'Terrain or route': 'Terreno o ruta',
+    'Watch trouble': 'Problema con el reloj',
+    "Did it without the watch's steps": 'Lo hice sin los pasos del reloj',
+    'Shorter than planned: {actual} of about {planned}': 'Más corto de lo previsto: {actual} de unos {planned}',
+    'Shorter than planned: {actual} of {planned}': 'Más corto de lo previsto: {actual} de {planned}',
+    'Longer than planned: {actual}, planned about {planned}': 'Más largo de lo previsto: {actual}, con unos {planned} previstos',
+    'Longer than planned: {actual}, planned {planned}': 'Más largo de lo previsto: {actual}, con {planned} previstos',
+    'Most paced steps run slower than their target': 'La mayoría de los pasos con ritmo fueron más lentos que su objetivo',
+    'Run without the planned steps': 'Carrera sin los pasos previstos',
+    'scheduled {date} · {time}': 'previsto el {date} · {time}',
+    'Part of <plan>{name}</plan> ({status})': 'Parte de <plan>{name}</plan> ({status})',
+    'No reason given yet': 'Aún sin motivo',
+    '1 km splits': 'Parciales de 1 km',
+    'avg {pace}': 'media {pace}',
+    Cadence: 'Cadencia',
+    '{avg} avg spm': '{avg} ppm de media',
+    'Loading workout…': 'Cargando el entrenamiento…',
+    'Avg pace': 'Ritmo medio',
+    'Avg HR': 'FC media',
+    Energy: 'Energía',
+    'No heart-rate samples recorded for this session.': 'No se registró la frecuencia cardiaca en esta sesión.',
+    Route: 'Ruta',
+    'GPS · {n} points · OSM tiles': 'GPS · {n} puntos · mapa de OSM',
+    'Raw metadata JSON': 'Metadatos en bruto (JSON)',
+    'Delete workout': 'Eliminar entrenamiento',
+    'Delete this workout?': '¿Eliminar este entrenamiento?',
+    'This permanently removes the workout and all its samples from the server. The copy in Apple Health is not affected.':
+      'Esto elimina para siempre del servidor el entrenamiento y todas sus muestras. La copia en Apple Health no cambia.',
+
+    // screens/Workouts.tsx
+    'This month': 'Este mes',
+    'Run distance': 'Distancia corrida',
+    'Avg run pace': 'Ritmo medio de carrera',
+    'all activity types': 'todos los tipos de actividad',
+    All: 'Todos',
+    'Loading workouts…': 'Cargando entrenamientos…',
+    'No workouts yet': 'Aún no hay entrenamientos',
+    'Workouts arrive automatically once the iOS app is installed and connected — every HealthKit session (Apple Watch, Strava, Hevy, Garmin, Bend) syncs here.':
+      'Los entrenamientos llegan solos en cuanto la app de iOS está instalada y conectada — cada sesión de HealthKit (Apple Watch, Strava, Hevy, Garmin, Bend) se sincroniza aquí.',
+    Activity: 'Actividad',
+    Date: 'Fecha',
+    Source: 'Origen',
+    'Loading…': 'Cargando…',
+    'Load more': 'Cargar más',
+  },
+  contexts: {
+    // Counted sessions are feminine: "sesiones omitidas".
+    sessions: { Skipped: 'Omitidas' },
   },
   plurals: {
+    // components/PlanCelebration.tsx
+    'The {n} session is in the books.': { one: '{n} sesión completada.', other: 'Las {n} sesiones, completadas.' },
+    // screens/Overview.tsx
+    '{n} watch item pending sync': {
+      one: '{n} entrenamiento pendiente de sincronizar con el reloj',
+      other: '{n} entrenamientos pendientes de sincronizar con el reloj',
+    },
+    '{n} missed workout needs review': {
+      one: '{n} entrenamiento perdido por revisar',
+      other: '{n} entrenamientos perdidos por revisar',
+    },
+    '{n} active note': { one: '{n} nota activa', other: '{n} notas activas' },
+    // screens/Queue.tsx
+    // "ítems", short: the queue's subtitle has room for about 35 characters on a phone.
+    '{n} item': { one: '{n} ítem', other: '{n} ítems' },
+    '{n} pending': { one: '{n} pendiente', other: '{n} pendientes' },
+    // screens/WorkoutDetail.tsx
+    'Harder than the coach predicted ({n} point) — logged for plan calibration.': {
+      one: 'Más duro de lo que previó tu entrenador ({n} punto) — anotado para ajustar el plan.',
+      other: 'Más duro de lo que previó tu entrenador ({n} puntos) — anotado para ajustar el plan.',
+    },
+    'Easier than the coach predicted ({n} point) — logged for plan calibration.': {
+      one: 'Más fácil de lo que previó tu entrenador ({n} punto) — anotado para ajustar el plan.',
+      other: 'Más fácil de lo que previó tu entrenador ({n} puntos) — anotado para ajustar el plan.',
+    },
+    // screens/Workouts.tsx
+    '{n} workout': { one: '{n} entrenamiento', other: '{n} entrenamientos' },
     // components/NutritionCards.tsx (the counted lines only, so far)
     '{total}g total per day on average over {n} logged day · most recent {shown} shown': {
       one: 'media de {total} g en total al día en {n} día registrado · se muestran los {shown} más recientes',
