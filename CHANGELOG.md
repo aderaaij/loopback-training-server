@@ -10,6 +10,29 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Added
+
+- **The everyday screens in Portuguese.** Overview, Workouts, a workout's
+  detail, Calendar and the watch queue go through the translation layer and
+  are translated to Portuguese, with the plan-complete banner and its dialog.
+  Portuguese also catches up on what landed in English meanwhile: the time
+  zone setting, the coach's analysis, best efforts, training load and the
+  counted texts on the nutrition cards. The calendar takes the names of
+  months and weekdays from the language ("Dezembro de 2026", "S T Q Q S S D"),
+  and the numbers on these screens follow it too ("63,1 kg"). The names of
+  activity types and the status on a pill (pending, completed, planned) are
+  translated wherever they show, the Plans screens included. Text the server
+  or the coach wrote stays as it was written.
+
+### Fixed
+
+- **The watch queue fits a phone screen.** A card with several steps made its
+  column wider than the window, which pushed the status and the delete button
+  towards the edge, or off it with longer step names. A column now keeps to
+  the window and a step name that does not fit is cut short.
+
 ## [0.1.47] — 2026-12-14
 
 ### Added

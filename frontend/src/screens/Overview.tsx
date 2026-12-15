@@ -20,17 +20,20 @@ import { useAuth } from '../lib/auth'
 import {
   fmtDay,
   fmtDowDayTime,
+  fmtDowDayYear,
   fmtDuration,
   fmtHoursMinutes,
   fmtDistance,
   paceOf,
   fmtPaceWithUnit,
+  fmtNumber,
   weightUnit,
   weightValue,
   toDateKey,
   addDays,
   todayKey,
 } from '../lib/format'
+import { t, tn } from '../lib/language'
 import { useUnits } from '../lib/units'
 import {
   useFeedback,
@@ -64,9 +67,9 @@ function HealthTiles() {
   const weight = latest(data, (d) => d.weight)
 
   const dayLabel = (iso: string | undefined) => {
-    if (!iso) return isSuccess ? 'no recent data' : '…'
-    if (iso === todayKey()) return 'today'
-    if (iso === toDateKey(addDays(new Date(), -1))) return 'yesterday'
+    if (!iso) return isSuccess ? t('no recent data') : '…'
+    if (iso === todayKey()) return t('today')
+    if (iso === toDateKey(addDays(new Date(), -1))) return t('yesterday')
     return fmtDay(iso)
   }
 
@@ -74,15 +77,15 @@ function HealthTiles() {
     {
       icon: Moon,
       color: 'var(--blue)',
-      label: 'Sleep',
+      label: t('Sleep'),
       value: sleep ? fmtHoursMinutes(sleep.value) : '—',
       unit: '',
-      sub: sleep && sleep.date === todayKey() ? 'last night' : dayLabel(sleep?.date),
+      sub: sleep && sleep.date === todayKey() ? t('last night') : dayLabel(sleep?.date),
     },
     {
       icon: Heartbeat,
       color: 'var(--orange)',
-      label: 'Resting HR',
+      label: t('Resting HR'),
       value: rhr ? String(Math.round(rhr.value)) : '—',
       unit: 'bpm',
       sub: dayLabel(rhr?.date),
@@ -90,7 +93,7 @@ function HealthTiles() {
     {
       icon: Pulse,
       color: 'var(--green)',
-      label: 'HRV',
+      label: t('HRV'),
       value: hrv ? String(Math.round(hrv.value)) : '—',
       unit: 'ms',
       sub: dayLabel(hrv?.date),
@@ -98,8 +101,8 @@ function HealthTiles() {
     {
       icon: Scales,
       color: 'var(--text)',
-      label: 'Weight',
-      value: weight ? weightValue(weight.value, units).toFixed(1) : '—',
+      label: t('Weight'),
+      value: weight ? fmtNumber(weightValue(weight.value, units), 1) : '—',
       unit: weightUnit(units),
       sub: dayLabel(weight?.date),
     },
@@ -107,17 +110,17 @@ function HealthTiles() {
 
   return (
     <div className="tile-grid">
-      {tiles.map((t) => (
-        <div className="stat-tile" key={t.label}>
-          <div className="tile-head" style={{ color: t.color }}>
-            <t.icon size={16} />
-            <span className="tile-label">{t.label}</span>
+      {tiles.map((tile) => (
+        <div className="stat-tile" key={tile.label}>
+          <div className="tile-head" style={{ color: tile.color }}>
+            <tile.icon size={16} />
+            <span className="tile-label">{tile.label}</span>
           </div>
           <div className="tile-value">
-            {t.value}
-            {t.unit && <span className="tile-unit"> {t.unit}</span>}
+            {tile.value}
+            {tile.unit && <span className="tile-unit"> {tile.unit}</span>}
           </div>
-          <div className="tile-sub">{t.sub}</div>
+          <div className="tile-sub">{tile.sub}</div>
         </div>
       ))}
     </div>
@@ -138,14 +141,14 @@ function NextUp() {
   return (
     <div className="card" style={{ overflow: 'hidden' }}>
       <div className="card-head">
-        <SectionLabel>Next up</SectionLabel>
+        <SectionLabel>{t('Next up')}</SectionLabel>
         <button className="card-link" onClick={() => navigate('/calendar')}>
-          Calendar →
+          {t('Calendar →')}
         </button>
       </div>
       {isSuccess && upcoming.length === 0 && (
         <div style={{ padding: '6px 20px 20px', fontSize: 13, color: 'var(--muted)' }}>
-          Nothing scheduled in the next 4 weeks — ask your coach to queue a session.
+          {t('Nothing scheduled in the next 4 weeks — ask your coach to queue a session.')}
         </div>
       )}
       {upcoming.map((e: CalendarEntry, i) => {
@@ -177,16 +180,16 @@ function RecentWorkouts() {
   return (
     <div className="card" style={{ overflow: 'hidden' }}>
       <div className="card-head">
-        <SectionLabel>Recent workouts</SectionLabel>
+        <SectionLabel>{t('Recent workouts')}</SectionLabel>
         <button className="card-link" onClick={() => navigate('/workouts')}>
-          All →
+          {t('All →')}
         </button>
       </div>
       {isSuccess && data.length === 0 && (
         <div style={{ padding: '6px 20px 20px', fontSize: 13, color: 'var(--muted)' }}>
-          No workouts yet. They arrive from the iPhone app once it is connected.{' '}
+          {t('No workouts yet. They arrive from the iPhone app once it is connected.')}{' '}
           <button className="card-link" style={{ fontSize: 13 }} onClick={() => navigate('/welcome')}>
-            Set it up →
+            {t('Set it up →')}
           </button>
         </div>
       )}
@@ -214,7 +217,7 @@ function RecentWorkouts() {
               >
                 {w.effort_score != null ? Math.round(w.effort_score) : '—'}
               </div>
-              <div style={{ fontSize: 9, color: 'var(--faint)', letterSpacing: 0.5 }}>EFFORT</div>
+              <div style={{ fontSize: 9, color: 'var(--faint)', letterSpacing: 0.5 }}>{t('EFFORT')}</div>
             </div>
           </button>
         )
@@ -239,9 +242,9 @@ function ActivePlanCard() {
   if (!plan) {
     return (
       <div className="card" style={{ padding: 20 }}>
-        <SectionLabel>Active plan</SectionLabel>
+        <SectionLabel>{t('Active plan')}</SectionLabel>
         <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 10, lineHeight: 1.5 }}>
-          {isSuccess ? 'No active plan. Your LLM coach creates one from a conversation.' : '…'}
+          {isSuccess ? t('No active plan. Your LLM coach creates one from a conversation.') : '…'}
         </div>
       </div>
     )
@@ -270,7 +273,7 @@ function ActivePlanCard() {
       <div style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div style={{ textAlign: 'left' }}>
           <div style={{ fontSize: 11, color: 'var(--muted)', letterSpacing: 0.4, textTransform: 'uppercase' }}>
-            Active plan
+            {t('Active plan')}
           </div>
           <div className="display" style={{ fontSize: 20, fontWeight: 600, marginTop: 6, letterSpacing: -0.3 }}>
             {plan.name}
@@ -278,7 +281,7 @@ function ActivePlanCard() {
         </div>
         {totalWeeks && (
           <span className="mono-meta">
-            W{Math.min(week, totalWeeks)}/{totalWeeks}
+            {t('W{week}/{total}', { week: Math.min(week, totalWeeks), total: totalWeeks })}
           </span>
         )}
       </div>
@@ -297,12 +300,12 @@ function ActivePlanCard() {
         <PersonSimpleRun size={15} weight="bold" color="var(--accent)" />
         {currentPhase?.name ? (
           <>
-            <span style={{ fontSize: 13, color: 'var(--muted)' }}>Current phase ·</span>
+            <span style={{ fontSize: 13, color: 'var(--muted)' }}>{t('Current phase ·')}</span>
             <span style={{ fontSize: 13, fontWeight: 600 }}>{String(currentPhase.name)}</span>
           </>
         ) : (
           <span style={{ fontSize: 13, color: 'var(--muted)' }}>
-            {plan.end_date ? `Ends ${fmtDay(plan.end_date)}` : 'Open-ended'}
+            {plan.end_date ? t('Ends {date}', { date: fmtDay(plan.end_date) }) : t('Open-ended')}
           </span>
         )}
       </div>
@@ -323,15 +326,15 @@ function Attention() {
     items.push({
       icon: Watch,
       color: 'var(--blue)',
-      title: `${pendingCount} watch item${pendingCount === 1 ? '' : 's'} pending sync`,
-      meta: 'Waiting for the iPhone to fetch them',
+      title: tn('{n} watch item pending sync', '{n} watch items pending sync', pendingCount),
+      meta: t('Waiting for the iPhone to fetch them'),
     })
   }
   if (unacked.length > 0) {
     items.push({
       icon: WarningCircle,
       color: 'var(--amber)',
-      title: `${unacked.length} missed workout${unacked.length === 1 ? ' needs' : 's need'} review`,
+      title: tn('{n} missed workout needs review', '{n} missed workouts need review', unacked.length),
       meta: unacked[0].workoutName,
     })
   }
@@ -341,7 +344,7 @@ function Attention() {
   return (
     <div className="card" style={{ overflow: 'hidden' }}>
       <div style={{ padding: '17px 20px 13px' }}>
-        <SectionLabel>Needs attention</SectionLabel>
+        <SectionLabel>{t('Needs attention')}</SectionLabel>
       </div>
       {items.map((a) => (
         <button className="row-item" key={a.title} onClick={() => navigate('/queue')}>
@@ -366,12 +369,12 @@ function CoachTeaser() {
     <button className="coach-teaser" onClick={() => navigate('/notes')}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
         <Brain size={19} weight="bold" color="var(--accent)" />
-        <span style={{ fontSize: 13, fontWeight: 700 }}>What your coach knows</span>
+        <span style={{ fontSize: 13, fontWeight: 700 }}>{t('What your coach knows')}</span>
       </div>
       <div style={{ fontSize: 12.5, color: 'var(--text-3)', lineHeight: 1.5, marginTop: 9, textAlign: 'left' }}>
         {data
-          ? `${count} active note${count === 1 ? '' : 's'} · ${data.continuity_hint} Inspect exactly what the LLM sees →`
-          : 'Inspect exactly what the LLM sees →'}
+          ? `${tn('{n} active note', '{n} active notes', count)} · ${data.continuity_hint} ${t('Inspect exactly what the LLM sees →')}`
+          : t('Inspect exactly what the LLM sees →')}
       </div>
     </button>
   )
@@ -379,12 +382,9 @@ function CoachTeaser() {
 
 export function Overview() {
   const { user } = useAuth()
-  const now = new Date()
-  const dows = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
-  const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
-  const subtitle = `${dows[now.getDay()]} ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`
+  const name = user?.displayName?.split(' ')[0]
 
-  usePageHeader(`Hey ${user?.displayName?.split(' ')[0] || 'there'}`, subtitle)
+  usePageHeader(name ? t('Hey {name}', { name }) : t('Hey there'), fmtDowDayYear(new Date()))
 
   return (
     <div className="screen">

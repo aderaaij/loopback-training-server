@@ -3,33 +3,14 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { usePageHeader } from '../components/PageHeader'
 import { ConflictPill, ErrorNote, Loading, SectionLabel, StatusPill } from '../components/ui'
-import { addDays, startOfWeek, toDateKey, todayKey } from '../lib/format'
+import { addDays, fmtMonthYear, startOfWeek, toDateKey, todayKey, weekdayName } from '../lib/format'
 import { entryLink } from '../lib/calendarLink'
 import { entryStatus, type EntryStatus } from '../lib/calendarStatus'
+import { t } from '../lib/language'
 import { useCalendar } from '../lib/queries'
 import type { CalendarEntry } from '../lib/types'
 import { useWeekStart } from '../lib/weekStart'
 import '../styles/screens.css'
-
-const MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-]
-// Monday-first; rotated to Sunday-first when the athlete's week starts on Sunday.
-const DOW_SHORT = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
-const DOW_LONG = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
-const sundayFirst = (days: string[]) => [days[6], ...days.slice(0, 6)]
-const CONFLICT_LABEL = 'Run and strength session on the same day'
 
 function eventStyle(e: CalendarEntry): { bg: string; col: string } {
   if (e.kind === 'run') {
@@ -44,28 +25,41 @@ function eventStyle(e: CalendarEntry): { bg: string; col: string } {
  * Skipped has no icon (its strikethrough says it) but screen readers still
  * hear the label.
  */
-const STATUS_MARK: Record<EntryStatus, { label: string; icon: Icon | null; srOnly: boolean }> = {
-  completed: { label: 'Completed', icon: Check, srOnly: false },
-  missed: { label: 'Missed', icon: X, srOnly: false },
-  skipped: { label: 'Skipped', icon: null, srOnly: true },
-  upcoming: { label: 'Upcoming', icon: null, srOnly: false },
+const STATUS_MARK: Record<EntryStatus, { icon: Icon | null; srOnly: boolean }> = {
+  completed: { icon: Check, srOnly: false },
+  missed: { icon: X, srOnly: false },
+  skipped: { icon: null, srOnly: true },
+  upcoming: { icon: null, srOnly: false },
+}
+
+/** A status in words. Spelled out so each one is a text `t()` can find. */
+function markLabel(status: EntryStatus): string {
+  switch (status) {
+    case 'completed':
+      return t('Completed')
+    case 'missed':
+      return t('Missed')
+    case 'skipped':
+      return t('Skipped')
+    case 'upcoming':
+      return t('Upcoming')
+  }
 }
 
 function StatusMark({ status }: { status: EntryStatus }) {
-  const { label, icon: MarkIcon, srOnly } = STATUS_MARK[status]
+  const { icon: MarkIcon, srOnly } = STATUS_MARK[status]
+  const label = markLabel(status)
   if (MarkIcon) return <MarkIcon className="cal-mark" size={10} weight="bold" role="img" aria-label={label} />
   if (srOnly) return <span className="cal-sr">{label}: </span>
   return null
 }
 
 export function Calendar() {
-  usePageHeader('Calendar', 'runs from the watch queue · strength from plan schedules')
+  usePageHeader(t('Calendar'), t('runs from the watch queue · strength from plan schedules'))
 
   const [view, setView] = useState<'month' | 'week'>('month')
   const [anchor, setAnchor] = useState(() => new Date())
   const weekStart = useWeekStart()
-  const dowShort = weekStart === 'sunday' ? sundayFirst(DOW_SHORT) : DOW_SHORT
-  const dowLong = weekStart === 'sunday' ? sundayFirst(DOW_LONG) : DOW_LONG
 
   // Visible range: month grid (starts on the athlete's week start, 6 rows max) or single week.
   const range = useMemo(() => {
@@ -115,55 +109,54 @@ export function Calendar() {
   }
 
   const today = todayKey()
+  const conflictLabel = t('Run and strength session on the same day')
 
   return (
     <div className="screen">
       <div className="cal-toolbar">
         <div className="seg-toggle">
           <button className={view === 'month' ? 'on' : ''} onClick={() => setView('month')}>
-            Month
+            {t('Month')}
           </button>
           <button className={view === 'week' ? 'on' : ''} onClick={() => setView('week')}>
-            Week
+            {t('Week')}
           </button>
         </div>
         <div className="cal-legend">
           <span className="lg">
             <span className="swatch" style={{ background: 'var(--accent)' }} />
-            Run
+            {t('Run')}
           </span>
           <span className="lg">
             <span className="swatch" style={{ background: 'var(--purple)' }} />
-            Strength
+            {t('Strength')}
           </span>
           <span className="lg">
             <Warning className="cal-conflict-icon" size={12} weight="fill" aria-hidden />
-            Conflict
+            {t('Conflict')}
           </span>
         </div>
       </div>
 
       {error && <ErrorNote error={error} />}
-      {isLoading && <Loading label="Loading schedule…" />}
+      {isLoading && <Loading label={t('Loading schedule…')} />}
 
       {view === 'month' && !isLoading && (
         <div className="cal-month-card">
           <div className="cal-month-head">
-            <span className="month-name">
-              {MONTH_NAMES[anchor.getMonth()]} {anchor.getFullYear()}
-            </span>
+            <span className="month-name">{fmtMonthYear(anchor)}</span>
             <div className="month-btns">
-              <button aria-label="Previous month" onClick={() => step(-1)}>
+              <button aria-label={t('Previous month')} onClick={() => step(-1)}>
                 <CaretLeft size={14} weight="bold" />
               </button>
-              <button aria-label="Next month" onClick={() => step(1)}>
+              <button aria-label={t('Next month')} onClick={() => step(1)}>
                 <CaretRight size={14} weight="bold" />
               </button>
             </div>
           </div>
           <div className="cal-dow-row">
-            {dowShort.map((d, i) => (
-              <span key={i}>{d}</span>
+            {cells.slice(0, 7).map((c) => (
+              <span key={c.key}>{weekdayName(c.date, 'narrow')}</span>
             ))}
           </div>
           <div className="cal-grid">
@@ -185,8 +178,8 @@ export function Calendar() {
                       <span
                         className="cal-conflict-icon"
                         role="img"
-                        aria-label={CONFLICT_LABEL}
-                        title={CONFLICT_LABEL}
+                        aria-label={conflictLabel}
+                        title={conflictLabel}
                       >
                         <Warning size={12} weight="fill" aria-hidden />
                       </span>
@@ -200,7 +193,7 @@ export function Calendar() {
                       const attrs = {
                         className: `cal-event ${status}`,
                         style: { background: st.bg, color: st.col },
-                        title: status === 'upcoming' ? e.title : `${e.title} · ${STATUS_MARK[status].label}`,
+                        title: status === 'upcoming' ? e.title : `${e.title} · ${markLabel(status)}`,
                       }
                       const label = (
                         <>
@@ -220,7 +213,7 @@ export function Calendar() {
                     })}
                     {events.length > 3 && (
                       <span className="mono-meta" style={{ fontSize: 9 }}>
-                        +{events.length - 3} more
+                        {t('+{n} more', { n: events.length - 3 })}
                       </span>
                     )}
                   </div>
@@ -235,10 +228,10 @@ export function Calendar() {
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 14 }}>
           <div className="month-btns" style={{ display: 'flex', gap: 8 }}>
             <button className="btn-ghost" style={{ padding: '7px 12px' }} onClick={() => step(-1)}>
-              <CaretLeft size={13} weight="bold" /> Prev
+              <CaretLeft size={13} weight="bold" /> {t('Prev')}
             </button>
             <button className="btn-ghost" style={{ padding: '7px 12px' }} onClick={() => step(1)}>
-              Next <CaretRight size={13} weight="bold" />
+              {t('Next')} <CaretRight size={13} weight="bold" />
             </button>
           </div>
         </div>
@@ -247,16 +240,17 @@ export function Calendar() {
       {!isLoading && (
         <div className="card" style={{ overflow: 'hidden' }}>
           <div style={{ padding: '16px 20px 12px' }}>
-            <SectionLabel>{view === 'week' ? 'Week' : 'This week'}</SectionLabel>
+            <SectionLabel>{view === 'week' ? t('Week') : t('This week')}</SectionLabel>
           </div>
-          {weekDays.map(({ date, key }, i) => {
+          {weekDays.map(({ date, key }) => {
+            const dow = weekdayName(date, 'short')
             const events = byDate.get(key) ?? []
             const isToday = key === today
             if (events.length === 0) {
               return (
                 <div className="week-row" key={key} style={{ cursor: 'default' }}>
                   <div className="wr-date">
-                    <div className="wr-dow">{dowLong[i]}</div>
+                    <div className="wr-dow">{dow}</div>
                     <div className="wr-day" style={{ color: isToday ? 'var(--accent)' : 'var(--disabled)' }}>
                       {date.getDate()}
                     </div>
@@ -264,9 +258,9 @@ export function Calendar() {
                   <span className="wr-bar" style={{ background: '#2A2520' }} />
                   <div style={{ flex: 1 }}>
                     <div className="row-title" style={{ color: 'var(--faint)' }}>
-                      Rest
+                      {t('Rest')}
                     </div>
-                    <div className="row-meta">recovery day</div>
+                    <div className="row-meta">{t('recovery day')}</div>
                   </div>
                 </div>
               )
@@ -278,7 +272,7 @@ export function Calendar() {
               const row = (
                 <>
                   <div className="wr-date" style={{ visibility: j === 0 ? 'visible' : 'hidden' }}>
-                    <div className="wr-dow">{dowLong[i]}</div>
+                    <div className="wr-dow">{dow}</div>
                     <div className="wr-day" style={{ color: isToday ? 'var(--accent)' : 'var(--text)' }}>
                       {date.getDate()}
                     </div>
@@ -288,8 +282,8 @@ export function Calendar() {
                     <div className={`row-title${status === 'skipped' ? ' cal-skipped' : ''}`}>{e.title}</div>
                     <div className="row-meta">
                       {e.kind === 'strength'
-                        ? [e.planName, e.routineId ? 'Hevy routine' : null].filter(Boolean).join(' · ') || 'strength'
-                        : e.planName || 'watch queue'}
+                        ? [e.planName, e.routineId ? t('Hevy routine') : null].filter(Boolean).join(' · ') || t('strength')
+                        : e.planName || t('watch queue')}
                     </div>
                   </div>
                   {e.conflict && <ConflictPill />}

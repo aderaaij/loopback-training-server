@@ -11,11 +11,14 @@ import {
   fmtDay,
   fmtDayYear,
   fmtDowDayTime,
+  fmtDowDayYear,
+  fmtMonthYear,
   fmtTime,
   relTime,
   startOfWeek,
   toDateKey,
   todayKey,
+  weekdayName,
 } from '../src/lib/format.ts'
 import { setLanguageChoice } from '../src/lib/language.ts'
 import { nl } from '../src/lib/locales/nl.ts'
@@ -103,6 +106,29 @@ test('months and weekdays take their names from the language', () => {
   assert.equal(fmtDay('2026-12-07'), '7 DEZ')
   assert.equal(fmtDowDayTime('2026-07-02T11:00:00Z'), 'QUI 2 JUL · 07:00')
   assert.equal(fmtDayYear('2026-02-01'), '1 FEV 2026')
+})
+
+test('a date that is already a moment shows weekday, day, month and year', () => {
+  assert.equal(fmtDowDayYear(new Date(2026, 6, 2)), 'THU 2 JUL 2026')
+  setLanguageChoice('pt-PT')
+  assert.equal(fmtDowDayYear(new Date(2026, 6, 2)), 'QUI 2 JUL 2026')
+})
+
+test('a month heading is written the way the language writes it, starting upper case', () => {
+  assert.equal(fmtMonthYear(new Date(2026, 11, 1)), 'December 2026')
+  setLanguageChoice('nl')
+  assert.equal(fmtMonthYear(new Date(2026, 11, 1)), 'December 2026')
+  setLanguageChoice('pt-PT')
+  assert.equal(fmtMonthYear(new Date(2026, 11, 1)), 'Dezembro de 2026')
+})
+
+test('a weekday on the calendar is one letter or three, in the language', () => {
+  const week = Array.from({ length: 7 }, (_, i) => new Date(2026, 11, 7 + i)) // Monday first
+  assert.deepEqual(week.map((d) => weekdayName(d, 'narrow')), ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+  assert.deepEqual(week.map((d) => weekdayName(d, 'short')), ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'])
+  setLanguageChoice('pt-PT')
+  assert.deepEqual(week.map((d) => weekdayName(d, 'narrow')), ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'])
+  assert.deepEqual(week.map((d) => weekdayName(d, 'short')), ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'])
 })
 
 // ── how long ago ──

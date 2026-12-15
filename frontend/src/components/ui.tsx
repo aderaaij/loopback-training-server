@@ -1,7 +1,7 @@
 import { Warning } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
-import { statusChip } from '../lib/activity'
+import { statusChip, statusLabel } from '../lib/activity'
 import { t } from '../lib/language'
 
 export function SectionLabel({ children }: { children: ReactNode }) {
@@ -13,7 +13,7 @@ export function StatusPill({ status }: { status: string | null | undefined }) {
   const { color, bg } = statusChip(status)
   return (
     <span className="status-pill" style={{ color, background: bg }}>
-      {status}
+      {statusLabel(status)}
     </span>
   )
 }

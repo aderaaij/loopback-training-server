@@ -10,6 +10,7 @@ import {
   Pulse,
 } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
+import { t } from './language'
 
 export interface ActivityMeta {
   icon: Icon
@@ -18,24 +19,52 @@ export interface ActivityMeta {
 }
 
 /** Real activity_type values in the DB, mapped to the design's iconography. */
-const ACTIVITIES: Record<string, ActivityMeta> = {
-  running: { icon: PersonSimpleRun, color: 'var(--accent)', label: 'Running' },
-  traditionalStrength: { icon: Barbell, color: 'var(--purple)', label: 'Strength' },
-  flexibility: { icon: PersonSimpleTaiChi, color: 'var(--teal)', label: 'Flexibility' },
-  walking: { icon: PersonSimpleWalk, color: 'var(--green)', label: 'Walking' },
-  cycling: { icon: Bicycle, color: 'var(--blue)', label: 'Cycling' },
-  snowboarding: { icon: PersonSimpleSki, color: 'var(--teal)', label: 'Snowboarding' },
-  elliptical: { icon: InfinityIcon, color: 'var(--steel)', label: 'Elliptical' },
-  rowing: { icon: Boat, color: 'var(--steel)', label: 'Rowing' },
-  mixedCardio: { icon: Pulse, color: 'var(--orange)', label: 'Mixed cardio' },
-  other: { icon: Pulse, color: 'var(--text-3)', label: 'Other' },
+const ACTIVITIES: Record<string, Omit<ActivityMeta, 'label'>> = {
+  running: { icon: PersonSimpleRun, color: 'var(--accent)' },
+  traditionalStrength: { icon: Barbell, color: 'var(--purple)' },
+  flexibility: { icon: PersonSimpleTaiChi, color: 'var(--teal)' },
+  walking: { icon: PersonSimpleWalk, color: 'var(--green)' },
+  cycling: { icon: Bicycle, color: 'var(--blue)' },
+  snowboarding: { icon: PersonSimpleSki, color: 'var(--teal)' },
+  elliptical: { icon: InfinityIcon, color: 'var(--steel)' },
+  rowing: { icon: Boat, color: 'var(--steel)' },
+  mixedCardio: { icon: Pulse, color: 'var(--orange)' },
+  other: { icon: Pulse, color: 'var(--text-3)' },
+}
+
+/** An activity type's name. Spelled out so each one is a text `t()` can find. */
+export function activityLabel(type: string): string {
+  switch (type) {
+    case 'running':
+      return t('Running')
+    case 'walking':
+      return t('Walking')
+    case 'cycling':
+      return t('Cycling')
+    case 'traditionalStrength':
+      return t('Strength')
+    case 'flexibility':
+      return t('Flexibility')
+    case 'mixedCardio':
+      return t('Mixed cardio')
+    case 'rowing':
+      return t('Rowing')
+    case 'elliptical':
+      return t('Elliptical')
+    case 'snowboarding':
+      return t('Snowboarding')
+    case 'other':
+      return t('Other')
+    default:
+      return type
+  }
 }
 
 export function activityMeta(type: string | null | undefined): ActivityMeta {
-  if (type && ACTIVITIES[type]) return ACTIVITIES[type]
   // strength sessions on the calendar arrive as kind:"strength"
-  if (type === 'strength') return ACTIVITIES.traditionalStrength
-  return { icon: Pulse, color: 'var(--text-3)', label: type || 'Workout' }
+  const known = type === 'strength' ? 'traditionalStrength' : type
+  if (known && ACTIVITIES[known]) return { ...ACTIVITIES[known], label: activityLabel(known) }
+  return { icon: Pulse, color: 'var(--text-3)', label: type || t('Workout') }
 }
 
 export const ACTIVITY_FILTERS = Object.keys(ACTIVITIES)
@@ -50,7 +79,7 @@ const SOURCES: [prefix: string, name: string, color: string][] = [
 ]
 
 export function sourceMeta(source: string | null | undefined): { name: string; color: string } {
-  if (!source) return { name: 'Unknown', color: 'var(--text-3)' }
+  if (!source) return { name: t('Unknown'), color: 'var(--text-3)' }
   const lower = source.toLowerCase()
   for (const [prefix, name, color] of SOURCES) {
     if (lower.startsWith(prefix.toLowerCase())) return { name, color }
@@ -76,6 +105,35 @@ export function statusChip(status: string | null | undefined): { color: string; 
   if (k === 'missed') return { color: '#DC4A3B', bg: 'rgba(220,74,59,0.14)' }
   if (k === 'warn') return { color: '#E8A33D', bg: 'rgba(232,163,61,0.14)' }
   return { color: '#9A9286', bg: 'rgba(245,235,220,0.07)' }
+}
+
+/**
+ * A queue, calendar or plan status in words. Spelled out so each one is a
+ * text `t()` can find; a status the server adds later shows as it was sent.
+ */
+export function statusLabel(status: string): string {
+  switch (status) {
+    case 'pending':
+      return t('pending')
+    case 'fetched':
+      return t('fetched')
+    case 'synced':
+      return t('synced')
+    case 'completed':
+      return t('completed')
+    case 'skipped':
+      return t('skipped')
+    case 'missed':
+      return t('missed')
+    case 'planned':
+      return t('planned')
+    case 'active':
+      return t('active')
+    case 'archived':
+      return t('archived')
+    default:
+      return status
+  }
 }
 
 export const NOTE_KINDS: Record<string, { color: string; label: string }> = {

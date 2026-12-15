@@ -6,7 +6,7 @@ import { usePageHeader } from '../components/PageHeader'
 import { EmptyState, ErrorNote, Loading } from '../components/ui'
 import { ACTIVITY_FILTERS, activityMeta, effortColor, sourceMeta } from '../lib/activity'
 import { fmtDay, fmtDistance, fmtDuration, fmtKcal, fmtPaceWithUnit } from '../lib/format'
-import { t } from '../lib/language'
+import { t, tn } from '../lib/language'
 import { useInfiniteWorkouts, useWorkoutSummary } from '../lib/queries'
 import { useUnits } from '../lib/units'
 import '../styles/workouts.css'
@@ -28,20 +28,20 @@ function SummaryStrip() {
         ? run.total_duration / (run.total_distance / 1000)
         : null
     return [
-      { label: 'This month', value: `${count} workout${count === 1 ? '' : 's'}` },
-      { label: 'Run distance', value: run?.total_distance ? fmtDistance(run.total_distance, units, 1) : '—' },
-      { label: 'Avg run pace', value: pace ? fmtPaceWithUnit(pace, units) : '—' },
-      { label: 'Energy', value: energy > 0 ? fmtKcal(energy) : '—' },
+      { label: t('This month'), value: tn('{n} workout', '{n} workouts', count) },
+      { label: t('Run distance'), value: run?.total_distance ? fmtDistance(run.total_distance, units, 1) : '—' },
+      { label: t('Avg run pace'), value: pace ? fmtPaceWithUnit(pace, units) : '—' },
+      { label: t('Energy'), value: energy > 0 ? fmtKcal(energy) : '—' },
     ]
   }, [data, units])
 
   if (!tiles) return null
   return (
     <div className="wo-summary-grid">
-      {tiles.map((t) => (
-        <div className="wo-summary-tile" key={t.label}>
-          <div className="label">{t.label}</div>
-          <div className="value">{t.value}</div>
+      {tiles.map((tile) => (
+        <div className="wo-summary-tile" key={tile.label}>
+          <div className="label">{tile.label}</div>
+          <div className="value">{tile.value}</div>
         </div>
       ))}
     </div>
@@ -56,7 +56,7 @@ export function Workouts() {
   const query = useInfiniteWorkouts(typeFilter)
   const workouts = useMemo(() => (query.data?.pages ?? []).flat(), [query.data])
 
-  usePageHeader('Workouts', typeFilter ? activityMeta(typeFilter).label.toLowerCase() : 'all activity types')
+  usePageHeader(t('Workouts'), typeFilter ? activityMeta(typeFilter).label.toLowerCase() : t('all activity types'))
 
   return (
     <div className="screen">
@@ -68,16 +68,16 @@ export function Workouts() {
           className={`filter-chip${typeFilter === undefined ? ' on' : ''}`}
           onClick={() => setTypeFilter(undefined)}
         >
-          All
+          {t('All')}
         </button>
-        {ACTIVITY_FILTERS.map((t) => {
-          const meta = activityMeta(t)
+        {ACTIVITY_FILTERS.map((type) => {
+          const meta = activityMeta(type)
           return (
             <button
-              key={t}
-              className={`filter-chip${typeFilter === t ? ' on' : ''}`}
+              key={type}
+              className={`filter-chip${typeFilter === type ? ' on' : ''}`}
               style={{ ['--chip-color' as string]: meta.color }}
-              onClick={() => setTypeFilter(t)}
+              onClick={() => setTypeFilter(type)}
             >
               {meta.label}
             </button>
@@ -86,15 +86,16 @@ export function Workouts() {
       </div>
 
       {query.error && <ErrorNote error={query.error} />}
-      {query.isLoading && <Loading label="Loading workouts…" />}
+      {query.isLoading && <Loading label={t('Loading workouts…')} />}
 
       {!query.isLoading && workouts.length === 0 && !query.error && (
         <div className="card">
-          <EmptyState icon={PersonSimpleRun} title="No workouts yet">
-            Workouts arrive automatically once the iOS app is installed and connected — every
-            HealthKit session (Apple Watch, Strava, Hevy, Garmin, Bend) syncs here.{' '}
+          <EmptyState icon={PersonSimpleRun} title={t('No workouts yet')}>
+            {t(
+              'Workouts arrive automatically once the iOS app is installed and connected — every HealthKit session (Apple Watch, Strava, Hevy, Garmin, Bend) syncs here.',
+            )}{' '}
             <button className="card-link" style={{ fontSize: 13 }} onClick={() => navigate('/welcome')}>
-              Set it up →
+              {t('Set it up →')}
             </button>
           </EmptyState>
         </div>
@@ -103,12 +104,12 @@ export function Workouts() {
       {workouts.length > 0 && (
         <div className="wo-table">
           <div className="wo-head">
-            <span>Activity</span>
-            <span>Date</span>
-            <span className="hide-sm">Duration</span>
-            <span className="hide-sm">Distance</span>
-            <span className="hide-sm">Source</span>
-            <span style={{ textAlign: 'right' }}>Effort</span>
+            <span>{t('Activity')}</span>
+            <span>{t('Date')}</span>
+            <span className="hide-sm">{t('Duration')}</span>
+            <span className="hide-sm">{t('Distance')}</span>
+            <span className="hide-sm">{t('Source')}</span>
+            <span style={{ textAlign: 'right' }}>{t('Effort')}</span>
           </div>
           {workouts.map((w) => {
             const meta = activityMeta(w.activity_type)
@@ -150,7 +151,7 @@ export function Workouts() {
       {query.hasNextPage && (
         <div className="wo-loadmore">
           <button className="btn-ghost" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>
-            {query.isFetchingNextPage ? 'Loading…' : 'Load more'}
+            {query.isFetchingNextPage ? t('Loading…') : t('Load more')}
           </button>
         </div>
       )}

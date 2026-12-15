@@ -37,20 +37,25 @@ export function fmtNumber(value: number, digits = 0, grouping = false): string {
   return format.format(value)
 }
 
+/** An `Intl` date formatter for the dashboard's language, kept per language and shape. */
+function dateFormat(part: 'month' | 'weekday', width: 'short' | 'narrow' | 'long', year = false): Intl.DateTimeFormat {
+  const locale = currentLocale()
+  const key = `${locale}:${part}:${width}:${year}`
+  let format = nameFormats.get(key)
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { [part]: width, ...(year ? { year: 'numeric' } : {}) })
+    nameFormats.set(key, format)
+  }
+  return format
+}
+
 /**
  * Three-letter upper-case name from `Intl`: "JUN", "THU", and in Portuguese
  * "JUN", "QUI". Cut to three because some languages have no short form of
  * their own ("quinta").
  */
 function shortName(d: Date, part: 'month' | 'weekday'): string {
-  const locale = currentLocale()
-  const key = `${locale}:${part}`
-  let format = nameFormats.get(key)
-  if (!format) {
-    format = new Intl.DateTimeFormat(locale, { [part]: 'short' })
-    nameFormats.set(key, format)
-  }
-  return format.format(d).replace('.', '').slice(0, 3).toLocaleUpperCase(locale)
+  return dateFormat(part, 'short').format(d).replace('.', '').slice(0, 3).toLocaleUpperCase(currentLocale())
 }
 
 /** A day the API sent without a time: plan dates, calendar entries, health days. */
@@ -209,6 +214,26 @@ export function fmtDowDayTime(iso: string | null | undefined): string {
   // A day without a time has none to show, also where the clocks skip midnight that day.
   const time = DAY_ONLY.test(iso) || (d.getHours() === 0 && d.getMinutes() === 0) ? '' : ` · ${hm}`
   return `${shortName(d, 'weekday')} ${d.getDate()} ${shortName(d, 'month')}${time}`
+}
+
+/** "THU 2 JUL 2026" style, for a moment that is already a `Date`. */
+export function fmtDowDayYear(d: Date): string {
+  return `${shortName(d, 'weekday')} ${d.getDate()} ${shortName(d, 'month')} ${d.getFullYear()}`
+}
+
+/**
+ * A month as a heading: "July 2026", and in Portuguese "Julho de 2026". The
+ * order and the words between are the language's; the first letter is upper
+ * case because it stands alone.
+ */
+export function fmtMonthYear(d: Date): string {
+  const text = dateFormat('month', 'long', true).format(d)
+  return text.charAt(0).toLocaleUpperCase(currentLocale()) + text.slice(1)
+}
+
+/** A weekday on the calendar: one letter ("T") or three ("THU"). */
+export function weekdayName(d: Date, width: 'narrow' | 'short'): string {
+  return width === 'short' ? shortName(d, 'weekday') : dateFormat('weekday', 'narrow').format(d)
 }
 
 export function fmtTime(iso: string | null | undefined): string {

@@ -20,6 +20,7 @@
  */
 import { ChartTooltip, GridLines, TipRow, useChartHover } from './charts'
 import { ErrorNote, SectionLabel } from './ui'
+import { activityLabel } from '../lib/activity'
 import { fmtDay, fmtDurationLong, fmtNumber } from '../lib/format'
 import { t, tn } from '../lib/language'
 import { useTrainingLoad } from '../lib/queries'
@@ -34,34 +35,6 @@ const SERIES = [
   { key: 'traditionalStrength', color: '#ad80f2' },
 ]
 const OTHER = { key: 'other', color: '#8a8276' }
-
-/** An activity type's name. Spelled out so each one is a text `t()` can find. */
-function activityLabel(type: string): string {
-  switch (type) {
-    case 'running':
-      return t('Running')
-    case 'walking':
-      return t('Walking')
-    case 'cycling':
-      return t('Cycling')
-    case 'traditionalStrength':
-      return t('Strength')
-    case 'flexibility':
-      return t('Flexibility')
-    case 'mixedCardio':
-      return t('Mixed cardio')
-    case 'rowing':
-      return t('Rowing')
-    case 'elliptical':
-      return t('Elliptical')
-    case 'snowboarding':
-      return t('Snowboarding')
-    case 'other':
-      return t('Other')
-    default:
-      return type
-  }
-}
 
 const whole = (value: number) => fmtNumber(Math.round(value), 0, true)
 const duration = (minutes: number) => fmtDurationLong(minutes * 60)
