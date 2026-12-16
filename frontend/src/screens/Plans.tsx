@@ -6,6 +6,7 @@ import { FinishBanners } from '../components/PlanCelebration'
 import { EmptyState, ErrorNote, Loading, SectionLabel, StatusPill } from '../components/ui'
 import { activityMeta } from '../lib/activity'
 import { fmtDay, todayKey } from '../lib/format'
+import { t, tn } from '../lib/language'
 import { usePlans } from '../lib/queries'
 import type { Plan } from '../lib/types'
 import '../styles/plans.css'
@@ -25,7 +26,7 @@ function PlanCard({ plan }: { plan: Plan }) {
   const frac = planProgress(plan)
   const SEGS = 12
   const done = frac != null ? Math.floor(frac * SEGS) : 0
-  const range = `${fmtDay(plan.start_date)} — ${plan.end_date ? fmtDay(plan.end_date) : 'open'}`
+  const range = `${fmtDay(plan.start_date)} — ${plan.end_date ? fmtDay(plan.end_date) : t('open')}`
 
   return (
     <button className={`plan-card${active ? ' active' : ''}`} onClick={() => navigate(`/plans/${plan.id}`)}>
@@ -69,23 +70,32 @@ export function Plans() {
     const upcoming = plans.filter((p) => p.status !== 'active' && p.start_date > today)
     const past = plans.filter((p) => p.status !== 'active' && p.start_date <= today)
     return [
-      { label: 'Current', count: `${current.length} active`, plans: current },
-      { label: 'Upcoming', count: `${upcoming.length} future`, plans: upcoming },
-      { label: 'Archived', count: String(past.length), plans: past },
+      { label: t('Current'), count: tn('{n} active', '{n} active', current.length), plans: current },
+      { label: t('Upcoming', undefined, 'plans'), count: tn('{n} future', '{n} future', upcoming.length), plans: upcoming },
+      { label: t('Archived'), count: String(past.length), plans: past },
     ].filter((g) => g.plans.length > 0)
   }, [data])
 
-  usePageHeader('Plans', data ? `${data.length} plans · ${data.filter((p) => p.status === 'active').length} active` : undefined)
+  usePageHeader(
+    t('Plans'),
+    data
+      ? [
+          tn('{n} plan', '{n} plans', data.length),
+          tn('{n} active', '{n} active', data.filter((p) => p.status === 'active').length),
+        ].join(' · ')
+      : undefined,
+  )
 
-  if (isLoading) return <Loading label="Loading plans…" />
+  if (isLoading) return <Loading label={t('Loading plans…')} />
   if (error) return <ErrorNote error={error} />
 
   if (groups.length === 0) {
     return (
       <div className="card screen">
-        <EmptyState icon={FlagBanner} title="No plans yet">
-          Training plans are created by your LLM coach in conversation — goals, guardrails,
-          phases, and a weekly schedule all land here.
+        <EmptyState icon={FlagBanner} title={t('No plans yet')}>
+          {t(
+            'Training plans are created by your LLM coach in conversation — goals, guardrails, phases, and a weekly schedule all land here.',
+          )}
         </EmptyState>
       </div>
     )

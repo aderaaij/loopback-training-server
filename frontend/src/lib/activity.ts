@@ -136,12 +136,56 @@ export function statusLabel(status: string): string {
   }
 }
 
-export const NOTE_KINDS: Record<string, { color: string; label: string }> = {
-  decision: { color: '#6E91FF', label: 'Decision' },
-  preference: { color: '#9C86FF', label: 'Preference' },
-  constraint: { color: '#E8A33D', label: 'Constraint' },
-  life_context: { color: '#48C7C7', label: 'Context' },
-  observation: { color: '#5FB98A', label: 'Observation' },
-  blocker: { color: '#DC4A3B', label: 'Blocker' },
-  feedback: { color: '#D9A93E', label: 'Feedback' },
+export const NOTE_KINDS: Record<string, { color: string }> = {
+  decision: { color: '#6E91FF' },
+  preference: { color: '#9C86FF' },
+  constraint: { color: '#E8A33D' },
+  life_context: { color: '#48C7C7' },
+  observation: { color: '#5FB98A' },
+  blocker: { color: '#DC4A3B' },
+  feedback: { color: '#D9A93E' },
+}
+
+/** A note's kind in the dashboard's language; one the dashboard does not know shows as it was sent. */
+export function noteKindLabel(kind: string): string {
+  switch (kind) {
+    case 'decision':
+      return t('Decision')
+    case 'preference':
+      return t('Preference')
+    case 'constraint':
+      return t('Constraint')
+    case 'life_context':
+      return t('Context')
+    case 'observation':
+      return t('Observation')
+    case 'blocker':
+      return t('Blocker')
+    case 'feedback':
+      return t('Feedback')
+    default:
+      return kind
+  }
+}
+
+/** The same for a filter over several notes of that kind. */
+export function noteKindPlural(kind: string): string {
+  switch (kind) {
+    case 'decision':
+      return t('Decisions')
+    case 'preference':
+      return t('Preferences')
+    case 'constraint':
+      return t('Constraints')
+    case 'life_context':
+      return t('Contexts')
+    case 'observation':
+      return t('Observations')
+    case 'blocker':
+      return t('Blockers')
+    case 'feedback':
+      return t('Feedbacks')
+    default:
+      return kind
+  }
 }

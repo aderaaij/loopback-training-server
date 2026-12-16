@@ -18,16 +18,27 @@
 import { ForkKnife } from '@phosphor-icons/react'
 import { ChartTooltip, Crosshair, GridLines, TipRow, useChartHover } from './charts'
 import { EmptyState, SectionLabel } from './ui'
-import { fmtDay, fmtDistance, fmtWeight, todayKey, weightValue } from '../lib/format'
-import { tn } from '../lib/language'
+import { fmtDay, fmtDistance, fmtNumber, fmtWeight, todayKey, weightValue } from '../lib/format'
+import { t, tn } from '../lib/language'
 import { useUnits } from '../lib/units'
 import type { HealthMetricsDay, NutritionDay, NutritionPeriod } from '../lib/types'
 
 const MACROS = [
-  { key: 'carbs_g' as const, label: 'Carbs', color: '#c07f28' },
-  { key: 'protein_g' as const, label: 'Protein', color: '#00a8a8' },
-  { key: 'fat_g' as const, label: 'Fat', color: '#7457f0' },
+  { key: 'carbs_g' as const, color: '#c07f28' },
+  { key: 'protein_g' as const, color: '#00a8a8' },
+  { key: 'fat_g' as const, color: '#7457f0' },
 ]
+
+function macroLabel(key: (typeof MACROS)[number]['key']): string {
+  switch (key) {
+    case 'carbs_g':
+      return t('Carbs')
+    case 'protein_g':
+      return t('Protein')
+    case 'fat_g':
+      return t('Fat')
+  }
+}
 
 /** The two sides of the energy balance. Warm = in, cool = out. */
 const ENERGY_IN = '#cc5f2e'
@@ -84,14 +95,14 @@ function MacroChart({ days }: { days: NutritionDay[] }) {
   return (
     <div className="chart-card">
       <div className="chart-head">
-        <SectionLabel>Macros · grams per day</SectionLabel>
+        <SectionLabel>{t('Macros · grams per day')}</SectionLabel>
         <div className="hm-legend">
           {MACROS.map((m) => {
             const avg = mean(logged.map((d) => d[m.key]).filter((v): v is number => v != null))
             return (
               <span key={m.key}>
                 <span className="line-swatch" style={{ background: m.color }} />
-                {m.label}
+                {macroLabel(m.key)}
                 {avg != null && <span style={{ color: 'var(--muted)' }}> {round(avg)}g</span>}
               </span>
             )
@@ -100,7 +111,11 @@ function MacroChart({ days }: { days: NutritionDay[] }) {
       </div>
       <div className="chart-hover" {...hover.bind}>
         <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img"
-          aria-label={`Daily macronutrient grams for the last ${withMacros.length} logged days`}>
+          aria-label={tn(
+            'Daily macronutrient grams for the last {n} logged day',
+            'Daily macronutrient grams for the last {n} logged days',
+            withMacros.length,
+          )}>
           <GridLines w={W} h={H} rows={3} />
           {withMacros.map((d, i) => {
             const x = i * bw + bw * 0.16
@@ -128,13 +143,13 @@ function MacroChart({ days }: { days: NutritionDay[] }) {
             <>
               <span className="tip-date">
                 {fmtDay(hovered.date)}
-                {hovered.partial && ' · partial'}
+                {hovered.partial && ` · ${t('partial')}`}
               </span>
               {MACROS.map((m) => (
-                <TipRow key={m.key} color={m.color} label={m.label}
+                <TipRow key={m.key} color={m.color} label={macroLabel(m.key)}
                   value={hovered[m.key] != null ? `${round(hovered[m.key]!)} g` : '—'} />
               ))}
-              <TipRow label="Total"
+              <TipRow label={t('Total')}
                 value={`${round(MACROS.reduce((a, m) => a + (hovered[m.key] ?? 0), 0))} g`} />
             </>
           )}
@@ -246,28 +261,33 @@ function EnergyBalanceChart({ days, metrics }: { days: NutritionDay[]; metrics: 
   return (
     <div className="chart-card" style={{ gridColumn: 'span 2' }}>
       <div className="chart-head">
-        <SectionLabel>Energy in vs out · kcal per day</SectionLabel>
+        <SectionLabel>{t('Energy in vs out · kcal per day')}</SectionLabel>
         <div className="hm-legend">
           <span>
             <span className="line-swatch" style={{ background: ENERGY_IN }} />
-            Food logged
+            {t('Food logged')}
           </span>
           {hasBurn && (
             <span>
               <span className="line-swatch" style={{ background: ENERGY_OUT }} />
-              Burned · active + resting
+              {t('Burned · active + resting')}
             </span>
           )}
           {avgBalance != null && (
             <span style={{ color: 'var(--text-3)' }}>
-              {signed(avgBalance)} kcal/day over {paired.length} paired {paired.length === 1 ? 'day' : 'days'}
+              {tn(
+                '{balance} kcal/day over {n} paired day',
+                '{balance} kcal/day over {n} paired days',
+                paired.length,
+                { balance: signed(avgBalance) },
+              )}
             </span>
           )}
         </div>
       </div>
       <div className="chart-hover" {...hover.bind}>
         <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img"
-          aria-label="Daily energy intake compared with energy burned, in kilocalories">
+          aria-label={t('Daily energy intake compared with energy burned, in kilocalories')}>
           <GridLines w={W} h={H} rows={3} />
           {/* A bullet chart, not a stacked one: the burn is the container and the
               food is how much of it got filled. Shading the in-between as its own
@@ -305,23 +325,23 @@ function EnergyBalanceChart({ days, metrics }: { days: NutritionDay[]; metrics: 
             <>
               <span className="tip-date">
                 {fmtDay(hovered.day.date)}
-                {hovered.day.partial && ' · still logging'}
+                {hovered.day.partial && ` · ${t('still logging')}`}
               </span>
-              <TipRow color={ENERGY_IN} label="Food logged" value={`${round(hovered.intake)} kcal`} />
+              <TipRow color={ENERGY_IN} label={t('Food logged')} value={`${round(hovered.intake)} kcal`} />
               {hovered.tdee != null ? (
                 <>
-                  <TipRow color={ENERGY_OUT} label="Burned" value={`${round(hovered.tdee)} kcal`} />
-                  <TipRow label="· active" value={`${round(hovered.active!)}`} />
-                  <TipRow label="· resting" value={`${round(hovered.basal!)}`} />
-                  <TipRow label="Balance" value={`${signed(hovered.intake - hovered.tdee)} kcal`} />
+                  <TipRow color={ENERGY_OUT} label={t('Burned')} value={`${round(hovered.tdee)} kcal`} />
+                  <TipRow label={t('· active')} value={`${round(hovered.active!)}`} />
+                  <TipRow label={t('· resting')} value={`${round(hovered.basal!)}`} />
+                  <TipRow label={t('Balance')} value={`${signed(hovered.intake - hovered.tdee)} kcal`} />
                 </>
               ) : (
                 <span className="tip-note">
                   {hovered.day.date >= todayKey()
-                    ? "Today's burn is only the hours elapsed so far, so it isn't paired."
+                    ? t("Today's burn is only the hours elapsed so far, so it isn't paired.")
                     : hovered.basal == null
-                      ? 'Resting energy never synced for this day, so there is no total to compare against.'
-                      : 'No energy data for this day.'}
+                      ? t('Resting energy never synced for this day, so there is no total to compare against.')
+                      : t('No energy data for this day.')}
                 </span>
               )}
             </>
@@ -330,19 +350,14 @@ function EnergyBalanceChart({ days, metrics }: { days: NutritionDay[]; metrics: 
       </div>
       <div className="chart-legend">
         <span className="cl" style={{ color: 'var(--muted)' }}>
-          {hasBurn ? (
-            <>
-              Self-reported intake under-reports and resting burn is an estimate, and both errors push
-              the gap the same way — read the direction, not the number. Today is left out: its burn is
-              only the hours elapsed so far.
-            </>
-          ) : (
-            <>
-              Showing intake only — resting energy hasn't synced for these days, and active energy alone
-              is about a third of the real total, so pairing against it would invent a deficit.
-            </>
-          )}
-          {rows.some((r) => r.day.partial) && ' Dimmed days were still being logged.'}
+          {hasBurn
+            ? t(
+                'Self-reported intake under-reports and resting burn is an estimate, and both errors push the gap the same way — read the direction, not the number. Today is left out: its burn is only the hours elapsed so far.',
+              )
+            : t(
+                "Showing intake only — resting energy hasn't synced for these days, and active energy alone is about a third of the real total, so pairing against it would invent a deficit.",
+              )}
+          {rows.some((r) => r.day.partial) && ` ${t('Dimmed days were still being logged.')}`}
           {inRange.length > rows.length &&
             ' ' +
               tn(
@@ -382,12 +397,12 @@ function ProteinPerKgChart({ periods }: { periods: NutritionPeriod[] }) {
   return (
     <div className="chart-card">
       <div className="chart-head">
-        <SectionLabel>Protein per kg · weekly</SectionLabel>
-        <span className="mono-meta">{last.toFixed(2)} g/kg</span>
+        <SectionLabel>{t('Protein per kg · weekly')}</SectionLabel>
+        <span className="mono-meta">{fmtNumber(last, 2)} g/kg</span>
       </div>
       <div className="chart-hover" {...hover.bind}>
         <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} role="img"
-          aria-label="Average protein intake per kilogram of bodyweight, by week">
+          aria-label={t('Average protein intake per kilogram of bodyweight, by week')}>
           {/* Endurance-athlete target band, 1.6–2.0 g/kg */}
           <rect x={0} y={y(PROTEIN_BAND.hi)} width={W} height={Math.max(y(PROTEIN_BAND.lo) - y(PROTEIN_BAND.hi), 1)}
             fill="color-mix(in srgb, var(--green) 12%, transparent)" />
@@ -414,18 +429,25 @@ function ProteinPerKgChart({ periods }: { periods: NutritionPeriod[] }) {
         <ChartTooltip index={hover.index} count={withProtein.length} mode="point">
           {hovered && (
             <>
-              <span className="tip-date">week of {fmtDay(hovered.period_start)}</span>
+              <span className="tip-date">{t('week of {date}', { date: fmtDay(hovered.period_start) })}</span>
               <TipRow color={hovered.protein_g_per_kg! >= PROTEIN_BAND.lo ? 'var(--green)' : 'var(--steel)'}
-                label="Protein" value={`${hovered.protein_g_per_kg!.toFixed(2)} g/kg`} />
+                label={t('Protein')} value={`${fmtNumber(hovered.protein_g_per_kg!, 2)} g/kg`} />
               {hovered.nutrition.protein_g != null && (
-                <TipRow label="· per day" value={`${round(hovered.nutrition.protein_g)} g`} />
+                <TipRow label={t('· per day')} value={`${round(hovered.nutrition.protein_g)} g`} />
               )}
               {hovered.body.weight_avg != null && (
-                <TipRow label="· weight" value={fmtWeight(hovered.body.weight_avg, units)} />
+                <TipRow label={t('· weight')} value={fmtWeight(hovered.body.weight_avg, units)} />
               )}
               <span className="tip-note">
-                {hovered.days_logged} of {hovered.days_in_period} days logged
-                {hovered.days_logged < 4 && ' — a sample, not a summary'}
+                {hovered.days_logged < 4
+                  ? t('{logged} of {total} days logged — a sample, not a summary', {
+                      logged: hovered.days_logged,
+                      total: hovered.days_in_period,
+                    })
+                  : t('{logged} of {total} days logged', {
+                      logged: hovered.days_logged,
+                      total: hovered.days_in_period,
+                    })}
               </span>
             </>
           )}
@@ -433,7 +455,10 @@ function ProteinPerKgChart({ periods }: { periods: NutritionPeriod[] }) {
       </div>
       <div className="chart-legend">
         <span className="cl" style={{ color: 'var(--muted)' }}>
-          Shaded band = {PROTEIN_BAND.lo}–{PROTEIN_BAND.hi} g/kg, the usual range for an athlete in training
+          {t('Shaded band = {low}–{high} g/kg, the usual range for an athlete in training', {
+            low: fmtNumber(PROTEIN_BAND.lo, 1),
+            high: fmtNumber(PROTEIN_BAND.hi, Number.isInteger(PROTEIN_BAND.hi) ? 0 : 1),
+          })}
         </span>
       </div>
     </div>
@@ -452,24 +477,24 @@ function WeeklyTable({ periods }: { periods: NutritionPeriod[] }) {
   return (
     <div className="chart-card" style={{ gridColumn: 'span 2' }}>
       <div className="chart-head">
-        <SectionLabel>Week by week</SectionLabel>
+        <SectionLabel>{t('Week by week')}</SectionLabel>
         <span className="mono-meta">
           {withData.length > rows.length
-            ? `most recent ${rows.length} of ${withData.length} weeks`
-            : 'intake · burn · body · load'}
+            ? t('most recent {shown} of {n} weeks', { shown: rows.length, n: withData.length })
+            : t('intake · burn · body · load')}
         </span>
       </div>
-      <div className="nut-table" role="table" aria-label="Weekly nutrition, energy balance, body weight and training load">
+      <div className="nut-table" role="table" aria-label={t('Weekly nutrition, energy balance, body weight and training load')}>
         <div className="nut-row nut-head" role="row">
-          <span role="columnheader">Week</span>
-          <span role="columnheader">Logged</span>
-          <span role="columnheader">In</span>
-          <span role="columnheader">Out</span>
-          <span role="columnheader">Balance</span>
-          <span role="columnheader">C / P / F</span>
+          <span role="columnheader">{t('Week')}</span>
+          <span role="columnheader">{t('Logged')}</span>
+          <span role="columnheader">{t('In')}</span>
+          <span role="columnheader">{t('Out')}</span>
+          <span role="columnheader">{t('Balance')}</span>
+          <span role="columnheader">{t('C / P / F')}</span>
           <span role="columnheader">g/kg</span>
-          <span role="columnheader">Weight</span>
-          <span role="columnheader">Training</span>
+          <span role="columnheader">{t('Weight')}</span>
+          <span role="columnheader">{t('Training')}</span>
         </div>
         {rows.map((p) => {
           const n = p.nutrition
@@ -485,8 +510,13 @@ function WeeklyTable({ periods }: { periods: NutritionPeriod[] }) {
               <span role="cell">{n.energy_kcal != null ? round(n.energy_kcal) : '—'}</span>
               <span role="cell" title={
                 exp.tdee_kcal_avg != null
-                  ? `${round(exp.active_kcal_avg ?? 0)} active + ${round(exp.basal_kcal_avg ?? 0)} resting, over ${exp.days_with_tdee} days`
-                  : 'No day this week has both active and resting energy'
+                  ? tn(
+                      '{active} active + {resting} resting, over {n} day',
+                      '{active} active + {resting} resting, over {n} days',
+                      exp.days_with_tdee,
+                      { active: round(exp.active_kcal_avg ?? 0), resting: round(exp.basal_kcal_avg ?? 0) },
+                    )
+                  : t('No day this week has both active and resting energy')
               }>
                 {exp.tdee_kcal_avg != null ? round(exp.tdee_kcal_avg) : '—'}
               </span>
@@ -495,8 +525,12 @@ function WeeklyTable({ periods }: { periods: NutritionPeriod[] }) {
                   the day count says how many days actually back it. */}
               <span role="cell" className="mono-meta" title={
                 exp.days_with_balance > 0
-                  ? `Averaged over the ${exp.days_with_balance} day(s) with both a complete intake and a complete burn`
-                  : 'No day this week has both a complete intake and a complete burn'
+                  ? tn(
+                      'Averaged over the {n} day with both a complete intake and a complete burn',
+                      'Averaged over the {n} days with both a complete intake and a complete burn',
+                      exp.days_with_balance,
+                    )
+                  : t('No day this week has both a complete intake and a complete burn')
               }>
                 {exp.balance_kcal_avg != null ? (
                   <>
@@ -508,14 +542,14 @@ function WeeklyTable({ periods }: { periods: NutritionPeriod[] }) {
                 )}
               </span>
               <span role="cell">{macros}</span>
-              <span role="cell">{p.protein_g_per_kg != null ? p.protein_g_per_kg.toFixed(2) : '—'}</span>
+              <span role="cell">{p.protein_g_per_kg != null ? fmtNumber(p.protein_g_per_kg, 2) : '—'}</span>
               <span role="cell">
                 {fmtWeight(p.body.weight_avg, units)}
                 {change != null && (
                   <span style={{ color: change < 0 ? 'var(--green)' : 'var(--text-3)' }}>
                     {' '}
                     {change > 0 ? '+' : ''}
-                    {weightValue(change, units).toFixed(1)}
+                    {fmtNumber(weightValue(change, units), 1)}
                   </span>
                 )}
               </span>
@@ -530,9 +564,9 @@ function WeeklyTable({ periods }: { periods: NutritionPeriod[] }) {
       </div>
       <div className="chart-legend">
         <span className="cl" style={{ color: 'var(--muted)' }}>
-          Averages are per logged day; a low "Logged" count means the week is a sample, not a summary.
-          Self-reported intake usually under-reports — read the trend, not the absolute total.
-          "Out" is active + resting energy, which already includes workout burn.
+          {t(
+            'Averages are per logged day; a low "Logged" count means the week is a sample, not a summary. Self-reported intake usually under-reports — read the trend, not the absolute total. "Out" is active + resting energy, which already includes workout burn.',
+          )}
         </span>
       </div>
     </div>
@@ -553,13 +587,14 @@ export function NutritionSection({
   return (
     <>
       <div style={{ margin: '26px 0 14px' }}>
-        <SectionLabel>Nutrition</SectionLabel>
+        <SectionLabel>{t('Nutrition')}</SectionLabel>
       </div>
       {!hasAny ? (
         <div className="card">
-          <EmptyState icon={ForkKnife} title="No nutrition data in this range">
-            Dietary energy and macros sync from HealthKit via the iOS app, written there by
-            whichever food-logging app you use. Nothing has arrived for these dates yet.
+          <EmptyState icon={ForkKnife} title={t('No nutrition data in this range')}>
+            {t(
+              'Dietary energy and macros sync from HealthKit via the iOS app, written there by whichever food-logging app you use. Nothing has arrived for these dates yet.',
+            )}
           </EmptyState>
         </div>
       ) : (

@@ -6,8 +6,12 @@
  * percent-encoded and all three there.
  */
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { beforeEach, test } from 'node:test'
+import { setLanguageChoice } from '../src/lib/language.ts'
 import { APP_SITE, checkPhoneAddress, onApplePhone, pairingLink } from '../src/lib/phonePairing.ts'
+
+// The words these tests read are English.
+beforeEach(() => setLanguageChoice('en'))
 
 const LOCAL_ONLY = /only works on this computer/
 const NOT_AN_ADDRESS = /starting with http:\/\/ or https:\/\//
@@ -69,7 +73,7 @@ test('a server under a path keeps its path', () => {
 test('an empty address asks for one, naming the device', () => {
   assert.deepEqual(checkPhoneAddress(''), { url: null, problem: 'Enter the address the phone should connect to.' })
   assert.equal(checkPhoneAddress('   ').url, null)
-  assert.match(checkPhoneAddress('', 'their device').problem ?? '', /their device/)
+  assert.match(checkPhoneAddress('', 'device').problem ?? '', /their device/)
 })
 
 test('something that is no web address asks for the full address', () => {
@@ -104,7 +108,7 @@ test('an address that means "this computer" is refused, however it is written', 
 
 test('the refusal names the device that has to reach the server', () => {
   assert.match(checkPhoneAddress('http://localhost:8001').problem ?? '', /the phone can reach/)
-  assert.match(checkPhoneAddress('http://localhost:8001', 'their device').problem ?? '', /their device can reach/)
+  assert.match(checkPhoneAddress('http://localhost:8001', 'device').problem ?? '', /their device can reach/)
 })
 
 test('an address that only looks like this computer is let through', () => {

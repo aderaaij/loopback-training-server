@@ -4,7 +4,8 @@
  * case, then 1 to 32 of a-z 0-9 . _ -); the form says the same thing first.
  */
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { beforeEach, test } from 'node:test'
+import { setLanguageChoice } from '../src/lib/language.ts'
 import {
   inviteCodeFrom,
   inviteLink,
@@ -13,6 +14,9 @@ import {
   suggestUsername,
   usernameProblem,
 } from '../src/lib/invite.ts'
+
+// The words these tests read are English.
+beforeEach(() => setLanguageChoice('en'))
 
 // ── the link ──
 

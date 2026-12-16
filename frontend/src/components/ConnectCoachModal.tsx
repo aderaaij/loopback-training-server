@@ -1,8 +1,9 @@
 import { ArrowSquareOut, DownloadSimple } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { api } from '../lib/api'
-import { COACH_CLIENTS, buildCoachSetup, coachUrl, signsIn } from '../lib/coachSetup'
+import { COACH_CLIENTS, buildCoachSetup, coachClientLabel, coachUrl, signsIn } from '../lib/coachSetup'
 import type { CoachClientId } from '../lib/coachSetup'
+import { t, tx } from '../lib/language'
 import { useCanReach, useMintToken, useRuntimeConfig } from '../lib/queries'
 import { separateSignIn } from '../lib/reach'
 import { CopyButton } from './CopyButton'
@@ -38,7 +39,7 @@ function DownloadExtensionButton() {
   return (
     <button className="btn-accent" style={{ flex: 1 }} disabled={state === 'busy'} onClick={() => void download()}>
       <DownloadSimple size={15} />
-      {state === 'busy' ? 'Preparing…' : state === 'failed' ? 'Try again' : 'Download'}
+      {state === 'busy' ? t('Preparing…') : state === 'failed' ? t('Try again') : t('Download')}
     </button>
   )
 }
@@ -68,10 +69,10 @@ export function ConnectCoachModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal onClose={onClose} width={560}>
       <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
-        Connect your coach
+        {t('Connect your coach')}
       </div>
       <div style={{ fontSize: 12.5, color: 'var(--muted)', margin: '5px 0 16px' }}>
-        Let an AI assistant read your training data and plan with you. Pick the app you use.
+        {t('Let an AI assistant read your training data and plan with you. Pick the app you use.')}
       </div>
 
       <div className="connect-clients">
@@ -88,7 +89,7 @@ export function ConnectCoachModal({ onClose }: { onClose: () => void }) {
             style={locked && client !== c.id ? { opacity: 0.4, cursor: 'default' } : undefined}
             onClick={() => setClient(c.id)}
           >
-            {c.label}
+            {coachClientLabel(c)}
           </button>
         ))}
       </div>
@@ -103,16 +104,25 @@ export function ConnectCoachModal({ onClose }: { onClose: () => void }) {
           {setup.note && <p className="connect-note">{setup.note}</p>}
           {signInAt && (
             <p className="connect-note" style={{ marginTop: 0 }}>
-              To sign in, Claude sends you to{' '}
-              <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-3)' }}>{signInAt.host}</span> on port{' '}
-              {signInAt.port}, which is not the address this dashboard is open at. The device you approve on has to
-              be able to reach it.{' '}
-              {signInReach.data === true && <span style={{ color: 'var(--green)' }}>This one can.</span>}
+              {tx(
+                'To sign in, Claude sends you to <code>{host}</code> on port {port}, which is not the address this dashboard is open at. The device you approve on has to be able to reach it.',
+                {
+                  code: (text) => (
+                    <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-3)' }}>{text}</span>
+                  ),
+                },
+                { host: signInAt.host, port: signInAt.port },
+              )}{' '}
+              {signInReach.data === true && <span style={{ color: 'var(--green)' }}>{t('This one can.')}</span>}
               {signInReach.data === false && (
                 <span style={{ color: 'var(--amber)' }}>
-                  This one got no answer from it just now. Ask whoever runs the server to give this device access to
-                  that address first
-                  {signInAt.kind === 'tailnet' ? ': on Tailscale, a rule for that address and port.' : '.'}
+                  {signInAt.kind === 'tailnet'
+                    ? t(
+                        'This one got no answer from it just now. Ask whoever runs the server to give this device access to that address first: on Tailscale, a rule for that address and port.',
+                      )
+                    : t(
+                        'This one got no answer from it just now. Ask whoever runs the server to give this device access to that address first.',
+                      )}
                 </span>
               )}
             </p>
@@ -128,28 +138,35 @@ export function ConnectCoachModal({ onClose }: { onClose: () => void }) {
           )}
           {token ? (
             <p className="connect-warn">
-              {setup.snippetHasToken ? 'This contains your token. ' : 'This is your token. '}
-              It is shown <strong style={{ color: 'var(--amber)' }}>only this once</strong>; revoke it under Devices &amp;
-              tokens if it leaks. To set up another app, close this and connect again: each app gets its own token.
+              {setup.snippetHasToken
+                ? tx(
+                    'This contains your token. It is shown <b>only this once</b>; revoke it under Devices & tokens if it leaks. To set up another app, close this and connect again: each app gets its own token.',
+                    { b: (text) => <strong style={{ color: 'var(--amber)' }}>{text}</strong> },
+                  )
+                : tx(
+                    'This is your token. It is shown <b>only this once</b>; revoke it under Devices & tokens if it leaks. To set up another app, close this and connect again: each app gets its own token.',
+                    { b: (text) => <strong style={{ color: 'var(--amber)' }}>{text}</strong> },
+                  )}
             </p>
           ) : (
             <p className="connect-note" style={{ marginTop: 12 }}>
-              Nothing to copy but the address: once you approve, the connection appears under Devices &amp; tokens,
-              where you can remove it.
+              {t(
+                'Nothing to copy but the address: once you approve, the connection appears under Devices & tokens, where you can remove it.',
+              )}
             </p>
           )}
           {/* Wraps, so a third button goes on a line of its own on a phone
               rather than squeezing all three labels onto two lines each. */}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 18 }}>
             <button className="btn-ghost" style={{ flex: 1 }} onClick={onClose}>
-              Done
+              {t('Done')}
             </button>
-            {!setup.snippetHasToken && token && <CopyButton key={`${client}-token`} text={token} label="Copy token" />}
+            {!setup.snippetHasToken && token && <CopyButton key={`${client}-token`} text={token} label={t('Copy token')} />}
             {setup.snippet != null && (
               <CopyButton
                 key={client}
                 text={setup.snippet}
-                label={setup.signIn ? 'Copy address' : setup.snippetHasToken ? 'Copy' : 'Copy config'}
+                label={setup.signIn ? t('Copy address') : setup.snippetHasToken ? t('Copy') : t('Copy config')}
               />
             )}
             {setup.extension && <DownloadExtensionButton />}
@@ -172,10 +189,14 @@ export function ConnectCoachModal({ onClose }: { onClose: () => void }) {
       ) : (
         <>
           <div style={{ fontSize: 13, color: 'var(--text-3)', lineHeight: 1.55 }}>
-            This creates a token named <strong>Coach · {clientName}</strong> and shows the setup for it. The token
-            works for the coach only: it cannot manage your account or your other tokens.
-            The coach connects to <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>{url}</span>, so the
-            app has to be able to reach this address.
+            {tx(
+              'This creates a token named <b>{name}</b> and shows the setup for it. The token works for the coach only: it cannot manage your account or your other tokens. The coach connects to <code>{url}</code>, so the app has to be able to reach this address.',
+              {
+                b: (text) => <strong>{text}</strong>,
+                code: (text) => <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>{text}</span>,
+              },
+              { name: `Coach · ${clientName}`, url },
+            )}
           </div>
           {mint.error != null && (
             <div style={{ marginTop: 12 }}>
@@ -184,7 +205,7 @@ export function ConnectCoachModal({ onClose }: { onClose: () => void }) {
           )}
           <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
             <button className="btn-ghost" style={{ flex: 1 }} onClick={onClose}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               className="btn-accent"
@@ -192,7 +213,7 @@ export function ConnectCoachModal({ onClose }: { onClose: () => void }) {
               disabled={mint.isPending}
               onClick={() => mint.mutate({ name: `Coach · ${clientName}`, scope: 'coach' })}
             >
-              {mint.isPending ? 'Creating…' : 'Create token & show setup'}
+              {mint.isPending ? t('Creating…') : t('Create token & show setup')}
             </button>
           </div>
         </>

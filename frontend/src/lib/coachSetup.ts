@@ -3,6 +3,8 @@
 // athlete is already using and a freshly minted token. Keep in step with the
 // "Connect a client" section of the README, which is the long-form version.
 
+import { t } from './language'
+
 export type CoachClientId = 'claude-desktop' | 'claude' | 'claude-code' | 'cursor' | 'vscode' | 'other'
 
 export interface CoachClient {
@@ -38,6 +40,18 @@ export interface CoachSetup {
   // A link that opens the client with this server's address already filled
   // in, offered as a button beside the copy button.
   openLink?: { href: string; label: string }
+}
+
+/** A client's name on its button. The token made for it keeps the English name, which the server stores. */
+export function coachClientLabel(client: CoachClient): string {
+  switch (client.id) {
+    case 'claude':
+      return t('Claude (web, phone, desktop)')
+    case 'other':
+      return t('Other', undefined, 'app')
+    default:
+      return client.label
+  }
 }
 
 /** Clients that sign in for themselves need no token from the dashboard. */
@@ -88,9 +102,9 @@ export function buildCoachSetup(client: CoachClientId, url: string, token: strin
       // downloads folder. The by-hand mcp-remote setup stays in the README.
       return {
         steps: [
-          'Download the extension and open the file. Claude Desktop shows it with an Install button.',
-          'Install it. When it asks for settings, the server address is already filled in: paste the token below into Token.',
-          'Start a new chat and ask “What did I run this week?”',
+          t('Download the extension and open the file. Claude Desktop shows it with an Install button.'),
+          t('Install it. When it asks for settings, the server address is already filled in: paste the token below into Token.'),
+          t('Start a new chat and ask “What did I run this week?”'),
         ],
         snippet: null,
         snippetHasToken: false,
@@ -99,10 +113,9 @@ export function buildCoachSetup(client: CoachClientId, url: string, token: strin
         // rather than its directory and is not signed. Signing needs a paid
         // certificate and one fixed file per release, which would cost the
         // filled-in server address, so the dialog says what to expect instead.
-        note:
-          'Claude Desktop warns that an extension can access your computer, and lists the developer as unknown. ' +
-          'That is expected for an extension installed from a file. This one reads no files: it only passes ' +
-          'messages between Claude Desktop and this server.',
+        note: t(
+          'Claude Desktop warns that an extension can access your computer, and lists the developer as unknown. That is expected for an extension installed from a file. This one reads no files: it only passes messages between Claude Desktop and this server.',
+        ),
       }
     case 'claude':
       // Claude's own apps connect from Anthropic's servers, not from the
@@ -111,26 +124,25 @@ export function buildCoachSetup(client: CoachClientId, url: string, token: strin
       // the web or from Claude Desktop's Connectors screen, covers them all.
       return {
         steps: [
-          'Click “Open in Claude”. Claude shows its “Add custom connector” form with the name and the address below filled in: add it.',
-          'If the form does not open, do it by hand: in Claude, Settings → Connectors → “Add custom connector”, and paste the address below.',
-          'Click Connect. Claude sends you to this server to sign in and approve, then back.',
-          'That is all: the coach is now in Claude on the web, in the phone apps and in Claude Desktop.',
+          t('Click “Open in Claude”. Claude shows its “Add custom connector” form with the name and the address below filled in: add it.'),
+          t('If the form does not open, do it by hand: in Claude, Settings → Connectors → “Add custom connector”, and paste the address below.'),
+          t('Click Connect. Claude sends you to this server to sign in and approve, then back.'),
+          t('That is all: the coach is now in Claude on the web, in the phone apps and in Claude Desktop.'),
         ],
         snippet: url,
         snippetHasToken: false,
         signIn: true,
-        openLink: { href: claudeConnectorLink(url), label: 'Open in Claude' },
-        note:
-          'Claude connects from Anthropic’s servers, so this works only when the address below can be reached ' +
-          'from the internet. For a server that is only on your home network or tailnet, pick Claude Desktop, ' +
-          'which connects through an extension instead.',
+        openLink: { href: claudeConnectorLink(url), label: t('Open in Claude') },
+        note: t(
+          'Claude connects from Anthropic’s servers, so this works only when the address below can be reached from the internet. For a server that is only on your home network or tailnet, pick Claude Desktop, which connects through an extension instead.',
+        ),
       }
     case 'claude-code':
       return {
         steps: [
-          'Run this in a terminal.',
-          'If it says "training" already exists, run "claude mcp remove training --scope user" and try again.',
-          'Start Claude Code in any folder and ask “What did I run this week?”',
+          t('Run this in a terminal.'),
+          t('If it says "training" already exists, run "claude mcp remove training --scope user" and try again.'),
+          t('Start Claude Code in any folder and ask “What did I run this week?”'),
         ],
         // One line, no continuations: a trailing backslash only means "next
         // line" in bash and zsh, and this is pasted into PowerShell and cmd
@@ -142,9 +154,9 @@ export function buildCoachSetup(client: CoachClientId, url: string, token: strin
     case 'cursor':
       return {
         steps: [
-          'Open ~/.cursor/mcp.json (create it if it doesn’t exist).',
-          'Paste the block below. If the file already has "mcpServers", add only the "training" entry inside it.',
-          'Restart Cursor.',
+          t('Open ~/.cursor/mcp.json (create it if it doesn’t exist).'),
+          t('Paste the block below. If the file already has "mcpServers", add only the "training" entry inside it.'),
+          t('Restart Cursor.'),
         ],
         snippet: json({
           mcpServers: { [SERVER_NAME]: { url, headers: { Authorization: bearer } } },
@@ -154,8 +166,8 @@ export function buildCoachSetup(client: CoachClientId, url: string, token: strin
     case 'vscode':
       return {
         steps: [
-          'Create .vscode/mcp.json in your workspace and paste the block below.',
-          'VS Code asks for the token the first time the server starts. Paste the token shown underneath.',
+          t('Create .vscode/mcp.json in your workspace and paste the block below.'),
+          t('VS Code asks for the token the first time the server starts. Paste the token shown underneath.'),
         ],
         snippet: json({
           inputs: [
@@ -174,8 +186,8 @@ export function buildCoachSetup(client: CoachClientId, url: string, token: strin
     case 'other':
       return {
         steps: [
-          'Add a streamable-HTTP MCP server in your client with this address and header.',
-          'Clients that run in the cloud can’t reach a server that is only on your private network.',
+          t('Add a streamable-HTTP MCP server in your client with this address and header.'),
+          t('Clients that run in the cloud can’t reach a server that is only on your private network.'),
         ],
         snippet: `URL:     ${url}\nHeader:  Authorization: ${bearer}`,
         snippetHasToken: true,

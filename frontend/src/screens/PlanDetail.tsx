@@ -4,8 +4,19 @@ import { useParams } from 'react-router-dom'
 import { usePageHeader } from '../components/PageHeader'
 import { FinishBanner } from '../components/PlanCelebration'
 import { ConflictPill, ErrorNote, Loading, SectionLabel, StatusPill } from '../components/ui'
-import { activityMeta } from '../lib/activity'
-import { convertGoalTarget, distanceUnit, fmtDay, fmtDayYear, fmtDowDayTime, kmDisplay, todayKey } from '../lib/format'
+import { activityMeta, statusLabel } from '../lib/activity'
+import {
+  convertGoalTarget,
+  distanceUnit,
+  fmtDay,
+  fmtDayYear,
+  fmtDowDayTime,
+  fmtKm,
+  fmtNumber,
+  todayKey,
+  weekdayName,
+} from '../lib/format'
+import { t, tn, tx } from '../lib/language'
 import { usePlan, usePlanSchedule, usePlanValidation, usePlanWorkouts } from '../lib/queries'
 import type { Plan, PlanPhase, ValidationWarning } from '../lib/types'
 import { type Units, useUnits } from '../lib/units'
@@ -35,11 +46,11 @@ function fmtGoal(g: unknown, units: Units): string {
       ? convertGoalTarget(o.target, o.unit, units)
       : null
   const target = converted
-    ? `${converted.target} ${converted.unit}`
+    ? `${fmtNumber(converted.target, Number.isInteger(converted.target) ? 0 : 1)} ${converted.unit}`
     : o.target !== undefined
       ? String(o.target) + (typeof o.unit === 'string' ? ` ${o.unit}` : '')
       : null
-  const numeric = [target, o.by_week !== undefined ? `by week ${String(o.by_week)}` : null]
+  const numeric = [target, o.by_week !== undefined ? t('by week {week}', { week: String(o.by_week) }) : null]
     .filter(Boolean)
     .join(' ')
   if (numeric) bits.push(numeric)
@@ -60,8 +71,10 @@ function fmtGoal(g: unknown, units: Units): string {
 }
 
 function phaseWeekLabel(phase: PlanPhase, index: number): string {
-  if (phase.weeks != null) return typeof phase.weeks === 'number' ? `W${phase.weeks}` : String(phase.weeks)
-  return `W${index + 1}`
+  if (phase.weeks != null) {
+    return typeof phase.weeks === 'number' ? t('W{week}', { week: phase.weeks }) : String(phase.weeks)
+  }
+  return t('W{week}', { week: index + 1 })
 }
 
 function ratioColor(ratio: number | null): string {
@@ -105,11 +118,11 @@ export function PlanDetail() {
   )
 
   usePageHeader(
-    plan?.name ?? 'Plan',
+    plan?.name ?? t('Plan'),
     plan
       ? `${activityMeta(plan.activity_type).label} · ${fmtDayYear(plan.start_date)} — ${
-          plan.end_date ? fmtDayYear(plan.end_date) : 'open'
-        } · ${plan.status}`
+          plan.end_date ? fmtDayYear(plan.end_date) : t('open')
+        } · ${statusLabel(plan.status)}`
       : undefined,
     '/plans',
   )
@@ -119,7 +132,7 @@ export function PlanDetail() {
     return Object.entries(plan.metadata ?? {}).filter(([k]) => !KNOWN_KEYS.has(k))
   }, [plan])
 
-  if (isLoading) return <Loading label="Loading plan…" />
+  if (isLoading) return <Loading label={t('Loading plan…')} />
   if (error) return <ErrorNote error={error} />
   if (!plan) return null
 
@@ -134,7 +147,7 @@ export function PlanDetail() {
       ? Object.entries(md.guardrails).map(([k, v]) => {
           // Keys like max_weekly_km carry their unit in the name.
           if (typeof v === 'number' && k.endsWith('_km')) {
-            return `${k.slice(0, -3).replace(/_/g, ' ')} ${distanceUnit(units)}: ${kmDisplay(v, units)}`
+            return `${k.slice(0, -3).replace(/_/g, ' ')} ${distanceUnit(units)}: ${fmtKm(v, units)}`
           }
           return `${k.replace(/_/g, ' ')}: ${typeof v === 'string' || typeof v === 'number' ? v : JSON.stringify(v)}`
         })
@@ -158,20 +171,20 @@ export function PlanDetail() {
       {phases.length > 0 && (
         <div className="phases-card">
           <div style={{ marginBottom: 18 }}>
-            <SectionLabel>Phases</SectionLabel>
+            <SectionLabel>{t('Phases')}</SectionLabel>
           </div>
           <div className="phases-track">
             {phases.map((ph, i) => (
               <div className={`phase-cell${i === curPhase ? ' current' : ''}`} key={i}>
                 <div className="ph-wk">{phaseWeekLabel(ph, i)}</div>
-                <div className="ph-name">{String(ph.name ?? `Phase ${i + 1}`)}</div>
+                <div className="ph-name">{String(ph.name ?? t('Phase {n}', { n: i + 1 }))}</div>
                 {typeof ph.focus === 'string' && (
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 5, lineHeight: 1.4 }}>{ph.focus}</div>
                 )}
                 {i === curPhase && (
                   <div className="ph-current">
                     <span className="dot" />
-                    CURRENT
+                    {t('CURRENT')}
                   </div>
                 )}
               </div>
@@ -185,7 +198,7 @@ export function PlanDetail() {
           {goals.length > 0 && (
             <div className="card" style={{ padding: 20 }}>
               <div style={{ marginBottom: 14 }}>
-                <SectionLabel>Goals</SectionLabel>
+                <SectionLabel>{t('Goals')}</SectionLabel>
               </div>
               {goals.map((g, i) => (
                 <div className="goal-row" key={i}>
@@ -200,7 +213,7 @@ export function PlanDetail() {
           {guardrails.length > 0 && (
             <div className="card" style={{ padding: 20 }}>
               <div style={{ marginBottom: 14 }}>
-                <SectionLabel>Guardrails</SectionLabel>
+                <SectionLabel>{t('Guardrails')}</SectionLabel>
               </div>
               {guardrails.map((g, i) => (
                 <div className="guardrail-row" key={i}>
@@ -216,18 +229,20 @@ export function PlanDetail() {
       {(plan.status === 'active' || plan.status === 'upcoming') && validation && (validation.warnings.length > 0 || validation.weeks.length > 0) && (
         <div className="card" style={{ padding: 20, marginBottom: 18 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 14 }}>
-            <SectionLabel>Schedule check</SectionLabel>
+            <SectionLabel>{t('Schedule check')}</SectionLabel>
             {validation.warnings.length === 0 ? (
               <span className="mono-meta" style={{ color: 'var(--green)', display: 'flex', alignItems: 'center', gap: 5 }}>
-                <Check size={12} weight="bold" /> sound
+                <Check size={12} weight="bold" /> {t('sound')}
               </span>
             ) : (
               <span className="mono-meta">
                 {(() => {
                   const crit = validation.warnings.filter((w) => w.severity === 'critical').length
                   return crit > 0
-                    ? `${crit} critical · ${validation.warnings.length} total`
-                    : `${validation.warnings.length} finding${validation.warnings.length === 1 ? '' : 's'}`
+                    ? tn('{n} critical · {total} total', '{n} critical · {total} total', crit, {
+                        total: validation.warnings.length,
+                      })
+                    : tn('{n} finding', '{n} findings', validation.warnings.length)
                 })()}
               </span>
             )}
@@ -238,7 +253,7 @@ export function PlanDetail() {
               <WarningIcon severity={w.severity} />
               <span className="g-text">
                 {w.message}
-                {w.estimated && <span style={{ color: 'var(--muted)' }}> · pace-estimated</span>}
+                {w.estimated && <span style={{ color: 'var(--muted)' }}> · {t('pace-estimated')}</span>}
               </span>
             </div>
           ))}
@@ -246,7 +261,7 @@ export function PlanDetail() {
           {validation.weeks.length > 0 && (
             <div style={{ marginTop: validation.warnings.length > 0 ? 14 : 0 }}>
               <div className="mono-label" style={{ marginBottom: 8 }}>
-                Upcoming weeks
+                {t('Upcoming weeks')}
               </div>
               {validation.weeks.map((wk) => (
                 <div
@@ -254,22 +269,38 @@ export function PlanDetail() {
                   style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: '1px solid var(--row-line)' }}
                 >
                   <span className="mono-meta" style={{ width: 84, flexShrink: 0 }}>
-                    wk {fmtDay(wk.week_start)}
+                    {t('wk {date}', { date: fmtDay(wk.week_start) })}
                   </span>
                   <span style={{ flex: 1, fontSize: 13, minWidth: 0 }}>
-                    <strong>{kmDisplay(wk.planned_km, units)} {distanceUnit(units)}</strong> planned
-                    {wk.actual_km > 0 ? ` (+${kmDisplay(wk.actual_km, units)} done)` : ''}
-                    {wk.hard_days > 0 ? ` · ${wk.hard_days} hard` : ''}
-                    {wk.longest_km > 0 ? ` · long ${kmDisplay(wk.longest_km, units)} ${distanceUnit(units)}` : ''}
+                    {wk.actual_km > 0
+                      ? tx(
+                          '<b>{distance}</b> planned (+{done} done)',
+                          { b: (text) => <strong>{text}</strong> },
+                          {
+                            distance: `${fmtKm(wk.planned_km, units)} ${distanceUnit(units)}`,
+                            done: fmtKm(wk.actual_km, units),
+                          },
+                        )
+                      : tx(
+                          '<b>{distance}</b> planned',
+                          { b: (text) => <strong>{text}</strong> },
+                          { distance: `${fmtKm(wk.planned_km, units)} ${distanceUnit(units)}` },
+                        )}
+                    {wk.hard_days > 0 ? ` · ${tn('{n} hard', '{n} hard', wk.hard_days)}` : ''}
+                    {wk.longest_km > 0
+                      ? ` · ${t('long {distance}', {
+                          distance: `${fmtKm(wk.longest_km, units)} ${distanceUnit(units)}`,
+                        })}`
+                      : ''}
                     {wk.estimated ? ' ≈' : ''}
                   </span>
                   <span className="mono-meta" style={{ color: ratioColor(wk.ratio), flexShrink: 0 }}>
-                    {wk.ratio != null ? `${wk.ratio.toFixed(2)}× base` : 'no baseline'}
+                    {wk.ratio != null ? t('{ratio}× base', { ratio: fmtNumber(wk.ratio, 2) }) : t('no baseline')}
                   </span>
                 </div>
               ))}
               <div className="mono-meta" style={{ marginTop: 10, fontSize: 10 }}>
-                Deterministic checks vs your last 4 weeks of training · ≈ volumes rest on a pace estimate
+                {t('Deterministic checks vs your last 4 weeks of training · ≈ volumes rest on a pace estimate')}
               </div>
             </div>
           )}
@@ -279,28 +310,28 @@ export function PlanDetail() {
       {weekSchedule && (
         <div className="phases-card">
           <div className="chart-head" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-            <SectionLabel>{hasWeeklyPattern ? 'Weekly schedule' : 'Sessions'}</SectionLabel>
+            <SectionLabel>{hasWeeklyPattern ? t('Weekly schedule') : t('Sessions')}</SectionLabel>
             <span className="mono-meta">
               {hasWeeklyPattern
-                ? `${weekSchedule.weeks} wk from ${fmtDay(weekSchedule.startDate)}`
-                : `${schedule?.sessions.length ?? 0} scheduled`}
+                ? t('{weeks} wk from {date}', { weeks: weekSchedule.weeks, date: fmtDay(weekSchedule.startDate) })
+                : tn('{n} scheduled', '{n} scheduled', schedule?.sessions.length ?? 0)}
               {weekSchedule.time ? ` · ${weekSchedule.time}` : ''}
             </span>
           </div>
           {hasWeeklyPattern && <div className="week-sched">
-            {WEEKDAYS.map((d) => {
+            {WEEKDAYS.map((d, i) => {
               const slot = weekSchedule.days[d]
               const meta = activityMeta(plan.activity_type === 'running' && slot ? 'strength' : plan.activity_type)
               return (
                 <div className={`ws-day${slot ? '' : ' off'}`} key={d}>
-                  <div className="ws-dow">{d}</div>
+                  <div className="ws-dow">{weekdayName(new Date(2024, 0, 1 + i), 'short')}</div>
                   {slot && (
                     <div className="ws-body">
                       <meta.icon size={18} color={meta.color} />
                       <div className="ws-title">{slot.title}</div>
                       {slot.routineId && (
                         <div className="mono-meta" style={{ fontSize: 9, marginTop: 3 }}>
-                          Hevy routine
+                          {t('Hevy routine')}
                         </div>
                       )}
                     </div>
@@ -322,7 +353,7 @@ export function PlanDetail() {
           {upcomingSessions.length > 0 && (
             <div style={{ marginTop: 16 }}>
               <div className="mono-label" style={{ marginBottom: 8 }}>
-                Next sessions
+                {t('Next sessions')}
               </div>
               {upcomingSessions.map((s) => (
                 <div
@@ -346,7 +377,7 @@ export function PlanDetail() {
           {typeof md.athlete_context === 'string' && (
             <>
               <div style={{ marginBottom: 12 }}>
-                <SectionLabel>Athlete context</SectionLabel>
+                <SectionLabel>{t('Athlete context')}</SectionLabel>
               </div>
               <div className="prose">{md.athlete_context}</div>
             </>
@@ -354,7 +385,7 @@ export function PlanDetail() {
           {typeof md.background === 'string' && (
             <div style={{ marginTop: typeof md.athlete_context === 'string' ? 18 : 0 }}>
               <div style={{ marginBottom: 12 }}>
-                <SectionLabel>Background</SectionLabel>
+                <SectionLabel>{t('Background')}</SectionLabel>
               </div>
               <div className="prose">{md.background}</div>
             </div>
@@ -362,7 +393,7 @@ export function PlanDetail() {
           {unknownEntries.map(([key, value]) => (
             <div className="unknown-key" key={key}>
               <div className="uk-label">
-                metadata.{key} <span style={{ color: 'var(--muted)' }}>· unrecognised key</span>
+                metadata.{key} <span style={{ color: 'var(--muted)' }}>· {t('unrecognised key')}</span>
               </div>
               <div className="uk-value">{JSON.stringify(value, null, 2)}</div>
             </div>
@@ -373,7 +404,7 @@ export function PlanDetail() {
       {(planWorkouts?.length ?? 0) > 0 && (
         <div className="card" style={{ overflow: 'hidden' }}>
           <div className="card-head">
-            <SectionLabel>Queued sessions from this plan</SectionLabel>
+            <SectionLabel>{t('Queued sessions from this plan')}</SectionLabel>
             <span className="mono-meta">{planWorkouts!.length}</span>
           </div>
           {planWorkouts!.slice(0, 10).map((q) => (
@@ -382,7 +413,7 @@ export function PlanDetail() {
                 <div className="row-title" style={{ fontSize: 14 }}>
                   {q.title}
                 </div>
-                <div className="row-meta">{q.scheduled_date ? fmtDowDayTime(q.scheduled_date) : 'unscheduled'}</div>
+                <div className="row-meta">{q.scheduled_date ? fmtDowDayTime(q.scheduled_date) : t('unscheduled')}</div>
               </div>
               <StatusPill status={q.status} />
             </div>

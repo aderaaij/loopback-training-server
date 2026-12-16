@@ -13,6 +13,8 @@
 // to be on, and a name is left alone, since a public one asks nothing of
 // anybody and that is the common case.
 
+import { t } from './language'
+
 export type ReachKind =
   /** A Tailscale name or address: the device has to be on the tailnet, and let through by its rules. */
   | 'tailnet'
@@ -100,37 +102,37 @@ export function inviteNeeds(reach: Reach | null, signIn: Reach | null): Need[] {
   if (reach?.kind === 'private') {
     return [
       {
-        lead: 'Their device on the server’s network, or on a VPN that leads to it.',
-        body:
-          'At home that is your own network. Over a VPN (WireGuard, ZeroTier and the like) it is that VPN set up ' +
-          `on each of their devices and switched on, and let through to ${reach.host} on port ${reach.port}. ` +
-          'Anywhere else the link does not open, and their phone cannot reach the server.',
+        lead: t('Their device on the server’s network, or on a VPN that leads to it.'),
+        body: t(
+          'At home that is your own network. Over a VPN (WireGuard, ZeroTier and the like) it is that VPN set up on each of their devices and switched on, and let through to {host} on port {port}. Anywhere else the link does not open, and their phone cannot reach the server.',
+          { host: reach.host, port: reach.port },
+        ),
       },
     ]
   }
   if (reach?.kind !== 'tailnet') return []
   const needs: Need[] = [
     {
-      lead: 'Tailscale on every device they will use.',
-      body: 'The phone the app runs on, and whatever opens this link: installed, signed in and switched on.',
+      lead: t('Tailscale on every device they will use.'),
+      body: t('The phone the app runs on, and whatever opens this link: installed, signed in and switched on.'),
     },
     {
-      lead: 'A place on your tailnet.',
-      body:
-        'Invite them on the Users page of the Tailscale admin console, or share the server’s device with them on ' +
-        'the Machines page.',
+      lead: t('A place on your tailnet.'),
+      body: t(
+        'Invite them on the Users page of the Tailscale admin console, or share the server’s device with them on the Machines page.',
+      ),
     },
     {
-      lead: `Access to ${reach.host} on port ${reach.port}.`,
-      body:
-        'A tailnet starts out letting every device reach every other. If yours has rules of its own (Access ' +
-        'controls in the admin console), add one for them: being on the tailnet is then not enough.',
+      lead: t('Access to {host} on port {port}.', { host: reach.host, port: reach.port }),
+      body: t(
+        'A tailnet starts out letting every device reach every other. If yours has rules of its own (Access controls in the admin console), add one for them: being on the tailnet is then not enough.',
+      ),
     },
   ]
   if (signIn) {
     needs.push({
-      lead: `The same access to ${signIn.host} on port ${signIn.port}.`,
-      body: 'An AI coach sends them to that address to sign in and approve it.',
+      lead: t('The same access to {host} on port {port}.', { host: signIn.host, port: signIn.port }),
+      body: t('An AI coach sends them to that address to sign in and approve it.'),
     })
   }
   return needs
@@ -142,21 +144,18 @@ export function inviteNeeds(reach: Reach | null, signIn: Reach | null): Need[] {
  */
 export function phoneHint(reach: Reach | null): string {
   if (reach?.kind === 'tailnet') {
-    return (
-      'This is a Tailscale address, so the phone needs Tailscale installed, signed in and switched on. If the app ' +
-      `still cannot connect, whoever runs the tailnet has to allow the phone to reach ${reach.host} on port ` +
-      `${reach.port}.`
+    return t(
+      'This is a Tailscale address, so the phone needs Tailscale installed, signed in and switched on. If the app still cannot connect, whoever runs the tailnet has to allow the phone to reach {host} on port {port}.',
+      { host: reach.host, port: reach.port },
     )
   }
   if (reach?.kind === 'private') {
-    return (
-      'This is a private address, so the phone connects only while it is on the server’s network, or on a VPN ' +
-      'that leads to it.'
+    return t(
+      'This is a private address, so the phone connects only while it is on the server’s network, or on a VPN that leads to it.',
     )
   }
-  return (
-    'The phone connects to this address, so it has to be able to reach it. A public address works from anywhere. ' +
-    'One that only works on your network or VPN needs the phone on it.'
+  return t(
+    'The phone connects to this address, so it has to be able to reach it. A public address works from anywhere. One that only works on your network or VPN needs the phone on it.',
   )
 }
 
@@ -166,23 +165,24 @@ export function phoneHint(reach: Reach | null): string {
  * the link goes.
  */
 export function inviteNote(reach: Reach | null, goodUntil: string): string {
-  const lines = ['You are invited to Loopback, a training log on a private server.', '']
+  const lines = [t('You are invited to Loopback, a training log on a private server.'), '']
   if (reach?.kind === 'tailnet') {
     lines.push(
-      'The server is on a Tailscale network, so the link only opens once you are on it:',
-      '1. Install Tailscale on your phone, and on your computer if you will use that too.',
-      '2. Sign in to Tailscale with the account that was invited to the network.',
-      '3. Switch Tailscale on.',
+      t('The server is on a Tailscale network, so the link only opens once you are on it:'),
+      t('1. Install Tailscale on your phone, and on your computer if you will use that too.'),
+      t('2. Sign in to Tailscale with the account that was invited to the network.'),
+      t('3. Switch Tailscale on.'),
       '',
     )
   } else if (reach?.kind === 'private') {
     lines.push(
-      'The server is on a private network, so the link only opens while your device is on it: the same Wi-Fi as ' +
-        'the server, or the VPN you were set up with, switched on.',
+      t(
+        'The server is on a private network, so the link only opens while your device is on it: the same Wi-Fi as the server, or the VPN you were set up with, switched on.',
+      ),
       '',
     )
   }
-  lines.push(`The link works once, until ${goodUntil}. Open it and pick a username and a password:`)
+  lines.push(t('The link works once, until {date}. Open it and pick a username and a password:', { date: goodUntil }))
   return lines.join('\n')
 }
 

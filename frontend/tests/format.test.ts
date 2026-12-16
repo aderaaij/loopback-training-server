@@ -17,6 +17,7 @@ import {
   fmtDurationLong,
   fmtHoursMinutes,
   fmtKcal,
+  fmtKm,
   fmtNumber,
   fmtPace,
   fmtPaceWithUnit,
@@ -251,6 +252,14 @@ test('Portuguese numbers take a comma', () => {
   assert.equal(fmtNumber(5.254, 2), '5,25')
   assert.equal(fmtDistance(8100, 'metric'), '8,10 km')
   assert.equal(fmtWeight(63.1, 'imperial'), '139,1 lb')
+})
+
+test('a plan distance has a decimal only when it needs one', () => {
+  assert.equal(fmtKm(20, 'metric'), '20')
+  assert.equal(fmtKm(20.46, 'metric'), '20.5')
+  assert.equal(fmtKm(10, 'imperial'), '6.2')
+  setLanguageChoice('pt-PT')
+  assert.equal(fmtKm(20.46, 'metric'), '20,5')
 })
 
 test('times keep their colon in every language', () => {
