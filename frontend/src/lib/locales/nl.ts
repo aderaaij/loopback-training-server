@@ -74,6 +74,561 @@ export const nl: Catalog = {
     'This account is read-only.': 'Met dit account kun je alleen kijken.',
     'Look round freely: nothing you change here is saved.': 'Kijk gerust rond: niets wat je hier verandert wordt bewaard.',
 
+    // screens/Plans.tsx
+    Current: 'Huidig',
+    Archived: 'Gearchiveerd',
+    'Loading plans…': "Schema's laden…",
+    'No plans yet': "Nog geen schema's",
+    'Training plans are created by your LLM coach in conversation — goals, guardrails, phases, and a weekly schedule all land here.':
+      "Trainingsschema's maakt je AI-coach in een gesprek — doelen, grenzen, fases en een weekindeling komen allemaal hier terecht.",
+    open: 'open', // the same in Dutch
+
+    // screens/PlanDetail.tsx
+    'by week {week}': 'uiterlijk in week {week}',
+    'W{week}': 'W{week}', // the same in Dutch
+    Plan: 'Schema',
+    'Loading plan…': 'Schema laden…',
+    Phases: 'Fases',
+    'Phase {n}': 'Fase {n}',
+    CURRENT: 'NU',
+    Goals: 'Doelen',
+    Guardrails: 'Grenzen',
+    'Schedule check': 'Schemacontrole',
+    sound: 'in orde',
+    'pace-estimated': 'geschat via tempo',
+    'Upcoming weeks': 'Komende weken',
+    'wk {date}': 'wk {date}', // the same in Dutch
+    '<b>{distance}</b> planned (+{done} done)': '<b>{distance}</b> gepland (+{done} gedaan)',
+    '<b>{distance}</b> planned': '<b>{distance}</b> gepland',
+    'long {distance}': 'langste {distance}',
+    '{ratio}× base': '{ratio}× basis',
+    'no baseline': 'geen basis',
+    'Deterministic checks vs your last 4 weeks of training · ≈ volumes rest on a pace estimate':
+      'Controles met vaste regels, vergeleken met je laatste 4 weken training · volumes met ≈ zijn geschat op basis van tempo',
+    'Weekly schedule': 'Weekindeling',
+    Sessions: 'Sessies',
+    '{weeks} wk from {date}': '{weeks} wk vanaf {date}',
+    'Next sessions': 'Volgende sessies',
+    'Athlete context': 'Context van de sporter',
+    Background: 'Achtergrond',
+    'unrecognised key': 'onbekende sleutel',
+    'Queued sessions from this plan': 'Sessies uit dit schema in de wachtrij',
+
+    // lib/activity.ts: note kinds
+    Decision: 'Besluit',
+    Preference: 'Voorkeur',
+    Constraint: 'Beperking',
+    Context: 'Context', // the same in Dutch
+    Observation: 'Observatie',
+    Blocker: 'Blokkade',
+    Feedback: 'Feedback', // kept in English
+    Decisions: 'Besluiten',
+    Preferences: 'Voorkeuren',
+    Constraints: 'Beperkingen',
+    Contexts: 'Context',
+    Observations: 'Observaties',
+    Blockers: 'Blokkades',
+    Feedbacks: 'Feedback', // kept in English
+
+    // screens/Notes.tsx
+    'Edit note': 'Notitie bewerken',
+    'Correcting the coach’s memory is a first-class action — the LLM reads this back.':
+      'Het geheugen van je coach corrigeren hoort er gewoon bij — de AI leest dit terug.',
+    Kind: 'Soort',
+    'Body (optional)': 'Tekst (optioneel)',
+    Importance: 'Belang',
+    'Expires (optional)': 'Verloopt (optioneel)',
+    Save: 'Opslaan',
+    'Loading context…': 'Context laden…',
+    'What your coach sees': 'Wat je coach ziet',
+    'Resolved active plan': 'Gevonden actief schema',
+    'No active plan resolved.': 'Geen actief schema gevonden.',
+    'Ranked notes fed to LLM': 'Notities voor de AI, op volgorde',
+    'No notes in the context window.': 'Geen notities in het contextvenster.',
+    'Expired & low-importance notes are omitted. Edit or delete any note to correct what the coach remembers.':
+      'Verlopen notities en notities van weinig belang worden weggelaten. Bewerk of verwijder een notitie om te corrigeren wat je coach onthoudt.',
+    'Coach notes': 'Coachnotities',
+    'Loading notes…': 'Notities laden…',
+    'No notes yet': 'Nog geen notities',
+    'As you talk to your LLM coach it distils decisions, preferences, constraints and observations into notes here — its memory between conversations.':
+      'Terwijl je met je AI-coach praat, vat hij besluiten, voorkeuren, beperkingen en observaties hier samen in notities — zijn geheugen tussen gesprekken door.',
+    'life context': 'persoonlijke context',
+    Expired: 'Verlopen',
+    Edit: 'Bewerken',
+    'Delete this note?': 'Deze notitie verwijderen?',
+    'The coach will no longer see it in any future conversation.':
+      'Je coach ziet deze notitie in geen enkel volgend gesprek meer.',
+
+    // screens/Health.tsx
+    '30d': '30 d',
+    '90d': '90 d',
+    '1y': '1 jr',
+    'Recovery · resting HR + HRV': 'Herstel · rusthartslag + HRV',
+    'RHR {n} bpm': 'Rust {n} bpm',
+    'HRV {n} ms': 'HRV {n} ms', // the same in Dutch
+    'Sleep · weekly': 'Slaap · per week',
+    '{value} avg': 'gem. {value}',
+    'Asleep · avg': 'Geslapen · gem.',
+    Asleep: 'Geslapen',
+    Deep: 'Diep',
+    Core: 'Kern',
+    REM: 'REM', // the same in Dutch
+    'No stage breakdown recorded.': 'Geen slaapfases vastgelegd.',
+    'Body fat': 'Vetpercentage',
+    'Lean mass': 'Vetvrije massa',
+    'VO2 max': 'VO2 max', // the same in Dutch, as in the app
+    'Steps · weekly average': 'Stappen · weekgemiddelde',
+    'Daily steps': 'Stappen per dag',
+    'Steps · avg/day': 'Stappen · gem./dag',
+    Steps: 'Stappen',
+    'Active · avg/day': 'Actief · gem./dag',
+    'Active energy': 'Actieve energie',
+    'Health trends': 'Gezondheidstrends',
+    'Loading metrics…': 'Metingen laden…',
+    'No health data in this range': 'Geen gezondheidsgegevens in deze periode',
+    'Daily metrics (sleep, resting HR, HRV, weight, steps) sync from HealthKit via the iOS app. Widen the range or check the app is logged in.':
+      'Dagelijkse metingen (slaap, rusthartslag, HRV, gewicht, stappen) komen via de iOS-app uit HealthKit. Kies een langere periode of controleer of de app is ingelogd.',
+    'week of {date}': 'week van {date}',
+
+    // components/NutritionCards.tsx
+    Carbs: 'Koolh.',
+    Protein: 'Eiwit',
+    Fat: 'Vet',
+    'Macros · grams per day': "Macro's · gram per dag",
+    partial: 'gedeeltelijk',
+    Total: 'Totaal',
+    'Energy in vs out · kcal per day': 'Energie in vs. uit · kcal per dag',
+    'Food logged': 'Gelogd eten',
+    'Burned · active + resting': 'Verbruikt · actief + in rust',
+    'Daily energy intake compared with energy burned, in kilocalories':
+      'Energie-inname per dag vergeleken met verbruikte energie, in kilocalorieën',
+    'still logging': 'wordt nog gelogd',
+    Burned: 'Verbruikt',
+    '· active': '· actief',
+    '· resting': '· in rust',
+    Balance: 'Balans',
+    "Today's burn is only the hours elapsed so far, so it isn't paired.":
+      'Het verbruik van vandaag telt alleen de uren tot nu toe, dus het wordt niet vergeleken.',
+    'Resting energy never synced for this day, so there is no total to compare against.':
+      'De rustenergie van deze dag is nooit gesynchroniseerd, dus er is geen totaal om mee te vergelijken.',
+    'No energy data for this day.': 'Geen energiegegevens voor deze dag.',
+    'Self-reported intake under-reports and resting burn is an estimate, and both errors push the gap the same way — read the direction, not the number. Today is left out: its burn is only the hours elapsed so far.':
+      'Wat je zelf aan eten logt valt meestal te laag uit en het verbruik in rust is een schatting, en beide fouten duwen het verschil dezelfde kant op — kijk naar de richting, niet naar het getal. Vandaag telt niet mee: het verbruik telt alleen de uren tot nu toe.',
+    "Showing intake only — resting energy hasn't synced for these days, and active energy alone is about a third of the real total, so pairing against it would invent a deficit.":
+      'Alleen de inname wordt getoond — de rustenergie van deze dagen is niet gesynchroniseerd, en actieve energie alleen is ongeveer een derde van het echte totaal, dus een vergelijking daarmee zou een tekort verzinnen.',
+    'Dimmed days were still being logged.': 'Gedimde dagen werden nog gelogd.',
+    'Protein per kg · weekly': 'Eiwit per kg · per week',
+    'Average protein intake per kilogram of bodyweight, by week':
+      'Gemiddelde eiwitinname per kilogram lichaamsgewicht, per week',
+    '· per day': '· per dag',
+    '· weight': '· gewicht',
+    '{logged} of {total} days logged — a sample, not a summary':
+      '{logged} van {total} dagen gelogd — een steekproef, geen samenvatting',
+    '{logged} of {total} days logged': '{logged} van {total} dagen gelogd',
+    'Shaded band = {low}–{high} g/kg, the usual range for an athlete in training':
+      'Gearceerde band = {low}–{high} g/kg, het gebruikelijke bereik voor een sporter in training',
+    'Week by week': 'Week voor week',
+    'most recent {shown} of {n} weeks': 'laatste {shown} van {n} weken',
+    'intake · burn · body · load': 'inname · verbruik · lichaam · belasting',
+    'Weekly nutrition, energy balance, body weight and training load':
+      'Voeding, energiebalans, lichaamsgewicht en trainingsbelasting per week',
+    Logged: 'Gelogd',
+    In: 'In', // the same in Dutch
+    Out: 'Uit',
+    'C / P / F': 'K / E / V',
+    Training: 'Training', // the same in Dutch
+    'No day this week has both active and resting energy':
+      'Geen enkele dag deze week heeft zowel actieve als rustenergie',
+    'No day this week has both a complete intake and a complete burn':
+      'Geen enkele dag deze week heeft zowel een volledige inname als een volledig verbruik',
+    'Averages are per logged day; a low "Logged" count means the week is a sample, not a summary. Self-reported intake usually under-reports — read the trend, not the absolute total. "Out" is active + resting energy, which already includes workout burn.':
+      'Gemiddelden zijn per gelogde dag; een laag aantal bij "Gelogd" betekent dat de week een steekproef is, geen samenvatting. Wat je zelf aan eten logt valt meestal te laag uit — kijk naar de trend, niet naar het absolute totaal. "Uit" is actieve + rustenergie, waar het verbruik van trainingen al in zit.',
+    Nutrition: 'Voeding',
+    'No nutrition data in this range': 'Geen voedingsgegevens in deze periode',
+    'Dietary energy and macros sync from HealthKit via the iOS app, written there by whichever food-logging app you use. Nothing has arrived for these dates yet.':
+      "Energie uit voeding en macro's komen via de iOS-app uit HealthKit, waar de app waarmee je je eten logt ze neerzet. Voor deze dagen is nog niets binnengekomen.",
+
+    // screens/Welcome.tsx
+    Welcome: 'Welkom',
+    'getting set up': 'aan de slag',
+    'Welcome, {name}': 'Welkom, {name}',
+    'Your account is ready. Your training gets here through the iPhone app, and an AI coach can plan with you once it is connected. Each step can also be done later, under Settings.':
+      'Je account is klaar. Je trainingen komen hier binnen via de iPhone-app, en een AI-coach kan met je meeplannen zodra hij verbonden is. Elke stap kun je ook later doen, onder Instellingen.',
+    '1 · Get the app': '1 · De app downloaden',
+    'Loopback for iPhone': 'Loopback voor iPhone',
+    'sends your workouts and health data here, and puts planned runs on your Apple Watch':
+      'stuurt je trainingen en gezondheidsgegevens hierheen, en zet geplande runs op je Apple Watch',
+    'Get the app': 'App downloaden',
+    '2 · Connect your phone': '2 · Je telefoon verbinden',
+    '3 · Connect your coach': '3 · Je coach verbinden',
+    'Go to your dashboard': 'Naar je dashboard',
+
+    // screens/Join.tsx, lib/invite.ts
+    'Pick a username.': 'Kies een gebruikersnaam.',
+    'A username is at most 32 characters.': 'Een gebruikersnaam is maximaal 32 tekens lang.',
+    'Use letters, digits, dots, hyphens or underscores, without spaces.':
+      'Gebruik letters, cijfers, punten, streepjes of underscores, zonder spaties.',
+    'The password needs at least {n} characters': 'Het wachtwoord moet minstens {n} tekens lang zijn',
+    'The two passwords do not match': 'De twee wachtwoorden komen niet overeen',
+    'That did not work — is the server reachable?': 'Dat lukte niet — is de server bereikbaar?',
+    'This invitation cannot be used': 'Deze uitnodiging kan niet worden gebruikt',
+    'The link is incomplete: open it again from the message it came in.':
+      'De link is niet compleet: open hem opnieuw vanuit het bericht waarin hij kwam.',
+    'This invitation is no longer valid: it was used, withdrawn, or has expired.':
+      'Deze uitnodiging is niet meer geldig: ze is gebruikt, ingetrokken of verlopen.',
+    'If you already made your account, it is a click away. Otherwise ask whoever invited you for a new link.':
+      'Heb je je account al gemaakt, dan ben je met één klik binnen. Vraag anders degene die je uitnodigde om een nieuwe link.',
+    'If you already made your account, sign in. Otherwise ask whoever invited you for a new link.':
+      'Heb je je account al gemaakt, log dan in. Vraag anders degene die je uitnodigde om een nieuwe link.',
+    'Open the dashboard': 'Dashboard openen',
+    'The invitation could not be checked': 'De uitnodiging kon niet worden gecontroleerd',
+    'Too many attempts from this address. Wait a minute, then try again.':
+      'Te veel pogingen vanaf dit adres. Wacht een minuut en probeer het dan opnieuw.',
+    'The server did not answer. Check your connection, then try again.':
+      'De server gaf geen antwoord. Controleer je verbinding en probeer het dan opnieuw.',
+    'Try again': 'Opnieuw proberen',
+    'Checking your invitation…': 'Je uitnodiging controleren…',
+    '{name} invited you to Loopback': '{name} heeft je uitgenodigd voor Loopback',
+    'Pick a username and a password. They are yours: {name} does not see the password.':
+      'Kies een gebruikersnaam en een wachtwoord. Ze zijn van jou: {name} ziet het wachtwoord niet.',
+    'This browser is signed in as <b>{username}</b>. Making this account signs it in as the new one instead.':
+      'Deze browser is ingelogd als <b>{username}</b>. Maak je dit account aan, dan wordt de browser in plaats daarvan met het nieuwe account ingelogd.',
+    'Your name': 'Je naam',
+    'Password (at least {n} characters)': 'Wachtwoord (minstens {n} tekens)',
+    'Making your account…': 'Je account aanmaken…',
+    'Make my account': 'Mijn account aanmaken',
+    'This invitation works once, until {date}': 'Deze uitnodiging werkt één keer, tot {date}',
+
+    // screens/OAuthConsent.tsx
+    'This request is no longer open': 'Dit verzoek staat niet meer open',
+    'It has expired or was already answered. Go back to your assistant and connect again.':
+      'Het is verlopen of al beantwoord. Ga terug naar je assistent en verbind opnieuw.',
+    'Could not load the request. Is the server reachable?':
+      'Het verzoek kon niet worden geladen. Is de server bereikbaar?',
+    'Sign in as the athlete': 'Inloggen als de sporter',
+    'You are signed in as <b>{username}</b>, an admin account. Admins manage members and have no training data, so there is nothing here for {name} to read.':
+      'Je bent ingelogd als <b>{username}</b>, een admin account. Admins beheren leden en hebben geen trainingsgegevens, dus er is hier niets voor {name} om te lezen.',
+    'Sign out and switch account': 'Uitloggen en van account wisselen',
+    'Connect {name} to your coach?': '{name} met je coach verbinden?',
+    '<b>{name}</b> is asking to act as your coach, as <b>{user}</b>.':
+      '<b>{name}</b> vraagt om namens <b>{user}</b> als je coach op te treden.',
+    'Read your workouts, plans and notes, and the health data you share with your coach in the app':
+      "Je trainingen, schema's en notities lezen, en de gezondheidsgegevens die je in de app met je coach deelt",
+    'Create and change plans, workouts for your watch and notes':
+      "Schema's, trainingen voor je horloge en notities maken en wijzigen",
+    'It cannot change your password, your tokens or what you share with your coach':
+      'Hij kan je wachtwoord, je tokens en wat je met je coach deelt niet wijzigen',
+    'Loopback does not know <b>{host}</b> (it calls itself “{name}”). Continue only if this is the app you are setting up.':
+      'Loopback kent <b>{host}</b> niet (de app noemt zichzelf “{name}”). Ga alleen verder als dit de app is die je aan het instellen bent.',
+    'Loopback does not know <b>{host}</b>. Continue only if this is the app you are setting up.':
+      'Loopback kent <b>{host}</b> niet. Ga alleen verder als dit de app is die je aan het instellen bent.',
+    'Allow this only if you started it yourself a moment ago. You will be sent back to <b>an app on this computer</b>, and can disconnect it at any time under Settings.':
+      'Sta dit alleen toe als je het zelf net hebt gestart. Je gaat daarna terug naar <b>een app op deze computer</b>, en je kunt de verbinding altijd verbreken onder Instellingen.',
+    'Allow this only if you started it yourself a moment ago. You will be sent back to <b>{host}</b>, and can disconnect it at any time under Settings.':
+      'Sta dit alleen toe als je het zelf net hebt gestart. Je gaat daarna terug naar <b>{host}</b>, en je kunt de verbinding altijd verbreken onder Instellingen.',
+    'Something went wrong. Try again.': 'Er ging iets mis. Probeer het opnieuw.',
+    'This app asked to be answered at an address Loopback will not open. Nothing was sent.':
+      'Deze app wilde antwoord krijgen op een adres dat Loopback niet opent. Er is niets verstuurd.',
+    'Returning…': 'Teruggaan…',
+    Allow: 'Toestaan',
+    '{name} never sees your password': '{name} ziet je wachtwoord nooit',
+
+    // components/ConnectPhoneModal.tsx, lib/phonePairing.ts
+    '{device} is connected': '{device} is verbonden',
+    'Your phone is connected': 'Je telefoon is verbonden',
+    'It is signed in as you and listed under Devices & tokens, where you can remove it again.':
+      'Hij is met jouw account ingelogd en staat onder Apparaten en tokens, waar je hem weer kunt verwijderen.',
+    'Connect the phone app': 'De app op je telefoon verbinden',
+    'Open Loopback on your iPhone, tap <b>Scan QR code</b> on the sign-in screen and point it at this code. It signs the phone in as <b>{name}</b>, with no address or password to type.':
+      'Open Loopback op je iPhone, tik op <b>Scan QR-code</b> op het inlogscherm en richt de camera op deze code. De telefoon wordt dan ingelogd als <b>{name}</b>, zonder adres of wachtwoord om te typen.',
+    'Open in Loopback on this phone': 'In Loopback openen op deze telefoon',
+    'Making a code…': 'Code maken…',
+    'This code has expired.': 'Deze code is verlopen.',
+    'New code': 'Nieuwe code',
+    'No code could be made.': 'Er kon geen code worden gemaakt.',
+    'Enter an address below to show the code.': 'Vul hieronder een adres in om de code te tonen.',
+    'Works once · expires in {time}': 'Werkt één keer · verloopt over {time}',
+    'Server address for the phone': 'Serveradres voor de telefoon',
+    Close: 'Sluiten',
+    'Enter the address the phone should connect to.': 'Vul het adres in waarmee de telefoon moet verbinden.',
+    'Enter the address their device should connect to.': 'Vul het adres in waarmee hun apparaat moet verbinden.',
+    'Enter the full address, starting with http:// or https://.':
+      'Vul het volledige adres in, beginnend met http:// of https://.',
+    'This address only works on this computer. Enter the one the phone can reach: the server’s name or IP address on your network, with the same port.':
+      'Dit adres werkt alleen op deze computer. Vul er een in dat de telefoon kan bereiken: de naam of het IP-adres van de server in je netwerk, met dezelfde poort.',
+    'This address only works on this computer. Enter the one their device can reach: the server’s name or IP address on your network, with the same port.':
+      'Dit adres werkt alleen op deze computer. Vul er een in dat hun apparaat kan bereiken: de naam of het IP-adres van de server in je netwerk, met dezelfde poort.',
+
+    // components/ConnectCoachModal.tsx, lib/coachSetup.ts
+    'Preparing…': 'Voorbereiden…',
+    Download: 'Downloaden',
+    'Connect your coach': 'Je coach verbinden',
+    'Let an AI assistant read your training data and plan with you. Pick the app you use.':
+      'Laat een AI-assistent je trainingsgegevens lezen en met je meeplannen. Kies de app die je gebruikt.',
+    'To sign in, Claude sends you to <code>{host}</code> on port {port}, which is not the address this dashboard is open at. The device you approve on has to be able to reach it.':
+      'Om in te loggen stuurt Claude je naar <code>{host}</code> op poort {port}, en dat is niet het adres waarop dit dashboard open staat. Het apparaat waarop je toestemming geeft, moet dat adres kunnen bereiken.',
+    'This one can.': 'Dit apparaat kan dat.',
+    'This one got no answer from it just now. Ask whoever runs the server to give this device access to that address first: on Tailscale, a rule for that address and port.':
+      'Dit apparaat kreeg daar zojuist geen antwoord van. Vraag eerst aan wie de server beheert om dit apparaat toegang te geven tot dat adres: bij Tailscale een regel voor dat adres en die poort.',
+    'This one got no answer from it just now. Ask whoever runs the server to give this device access to that address first.':
+      'Dit apparaat kreeg daar zojuist geen antwoord van. Vraag eerst aan wie de server beheert om dit apparaat toegang te geven tot dat adres.',
+    'This contains your token. It is shown <b>only this once</b>; revoke it under Devices & tokens if it leaks. To set up another app, close this and connect again: each app gets its own token.':
+      'Hierin staat je token. Je ziet hem <b>alleen deze ene keer</b>; trek hem in onder Apparaten en tokens als hij uitlekt. Wil je nog een app instellen, sluit dit dan en verbind opnieuw: elke app krijgt een eigen token.',
+    'This is your token. It is shown <b>only this once</b>; revoke it under Devices & tokens if it leaks. To set up another app, close this and connect again: each app gets its own token.':
+      'Dit is je token. Je ziet hem <b>alleen deze ene keer</b>; trek hem in onder Apparaten en tokens als hij uitlekt. Wil je nog een app instellen, sluit dit dan en verbind opnieuw: elke app krijgt een eigen token.',
+    'Nothing to copy but the address: once you approve, the connection appears under Devices & tokens, where you can remove it.':
+      'Je hoeft alleen het adres te kopiëren: zodra je toestemming geeft, verschijnt de verbinding onder Apparaten en tokens, waar je die kunt verwijderen.',
+    'Copy address': 'Adres kopiëren',
+    Copy: 'Kopiëren',
+    'Copy config': 'Configuratie kopiëren',
+    'This creates a token named <b>{name}</b> and shows the setup for it. The token works for the coach only: it cannot manage your account or your other tokens. The coach connects to <code>{url}</code>, so the app has to be able to reach this address.':
+      'Hiermee maak je een token met de naam <b>{name}</b> en zie je de setup ervoor. De token werkt alleen voor de coach: hij kan je account en je andere tokens niet beheren. De coach verbindt met <code>{url}</code>, dus de app moet dit adres kunnen bereiken.',
+    'Create token & show setup': 'Token genereren en setup tonen',
+    'Select the text to copy': 'Selecteer de tekst om te kopiëren',
+    'Claude (web, phone, desktop)': 'Claude (web, telefoon, desktop)',
+    'Download the extension and open the file. Claude Desktop shows it with an Install button.':
+      'Download de extensie en open het bestand. Claude Desktop toont hem met een knop Install.',
+    'Install it. When it asks for settings, the server address is already filled in: paste the token below into Token.':
+      'Installeer hem. Vraagt hij om instellingen, dan is het serveradres al ingevuld: plak de token hieronder bij Token.',
+    'Start a new chat and ask “What did I run this week?”':
+      'Begin een nieuwe chat en vraag “Wat heb ik deze week gelopen?”',
+    'Claude Desktop warns that an extension can access your computer, and lists the developer as unknown. That is expected for an extension installed from a file. This one reads no files: it only passes messages between Claude Desktop and this server.':
+      'Claude Desktop waarschuwt dat een extensie toegang heeft tot je computer, en noemt de ontwikkelaar onbekend. Dat is normaal voor een extensie die je uit een bestand installeert. Deze leest geen bestanden: hij geeft alleen berichten door tussen Claude Desktop en deze server.',
+    'Click “Open in Claude”. Claude shows its “Add custom connector” form with the name and the address below filled in: add it.':
+      'Klik op “In Claude openen”. Claude toont zijn formulier “Add custom connector” met de naam en het adres hieronder al ingevuld: voeg hem toe.',
+    'If the form does not open, do it by hand: in Claude, Settings → Connectors → “Add custom connector”, and paste the address below.':
+      'Opent het formulier niet, doe het dan met de hand: in Claude, Settings → Connectors → “Add custom connector”, en plak het adres hieronder.',
+    'Click Connect. Claude sends you to this server to sign in and approve, then back.':
+      'Klik op Connect. Claude stuurt je naar deze server om in te loggen en toestemming te geven, en daarna weer terug.',
+    'That is all: the coach is now in Claude on the web, in the phone apps and in Claude Desktop.':
+      'Dat is alles: de coach zit nu in Claude op het web, in de apps voor je telefoon en in Claude Desktop.',
+    'Open in Claude': 'In Claude openen',
+    'Claude connects from Anthropic’s servers, so this works only when the address below can be reached from the internet. For a server that is only on your home network or tailnet, pick Claude Desktop, which connects through an extension instead.':
+      'Claude verbindt vanaf de servers van Anthropic, dus dit werkt alleen als het adres hieronder vanaf internet bereikbaar is. Voor een server die alleen in je thuisnetwerk of tailnet staat, kies je Claude Desktop, dat via een extensie verbindt.',
+    'Run this in a terminal.': 'Voer dit uit in een terminal.',
+    'If it says "training" already exists, run "claude mcp remove training --scope user" and try again.':
+      'Staat er dat "training" al bestaat, voer dan "claude mcp remove training --scope user" uit en probeer het opnieuw.',
+    'Start Claude Code in any folder and ask “What did I run this week?”':
+      'Start Claude Code in een willekeurige map en vraag “Wat heb ik deze week gelopen?”',
+    'Open ~/.cursor/mcp.json (create it if it doesn’t exist).':
+      'Open ~/.cursor/mcp.json (maak het bestand aan als het nog niet bestaat).',
+    'Paste the block below. If the file already has "mcpServers", add only the "training" entry inside it.':
+      'Plak het blok hieronder. Staat er in het bestand al "mcpServers", voeg dan alleen het onderdeel "training" daarbinnen toe.',
+    'Restart Cursor.': 'Herstart Cursor.',
+    'Create .vscode/mcp.json in your workspace and paste the block below.':
+      'Maak .vscode/mcp.json aan in je workspace en plak het blok hieronder.',
+    'VS Code asks for the token the first time the server starts. Paste the token shown underneath.':
+      'VS Code vraagt om de token zodra de server voor het eerst start. Plak de token die eronder staat.',
+    'Add a streamable-HTTP MCP server in your client with this address and header.':
+      'Voeg in je client een streamable-HTTP MCP-server toe met dit adres en deze header.',
+    'Clients that run in the cloud can’t reach a server that is only on your private network.':
+      'Clients die in de cloud draaien, kunnen een server die alleen in je privénetwerk staat niet bereiken.',
+
+    // components/InviteModal.tsx, lib/reach.ts
+    'Invite someone': 'Iemand uitnodigen',
+    'You get a link to send them. They pick their own username and password, and are then shown how to connect their phone and their coach. You never see their password.':
+      'Je krijgt een link om door te sturen. De ander kiest zelf een gebruikersnaam en wachtwoord, en ziet daarna hoe je een telefoon en een coach verbindt. Jij ziet dat wachtwoord nooit.',
+    'Who is it for? (optional)': 'Voor wie is het? (optioneel)',
+    'Greets them by name, and tells your invitations apart while they wait.':
+      'Zo wordt die persoon met naam begroet, en houd je je uitnodigingen uit elkaar zolang ze openstaan.',
+    'Making the link…': 'Link maken…',
+    'Make the link': 'Link maken',
+    'Invitation for {name}': 'Uitnodiging voor {name}',
+    'Invitation link': 'Uitnodigingslink',
+    'Send them this link, or let them scan the code with their phone’s camera. It opens a page where they pick a username and a password.':
+      'Stuur deze link door, of laat de ander de code scannen met de camera van de telefoon. De link opent een pagina waar die een gebruikersnaam en een wachtwoord kiest.',
+    'This is a Tailscale address. Before the link opens for them, they need:':
+      'Dit is een Tailscale-adres. Voordat de link bij de ander opent, heeft die nodig:',
+    'This is a private address. Before the link opens for them, they need:':
+      'Dit is een privéadres. Voordat de link bij de ander opent, heeft die nodig:',
+    'Their part of this, written for them:': 'Wat de ander zelf moet doen, voor hen uitgeschreven:',
+    'Could not copy': 'Kopiëren mislukt',
+    'Copy the link with instructions': 'Link met instructies kopiëren',
+    'Enter an address below to show the link to send.':
+      'Vul hieronder een adres in om de link te tonen die je verstuurt.',
+    'Works once · good until {date}': 'Werkt één keer · geldig tot {date}',
+    'Copy link': 'Link kopiëren',
+    'Loopback invitation': 'Uitnodiging voor Loopback',
+    'Share…': 'Delen…',
+    'Server address in the link': 'Serveradres in de link',
+    'The link opens this dashboard, so their device has to be able to reach this address. What that takes is listed above.':
+      'De link opent dit dashboard, dus het apparaat van de ander moet dit adres kunnen bereiken. Wat daarvoor nodig is, staat hierboven.',
+    'The link opens this dashboard, so their device has to be able to reach this address. A public address asks nothing more of them. One that only works on your network or VPN needs their device on it.':
+      'De link opent dit dashboard, dus het apparaat van de ander moet dit adres kunnen bereiken. Voor een openbaar adres hoeft die verder niets te doen. Werkt het adres alleen in je netwerk of VPN, dan moet hun apparaat daarop zitten.',
+    'The link is shown <b>only now</b>. If it gets lost, withdraw the invitation under Waiting invitations and make a new one. Making your own athlete account? <a>Open the link in this browser</a>.':
+      'Je ziet de link <b>alleen nu</b>. Raakt hij kwijt, trek de uitnodiging dan in onder Openstaande uitnodigingen en maak een nieuwe. Maak je je eigen sportersaccount aan? <a>Open de link in deze browser</a>.',
+    'Their device on the server’s network, or on a VPN that leads to it.':
+      'Hun apparaat in het netwerk van de server, of op een VPN die daar uitkomt.',
+    'At home that is your own network. Over a VPN (WireGuard, ZeroTier and the like) it is that VPN set up on each of their devices and switched on, and let through to {host} on port {port}. Anywhere else the link does not open, and their phone cannot reach the server.':
+      'Thuis is dat je eigen netwerk. Via een VPN (WireGuard, ZeroTier en dergelijke) is dat die VPN, ingesteld en aangezet op elk van hun apparaten, met doorgang naar {host} op poort {port}. Overal elders opent de link niet, en kan hun telefoon de server niet bereiken.',
+    'Tailscale on every device they will use.': 'Tailscale op elk apparaat dat de ander gaat gebruiken.',
+    'The phone the app runs on, and whatever opens this link: installed, signed in and switched on.':
+      'De telefoon waarop de app draait, en het apparaat dat deze link opent: geïnstalleerd, ingelogd en aangezet.',
+    'A place on your tailnet.': 'Een plek op je tailnet.',
+    'Invite them on the Users page of the Tailscale admin console, or share the server’s device with them on the Machines page.':
+      'Nodig de ander uit op de pagina Users van de admin console van Tailscale, of deel het apparaat van de server met hen op de pagina Machines.',
+    'Access to {host} on port {port}.': 'Toegang tot {host} op poort {port}.',
+    'A tailnet starts out letting every device reach every other. If yours has rules of its own (Access controls in the admin console), add one for them: being on the tailnet is then not enough.':
+      'Een tailnet laat in het begin elk apparaat elk ander bereiken. Heeft het jouwe eigen regels (Access controls in de admin console), voeg er dan een voor hen toe: op het tailnet zitten is dan niet genoeg.',
+    'The same access to {host} on port {port}.': 'Dezelfde toegang tot {host} op poort {port}.',
+    'An AI coach sends them to that address to sign in and approve it.':
+      'Een AI-coach stuurt de ander naar dat adres om in te loggen en toestemming te geven.',
+    'This is a Tailscale address, so the phone needs Tailscale installed, signed in and switched on. If the app still cannot connect, whoever runs the tailnet has to allow the phone to reach {host} on port {port}.':
+      'Dit is een Tailscale-adres, dus op de telefoon moet Tailscale geïnstalleerd, ingelogd en aangezet zijn. Kan de app dan nog steeds niet verbinden, dan moet wie het tailnet beheert de telefoon toegang geven tot {host} op poort {port}.',
+    'This is a private address, so the phone connects only while it is on the server’s network, or on a VPN that leads to it.':
+      'Dit is een privéadres, dus de telefoon verbindt alleen zolang hij in het netwerk van de server zit, of op een VPN die daar uitkomt.',
+    'The phone connects to this address, so it has to be able to reach it. A public address works from anywhere. One that only works on your network or VPN needs the phone on it.':
+      'De telefoon verbindt met dit adres, dus hij moet het kunnen bereiken. Een openbaar adres werkt overal. Werkt het adres alleen in je netwerk of VPN, dan moet de telefoon daarop zitten.',
+    'You are invited to Loopback, a training log on a private server.':
+      'Je bent uitgenodigd voor Loopback, een trainingslogboek op een privéserver.',
+    'The server is on a Tailscale network, so the link only opens once you are on it:':
+      'De server staat in een Tailscale-netwerk, dus de link opent pas als jij daar ook op zit:',
+    '1. Install Tailscale on your phone, and on your computer if you will use that too.':
+      '1. Installeer Tailscale op je telefoon, en op je computer als je die ook gebruikt.',
+    '2. Sign in to Tailscale with the account that was invited to the network.':
+      '2. Log in bij Tailscale met het account dat voor het netwerk is uitgenodigd.',
+    '3. Switch Tailscale on.': '3. Zet Tailscale aan.',
+    'The server is on a private network, so the link only opens while your device is on it: the same Wi-Fi as the server, or the VPN you were set up with, switched on.':
+      'De server staat in een privénetwerk, dus de link opent alleen zolang je apparaat daarop zit: hetzelfde wifi als de server, of de VPN die voor je is ingesteld, aangezet.',
+    'The link works once, until {date}. Open it and pick a username and a password:':
+      'De link werkt één keer, tot {date}. Open hem en kies een gebruikersnaam en een wachtwoord:',
+
+    // screens/Users.tsx
+    'Create an account by hand': 'Een account met de hand aanmaken',
+    'You choose the username and the password and pass them on. An invitation lets someone choose their own; this is for another admin, or an account nobody will open a link for.':
+      'Jij kiest de gebruikersnaam en het wachtwoord en geeft ze door. Met een uitnodiging kiest iemand die zelf; dit is voor een andere admin, of voor een account waarvoor niemand een link zal openen.',
+    'Display name': 'Weergavenaam',
+    Role: 'Rol',
+    'Password (min {n} characters)': 'Wachtwoord (min. {n} tekens)',
+    'Create account': 'Account aanmaken',
+    'Reset password': 'Wachtwoord resetten',
+    'Set a new password for <b>{name}</b>. Their devices stay logged in — only the password changes.':
+      'Stel een nieuw wachtwoord in voor <b>{name}</b>. Hun apparaten blijven ingelogd — alleen het wachtwoord verandert.',
+    'Set password': 'Wachtwoord instellen',
+    'No tokens — no device is logged in for this account.':
+      'Geen tokens — er is geen apparaat ingelogd op dit account.',
+    'Revoke “{name}” for {user}?': '“{name}” van {user} intrekken?',
+    'The device using this token stops authenticating immediately. They can log in again on that device to re-add it.':
+      'Het apparaat met deze token wordt meteen afgemeld. Door op dat apparaat opnieuw in te loggen, voegen ze het weer toe.',
+    'sync {workout} · health {health}': 'sync {workout} · gezondheid {health}',
+    recovery: 'herstel',
+    body: 'lichaam',
+    activity: 'activiteit',
+    nutrition: 'voeding',
+    'training only': 'alleen training',
+    'shares {list}': 'deelt {list}',
+    'shares {list} · not reported': 'deelt {list} · niet gemeld',
+    'Waiting invitations': 'Openstaande uitnodigingen',
+    'For {name}': 'Voor {name}',
+    Invitation: 'Uitnodiging',
+    'made by {name} {when} · not used yet · good until {date}':
+      'gemaakt door {name} {when} · nog niet gebruikt · geldig tot {date}',
+    Withdraw: 'Intrekken',
+    'Withdraw the invitation for {name}?': 'De uitnodiging voor {name} intrekken?',
+    'Withdraw this invitation?': 'Deze uitnodiging intrekken?',
+    'Its link stops working at once. Whoever still opens it is told the invitation is no longer valid.':
+      'De link werkt meteen niet meer. Wie hem toch nog opent, krijgt te zien dat de uitnodiging niet meer geldig is.',
+    'The account is removed, and invitation links this admin made that are still waiting stop working.':
+      'Het account wordt verwijderd, en uitnodigingslinks die deze admin maakte en die nog openstaan, werken niet meer.',
+    'The account is removed with anything stored for it. It holds no workouts.':
+      'Het account wordt verwijderd met alles wat ervoor is opgeslagen. Er staan geen trainingen in.',
+    'User management': 'Gebruikersbeheer',
+    'household accounts': 'accounts van het huishouden',
+    'Household members': 'Leden van het huishouden',
+    'Create by hand': 'Met de hand aanmaken',
+    'Loading members…': 'Leden laden…',
+    Tokens: 'Tokens', // kept in English
+    'Last seen': 'Laatst gezien',
+    Status: 'Status', // the same in Dutch
+    Actions: 'Acties',
+    You: 'Jij',
+    "Show this member's tokens": 'Tokens van dit lid tonen',
+    Active: 'Actief',
+    Off: 'Inactief',
+    'This account can be looked at and not changed': 'Met dit account kun je alleen kijken, niets wijzigen',
+    Deactivate: 'Deactiveren',
+    Reactivate: 'Heractiveren',
+    'Deactivating a member revokes all their tokens — their devices stop authenticating immediately. A deactivated account keeps its data and can be reactivated, or deleted for good. Nobody can register on their own: an account is made here, or by someone you gave an invitation link.':
+      'Als je een lid deactiveert, worden al hun tokens ingetrokken — hun apparaten worden meteen afgemeld. Een gedeactiveerd account houdt zijn gegevens en kan weer worden geactiveerd, of voorgoed worden verwijderd. Niemand kan zichzelf registreren: een account wordt hier gemaakt, of door iemand aan wie je een uitnodigingslink gaf.',
+    'Delete {name} for good?': '{name} voorgoed verwijderen?',
+    'This cannot be undone. The username <b>{username}</b> becomes free for a new account. Backups made before now still hold the account until they are replaced by newer ones.':
+      'Dit kan niet ongedaan worden gemaakt. De gebruikersnaam <b>{username}</b> komt vrij voor een nieuw account. Backups van vóór nu bevatten het account nog, tot ze door nieuwere worden vervangen.',
+    'Delete for good': 'Voorgoed verwijderen',
+    'Deactivate {name}?': '{name} deactiveren?',
+    'All their tokens are revoked — every device stops authenticating immediately. Their data is kept and the account can be reactivated later, or deleted for good.':
+      'Al hun tokens worden ingetrokken — elk apparaat wordt meteen afgemeld. Hun gegevens blijven bewaard en het account kan later weer worden geactiveerd, of voorgoed worden verwijderd.',
+
+    // screens/System.tsx
+    unknown: 'onbekend',
+    admin: 'admin', // kept in English
+    '{who} connected a phone with a QR code ({device})': '{who} verbond een telefoon met een QR-code ({device})',
+    '{who} connected a phone with a QR code': '{who} verbond een telefoon met een QR-code',
+    '{who} signed in ({device})': '{who} logde in ({device})',
+    '{who} signed in': '{who} logde in',
+    'A QR code for the phone app was refused (expired, used or unknown)':
+      'Een QR-code voor de app op de telefoon is geweigerd (verlopen, gebruikt of onbekend)',
+    'Failed login for “{who}”': 'Mislukte inlogpoging voor “{who}”',
+    'Login rate limit tripped': 'Limiet voor inlogpogingen bereikt',
+    'Phone QR code rate limit tripped': 'Limiet voor QR-codes voor de telefoon bereikt',
+    'Invitation link rate limit tripped': 'Limiet voor uitnodigingslinks bereikt',
+    'Assistant sign-in rate limit tripped': 'Limiet voor inloggen door een assistent bereikt',
+    'Sign-in rate limit tripped': 'Limiet voor inloggen bereikt',
+    '{who} changed their password': '{who} wijzigde het eigen wachtwoord',
+    "{actor} reset {who}'s password": '{actor} resette het wachtwoord van {who}',
+    '{who} created token “{name}”': '{who} genereerde token “{name}”',
+    '{who} created token': '{who} genereerde een token',
+    "{actor} revoked {who}'s token “{name}”": '{actor} trok token “{name}” van {who} in',
+    "{actor} revoked {who}'s token": '{actor} trok een token van {who} in',
+    '{who} revoked token “{name}”': '{who} trok token “{name}” in',
+    '{who} revoked token': '{who} trok een token in',
+    '{who} joined with an invitation from {actor}': '{who} kwam erbij via een uitnodiging van {actor}',
+    '{actor} created account {who} (admin)': '{actor} maakte account {who} aan (admin)',
+    '{actor} created account {who}': '{actor} maakte account {who} aan',
+    '{actor} made an invitation link for {name}': '{actor} maakte een uitnodigingslink voor {name}',
+    '{actor} made an invitation link': '{actor} maakte een uitnodigingslink',
+    '{actor} withdrew an invitation for {name}': '{actor} trok een uitnodiging voor {name} in',
+    '{actor} withdrew an invitation': '{actor} trok een uitnodiging in',
+    'An invitation link was refused (used, withdrawn, expired or unknown)':
+      'Een uitnodigingslink is geweigerd (gebruikt, ingetrokken, verlopen of onbekend)',
+    '{actor} deactivated {who}': '{actor} deactiveerde {who}',
+    '{actor} reactivated {who}': '{actor} heractiveerde {who}',
+    '{actor} deleted account {who} (admin)': '{actor} verwijderde account {who} (admin)',
+    '{actor} deleted account {who}': '{actor} verwijderde account {who}',
+    '{actor} made {who} read-only': '{actor} zette {who} op alleen kijken',
+    '{actor} let {who} make changes again': '{actor} liet {who} weer wijzigingen maken',
+    'First-run setup — admin account “{who}” created': 'Eerste setup — admin account “{who}” aangemaakt',
+    "{who}'s coach token “{name}” was refused outside the coach ({what})":
+      'Coachtoken “{name}” van {who} is buiten de coach geweigerd ({what})',
+    "{who}'s coach token “{name}” was refused outside the coach":
+      'Coachtoken “{name}” van {who} is buiten de coach geweigerd',
+    "{who}'s coach token was refused outside the coach ({what})":
+      'Een coachtoken van {who} is buiten de coach geweigerd ({what})',
+    "{who}'s coach token was refused outside the coach": 'Een coachtoken van {who} is buiten de coach geweigerd',
+    "{who}'s token “{name}” rejected — expired": 'Token “{name}” van {who} geweigerd — verlopen',
+    "{who}'s token rejected — expired": 'Token van {who} geweigerd — verlopen',
+    "{who}'s token “{name}” rejected — account inactive": 'Token “{name}” van {who} geweigerd — account inactief',
+    "{who}'s token rejected — account inactive": 'Token van {who} geweigerd — account inactief',
+    'Rejected unknown token (…{hint})': 'Onbekende token geweigerd (…{hint})',
+    'Rejected unknown token': 'Onbekende token geweigerd',
+    'backups · database · auth activity': 'backups · database · inlogactiviteit',
+    'Loading system status…': 'Systeemstatus laden…',
+    'Database backup': 'Databasebackup',
+    'none found': 'geen gevonden',
+    "no dumps in the mounted backup directory — see the README's Backups section":
+      'geen dumps in de gekoppelde backupmap — zie het onderdeel Backups in de README',
+    'Backing up…': 'Backup maken…',
+    'Back up now': 'Backup maken',
+    Database: 'Database', // the same in Dutch
+    'v{version} · migration {migration}': 'v{version} · migratie {migration}',
+    'Auth activity': 'Inlogactiviteit',
+    'Loading activity…': 'Activiteit laden…',
+    'No auth events recorded yet.': 'Nog geen inloggebeurtenissen vastgelegd.',
+    'from {ip}': 'vanaf {ip}',
+
+    // lib/api.ts
+    Unauthorized: 'Geen toegang',
+    'Request failed ({status})': 'Verzoek mislukt ({status})',
+
     // components/ui.tsx
     Conflict: 'Conflict',
     'Something went wrong': 'Er ging iets mis',
@@ -439,6 +994,9 @@ export const nl: Catalog = {
   contexts: {
     // A reason, on the queue's feedback and on a workout's page: "Anders".
     reason: { Other: 'Anders' },
+    // An app among the assistants to connect: "Andere". Upcoming plans, all
+    // notes and an unknown migration read as they do in `strings`.
+    app: { Other: 'Andere' },
   },
   plurals: {
     // components/PlanCelebration.tsx
@@ -473,7 +1031,7 @@ export const nl: Catalog = {
     },
     // screens/Workouts.tsx
     '{n} workout': { one: '{n} training', other: '{n} trainingen' },
-    // components/NutritionCards.tsx (the counted lines only, so far)
+    // components/NutritionCards.tsx
     '{total}g total per day on average over {n} logged day · most recent {shown} shown': {
       one: 'gemiddeld {total}g per dag in totaal over {n} gelogde dag · de laatste {shown} getoond',
       other: 'gemiddeld {total}g per dag in totaal over {n} gelogde dagen · de laatste {shown} getoond',
@@ -503,5 +1061,64 @@ export const nl: Catalog = {
       one: '{n} training in deze weken heeft geen inspanningsscore en telt niet mee in de belasting ({time}).',
       other: '{n} trainingen in deze weken hebben geen inspanningsscore en tellen niet mee in de belasting ({time}).',
     },
+    // components/NutritionCards.tsx
+    'Daily macronutrient grams for the last {n} logged day': {
+      one: 'Gram macronutriënten voor {n} gelogde dag',
+      other: 'Gram macronutriënten per dag voor de laatste {n} gelogde dagen',
+    },
+    '{balance} kcal/day over {n} paired day': {
+      one: '{balance} kcal/dag over {n} vergeleken dag',
+      other: '{balance} kcal/dag over {n} vergeleken dagen',
+    },
+    '{active} active + {resting} resting, over {n} day': {
+      one: '{active} actief + {resting} in rust, over {n} dag',
+      other: '{active} actief + {resting} in rust, over {n} dagen',
+    },
+    'Averaged over the {n} day with both a complete intake and a complete burn': {
+      one: 'Gemiddelde over {n} dag met zowel een volledige inname als een volledig verbruik',
+      other: 'Gemiddelde over de {n} dagen met zowel een volledige inname als een volledig verbruik',
+    },
+    // screens/Health.tsx
+    '{n} night recorded': { one: '{n} nacht vastgelegd', other: '{n} nachten vastgelegd' },
+    '{n} day recorded': { one: '{n} dag vastgelegd', other: '{n} dagen vastgelegd' },
+    '{n} day of metrics in range': { one: '{n} dag met metingen', other: '{n} dagen met metingen' },
+    // screens/Notes.tsx
+    '{n} active · what your coach remembers': {
+      one: '{n} actief · wat je coach onthoudt',
+      other: '{n} actief · wat je coach onthoudt',
+    },
+    // screens/PlanDetail.tsx
+    '{n} finding': { one: '{n} bevinding', other: '{n} bevindingen' },
+    // screens/Plans.tsx
+    '{n} active': { one: '{n} actief', other: '{n} actief' },
+    // screens/PlanDetail.tsx
+    '{n} hard': { one: '{n} zwaar', other: '{n} zwaar' },
+    '{n} critical · {total} total': { one: '{n} kritiek · {total} totaal', other: '{n} kritiek · {total} totaal' },
+    '{n} scheduled': { one: '{n} gepland', other: '{n} gepland' },
+    // screens/Notes.tsx
+    'Summary · {n} left': { one: 'Samenvatting · nog {n} teken', other: 'Samenvatting · nog {n} tekens' },
+    // screens/Plans.tsx
+    '{n} future': { one: '{n} komend', other: '{n} komende' },
+    '{n} plan': { one: '{n} schema', other: "{n} schema's" },
+    // screens/System.tsx
+    '{actor} deleted account {who} (admin) and its {count} workout': {
+      one: '{actor} verwijderde account {who} (admin) met {count} training',
+      other: '{actor} verwijderde account {who} (admin) met {count} trainingen',
+    },
+    '{actor} deleted account {who} and its {count} workout': {
+      one: '{actor} verwijderde account {who} met {count} training',
+      other: '{actor} verwijderde account {who} met {count} trainingen',
+    },
+    '{n} kept': { one: '{n} bewaard', other: '{n} bewaard' },
+    '{n} health day': { one: '{n} gezondheidsdag', other: '{n} gezondheidsdagen' },
+    '{n} user': { one: '{n} gebruiker', other: '{n} gebruikers' },
+    // screens/Users.tsx
+    'The account is removed with everything stored for it: {count} workout, health data, plans, notes, shoes and settings.':
+      {
+        one:
+          "Het account wordt verwijderd met alles wat ervoor is opgeslagen: {count} training, gezondheidsgegevens, schema's, notities, schoenen en instellingen.",
+        other:
+          "Het account wordt verwijderd met alles wat ervoor is opgeslagen: {count} trainingen, gezondheidsgegevens, schema's, notities, schoenen en instellingen.",
+      },
   },
 }
