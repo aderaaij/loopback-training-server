@@ -515,7 +515,7 @@ export const esES: Catalog = {
     '90d': '90 d',
     '1y': '1 año',
     'Recovery · resting HR + HRV': 'Recuperación · FC en reposo + VFC',
-    'RHR {n} bpm': 'FC reposo {n} ppm',
+    'RHR {n} bpm': 'FC reposo {n} bpm', // the dashboard shows bpm as a unit everywhere; "ppm" here is steps per minute
     'HRV {n} ms': 'VFC {n} ms',
     'Sleep · weekly': 'Sueño · semanal',
     '{value} avg': '{value} de media',
