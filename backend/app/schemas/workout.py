@@ -323,6 +323,31 @@ class WorkoutContextFeedback(BaseModel):
     created_at: datetime
 
 
+class StrengthAppWorkout(BaseModel):
+    """A workout the athlete's strength app wrote to Health, as that app
+    knows it (app/strength_apps.py). The coach finds the session in the app
+    by these, through the app's own connector; its start and end are the
+    workout's own."""
+
+    # The app's key ("hevy").
+    app: str
+    # The app's own id for the workout, the id its API and connector return.
+    # Null when the upload did not carry it.
+    workout_id: str | None
+    # The session's title in the app. Null when the upload did not carry it.
+    title: str | None
+
+
+class WorkoutStrengthSession(BaseModel):
+    """A planned strength session (a plan's schedule) a workout counts for."""
+
+    plan_id: uuid.UUID
+    plan_name: str
+    date: date
+    title: str
+    routine_id: str | None
+
+
 class WorkoutContextRead(BaseModel):
     workout_id: uuid.UUID
     plan_workout_id: uuid.UUID | None
@@ -339,6 +364,15 @@ class WorkoutContextRead(BaseModel):
     # It belongs to the workout, not to the session, so it is here for an
     # unplanned run too.
     analysis: WorkoutAnalysisRead | None = None
+    # Set when the athlete logs strength in an app (users.strength_app) and
+    # this workout came from that app: the app's own id and title for it.
+    # Null otherwise.
+    strength_app_workout: StrengthAppWorkout | None = None
+    # The planned strength sessions this workout counts for, by the rule the
+    # calendar applies (app/routes/schedule.py). A strength session is not a
+    # queued session, so a workout counts for it without plan_workout_id.
+    # Empty for any other workout, whatever app the athlete chose.
+    strength_sessions: list[WorkoutStrengthSession] = []
 
 
 class WorkoutSummary(BaseModel):

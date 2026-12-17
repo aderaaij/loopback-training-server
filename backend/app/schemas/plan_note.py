@@ -78,3 +78,10 @@ class PlanContext(BaseModel):
     # Set when a plan that just ended, or is about to, has no review from
     # the coach yet: which plan, and what to do about it. Empty otherwise.
     review_hint: str = ""
+    # The app the athlete logs strength training in (a key of
+    # app/strength_apps.py; null = none, or never chosen) and what the coach
+    # should do about it: where the sets and weights are, and how to find a
+    # session there. The hint is empty when no app is chosen. Here for the
+    # reason units are, so the coach needs no route of its own for it.
+    strength_app: str | None = None
+    strength_hint: str = ""

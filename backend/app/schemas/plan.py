@@ -87,9 +87,10 @@ class PlanUpdate(BaseModel):
 class ScheduleRoutineRef(BaseModel):
     """A single weekday slot in a recurring schedule.
 
-    ``routine_id`` is an opaque reference to an external routine (e.g. a Hevy
-    routine id, looked up by the LLM via the hevy-mcp); this API never resolves
-    it. Strength slots do not become Apple Watch compositions.
+    ``routine_id`` is an opaque reference to a routine in the athlete's
+    strength app (app/strength_apps.py), which the coach looks up through that
+    app's own connector; this API never resolves it. Strength slots do not
+    become Apple Watch compositions.
     """
 
     model_config = ConfigDict(populate_by_name=True)

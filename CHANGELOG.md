@@ -10,6 +10,35 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Added
+
+- **Which app you log strength in.** An athlete can say which app they log
+  strength training in, Hevy for now, or that they use none
+  (`GET`/`PUT /api/me/strength-app`). The coach is told in the plan context
+  (`strength_app`, `strength_hint`): Loopback holds a strength session's
+  time, energy and heart rate, the exercises, sets and weights are in that
+  app, to be read through its own connector in the same assistant, and
+  without one nothing is made up. Loopback never calls the app.
+- **A strength workout's context.** `GET /api/workouts/{id}/context` names
+  the planned strength sessions a strength workout counts for
+  (`strength_sessions`, by the calendar's own rule), and, for a workout from
+  the athlete's strength app, that app's id and title for it
+  (`strength_app_workout`), by which the coach finds the session there.
+
+### Changed
+
+- **The coach no longer assumes Hevy.** Its tool descriptions and playbook
+  told every coach that strength means Hevy and that routine ids come from
+  Hevy's connector. They now speak of the athlete's strength app and point at
+  the plan context for which one. On upgrade, an account that already has a
+  workout from Hevy is set to Hevy, so its coach is told what it was told
+  before; every other account starts with no app chosen.
+- The coach no longer reads a strength workout without a queued session as
+  an unplanned run, and its analysis of a workout can be about a strength
+  session too.
+
 ## [0.1.49] — 2026-12-17
 
 ### Changed
