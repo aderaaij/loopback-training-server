@@ -16,6 +16,7 @@ from app.auth_events import client_ip, record_auth_event
 from app.backup import run_scheduler
 from app.database import SessionLocal
 from app.mcp_mount import MCPDispatch, mcp_app
+from app.plan_start import start_plans_hourly
 from app.rate_limit import limiter
 from app.request_errors import request_invalid
 from app.routes import actions, admin, auth, coach, config, feedback, fuel, health, health_metrics, inventory, me, nutrition, oauth, plan_notes, plans, queue, schedule, setbacks, shoes, sleep, workouts
@@ -27,15 +28,18 @@ async def lifespan(_app: FastAPI):
     # Nightly-backup scheduler; exits on its own when backups are disabled or
     # the backup dir isn't writable (see app/backup.py).
     backup_task = asyncio.create_task(run_scheduler())
+    # Starts each block on its start date (see app/plan_start.py).
+    plan_start_task = asyncio.create_task(start_plans_hourly())
     async with AsyncExitStack() as stack:
         if mcp_app is not None:
             # The MCP's session manager only runs inside its own lifespan;
             # without this every /mcp request fails.
             await stack.enter_async_context(mcp_app.lifespan(mcp_app))
         yield
-    backup_task.cancel()
-    with suppress(asyncio.CancelledError):
-        await backup_task
+    for task in (backup_task, plan_start_task):
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
 
 
 app = FastAPI(title="Training API", version=__version__, lifespan=lifespan)

@@ -62,6 +62,15 @@ class User(Base):
     timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
     timezone_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    # The app the athlete logs strength training in, a key of
+    # app/strength_apps.py ("hevy"). NULL = none of them, or never chosen;
+    # strength_app_updated_at tells the two apart (NULL = never chosen). The
+    # coach is told about the app in the plan context, and about no app when
+    # there is none. The migration that added it set "hevy" for every account
+    # that already had a workout from Hevy.
+    strength_app: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    strength_app_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     tokens: Mapped[list["ApiToken"]] = relationship(  # noqa: F821
         "ApiToken", back_populates="user", cascade="all, delete-orphan"
     )

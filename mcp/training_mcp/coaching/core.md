@@ -190,8 +190,12 @@ An open setback comes before the plan.
    2.56 · 7:00 = 2.38). Give quality steps a pace band; leave easy runs
    **without** a pace alert (or HR-zone only) — a pace floor on easy days
    fights §3.
-7. Strength (§8) is scheduled on a strength plan, referencing Hevy
-   routines. Ask whether the athlete lifts on fixed days: if so, a weekly
+7. Strength (§8) is scheduled on a strength plan. A session can name a
+   routine in the athlete's strength app: `strength_hint` in
+   `get_plan_context` says which app that is, if any, where its routine ids
+   come from and where the sets and weights are. Loopback holds a strength
+   workout's time, energy and heart rate, not what was lifted. Ask whether
+   the athlete lifts on fixed days: if so, a weekly
    cadence (`set_strength_schedule`); if they fit it around the week,
    individual sessions (`add_strength_session`), placed after looking at the
    week's runs. `move_strength_session` and `remove_strength_session` change

@@ -1,7 +1,8 @@
 """Self-service endpoints operating on the token's own user.
 
-Data consent, the display preferences (units, week start) and the athlete's time zone. camelCase on
-the wire like the other identity-shaped routes (auth, admin), not the snake_case of the data routes.
+Data consent, the display preferences (units, week start), the athlete's time zone and the app they
+log strength training in. camelCase on the wire like the other identity-shaped routes (auth, admin),
+not the snake_case of the data routes.
 """
 
 from datetime import date, datetime
@@ -17,6 +18,7 @@ from app.auth_events import client_ip, record_auth_event
 from app.data_consent import consent_state, normalize
 from app.database import DbSession
 from app.local_day import today_for, zone
+from app.strength_apps import STRENGTH_APPS
 
 router = APIRouter()
 
@@ -89,6 +91,27 @@ class TimezoneOut(_CamelModel):
     today: date
 
 
+class StrengthAppUpdate(_CamelModel):
+    # A key of app/strength_apps.py ("hevy"), or null for none of them.
+    # Required either way: null is a choice (the athlete logs strength in no
+    # app the server lists), and a body without the key is a mistake.
+    strength_app: str | None
+
+    @field_validator("strength_app")
+    @classmethod
+    def known_app(cls, value: str | None) -> str | None:
+        if value is not None and value not in STRENGTH_APPS:
+            raise ValueError(f"not a strength app this server lists ({', '.join(sorted(STRENGTH_APPS))}), or null")
+        return value
+
+
+class StrengthAppOut(_CamelModel):
+    # null = none of the listed apps, or never chosen. updatedAt tells the
+    # two apart: null means never chosen.
+    strength_app: str | None
+    updated_at: datetime | None
+
+
 def _out(user) -> DataConsentOut:
     domains, updated_at, reported_at = consent_state(user)
     return DataConsentOut(domains=domains, updated_at=updated_at, reported_at=reported_at)
@@ -105,6 +128,7 @@ _PATHS = ("/data-consent", "/data-consent/")
 _UNITS_PATHS = ("/units", "/units/")
 _WEEK_START_PATHS = ("/week-start", "/week-start/")
 _TIMEZONE_PATHS = ("/timezone", "/timezone/")
+_STRENGTH_APP_PATHS = ("/strength-app", "/strength-app/")
 
 
 @router.get(_PATHS[0], response_model=DataConsentOut)
@@ -249,3 +273,36 @@ def put_timezone(body: TimezoneUpdate, db: DbSession, user: CurrentUser) -> Time
         db.commit()
         db.refresh(user)
     return _timezone_out(user)
+
+
+def _strength_app_out(user) -> StrengthAppOut:
+    return StrengthAppOut(strength_app=user.strength_app, updated_at=user.strength_app_updated_at)
+
+
+@router.get(_STRENGTH_APP_PATHS[0], response_model=StrengthAppOut)
+@router.get(_STRENGTH_APP_PATHS[1], response_model=StrengthAppOut, include_in_schema=False)
+def get_strength_app(user: CurrentUser) -> StrengthAppOut:
+    """The app this athlete logs strength training in (app/strength_apps.py).
+
+    For the phone and the dashboard. The coach is told through the plan
+    context (`strength_app`, `strength_hint`), the call it makes first, so
+    this pair is not open to a coach token.
+    """
+    return _strength_app_out(user)
+
+
+@router.put(_STRENGTH_APP_PATHS[0], response_model=StrengthAppOut)
+@router.put(_STRENGTH_APP_PATHS[1], response_model=StrengthAppOut, include_in_schema=False)
+def put_strength_app(body: StrengthAppUpdate, db: DbSession, user: CurrentUser) -> StrengthAppOut:
+    """Set the app, or say none of them with `strengthApp: null`.
+
+    Same contract as units: an app the server does not list is a 422, and
+    `updatedAt` moves only when the value changes. The first choice stamps
+    it, null included, which is how "chose none" differs from "never chose".
+    """
+    if user.strength_app != body.strength_app or user.strength_app_updated_at is None:
+        user.strength_app = body.strength_app
+        user.strength_app_updated_at = func.now()
+        db.commit()
+        db.refresh(user)
+    return _strength_app_out(user)

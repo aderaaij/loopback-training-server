@@ -60,7 +60,8 @@ QueueStatus = Literal["pending", "fetched", "synced", "completed", "skipped"]
 # "upcoming" is a plan built ahead of time that must not act like the current
 # one yet — the calendar, the schedule check and plan context all read only
 # active plans, so a future block left active would start competing with the
-# block actually being run. Nothing flips it on the start date; say so.
+# block actually being run. It turns active by itself on its start date
+# (backend app/plan_start.py); the tool descriptions say so.
 # "archived" is in the live data and was missing here, so filtering for it was
 # a validation error; "abandoned" has never been written by anything but is
 # kept because it is the documented way to retire a plan.
@@ -296,16 +297,19 @@ class WorkoutActionItem(BaseModel):
         return self
 
 
-# --- Recurring weekly schedule (strength / Hevy cycles on a plan) --------------
+# --- Recurring weekly schedule (strength cycles on a plan) ---------------------
 
 
 class ScheduleDaySlot(BaseModel):
-    """One weekday's session — a reference to an external routine (e.g. a Hevy routine)."""
+    """One weekday's session, which can name a routine in the athlete's strength app."""
 
     model_config = ConfigDict(extra="forbid")
 
     title: str = Field(description='Session title shown on the calendar (e.g. "Lower", "Upper Push").')
-    routineId: str | None = Field(default=None, description="Opaque routine id from hevy-mcp, or null.")
+    routineId: str | None = Field(
+        default=None,
+        description="Id of the routine in the athlete's strength app (see strength_hint in get_plan_context), or null.",
+    )
 
 
 class WeeklyDays(BaseModel):

@@ -232,6 +232,37 @@ def test_a_second_upload_that_changes_a_column_keeps_the_samples_unwritten(clien
     assert len(column_updates) == 1 and "data=" not in column_updates[0]
 
 
+def test_the_context_of_a_strength_app_workout_reads_two_keys_of_it(client_a, statements):
+    """A workout from the app the athlete logs strength in has that app's id
+    and title for it in its metadata. The context reads those two keys in the
+    database and never the column, whose heart rate samples it does not
+    return."""
+    assert client_a.put("/api/me/strength-app", json={"strengthApp": "hevy"}).status_code == 200
+    started = NOW - timedelta(hours=1)
+    body = {
+        "id": str(uuid.uuid4()),
+        "activityType": "traditionalStrength",
+        "startDate": iso(started),
+        "endDate": iso(started + timedelta(minutes=50)),
+        "source": "com.hevyapp.hevy",
+        "metadata": {
+            "HEVY_CLIENT_ID_WORKOUT_METADATA_KEY": "0A1B2C3D-0000-4000-8000-000000000002",
+            "HKWorkoutBrandName": "Upper body",
+        },
+        **samples(110.0),
+    }
+    assert client_a.post("/api/workouts", json=body).status_code == 201
+
+    statements.clear()
+    r = client_a.get(f"/api/workouts/{body['id']}/context")
+    assert r.status_code == 200, r.text
+    assert r.json()["strength_app_workout"]["title"] == "Upper body"
+
+    (query,) = reading_samples(statements)
+    assert query.count("workout.data #>>") == 2
+    assert "workout.data AS" not in query
+
+
 def test_another_athletes_workout_is_still_not_found(client_a, client_b):
     run = upload(client_a, NOW - timedelta(hours=2))["id"]
     for suffix in ("", "/splits", "/heartrate", "/context"):

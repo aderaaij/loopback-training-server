@@ -14,6 +14,7 @@ from app.models.plan_note import PlanNote
 from app.models.user import User
 from app.routes.setbacks import context_setbacks, setback_hint
 from app.schemas.plan_note import PlanContext, PlanNoteCreate, PlanNoteRead, PlanNoteUpdate
+from app.strength_apps import strength_app, strength_hint
 from app.tenancy import get_owned
 
 router = APIRouter()
@@ -142,6 +143,8 @@ def get_context(
         )
 
     setbacks = context_setbacks(db, user) if consent.allows(RECOVERY) else []
+    # A key the server no longer lists reads as no app.
+    strength = strength_app(user.strength_app)
 
     return PlanContext(
         plan=plan,
@@ -156,6 +159,8 @@ def get_context(
         setbacks=setbacks,
         setback_hint=setback_hint(setbacks),
         review_hint=_review_hint(db, user, today_for(user)),
+        strength_app=strength.key if strength is not None else None,
+        strength_hint=strength_hint(user.strength_app),
     )
 
 

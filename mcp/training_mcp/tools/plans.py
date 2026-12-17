@@ -67,7 +67,10 @@ async def create_plan(
             in the calendar and schedule checks so the new block can be
             validated before it starts. Only one plan per activity should be
             active at a time; if one is already running, the next block is
-            "upcoming" until the athlete starts it.
+            "upcoming". It starts by itself on its start date: that day it
+            becomes active once no other plan of its activity is running
+            (one whose end date has passed does not count), and at once when
+            that plan is completed. Nothing needs doing on the day.
 
     Returns:
         The created plan with its id.
@@ -106,9 +109,11 @@ async def get_plan(plan_id: str) -> dict | list:
         - progress: session counts (total/completed/skipped/remaining) —
           queued Apple Watch runs, plus scheduled strength sessions for plans
           with a recurring schedule. A strength session counts as completed
-          when a synced Hevy workout landed on its date, skipped when the
-          date passed with no match, remaining otherwise. (The runs_* field
-          names predate strength support; they count sessions of either kind.)
+          when a strength workout (`traditionalStrength`, as the athlete's
+          strength app writes it to Apple Health) landed on its date, skipped
+          when the date passed with no match, remaining otherwise. (The
+          runs_* field names predate strength support; they count sessions
+          of either kind.)
         - finishable: true when an active plan looks done (window passed, or
           every session retired with ≥1 completed and no end date still
           ahead — a plan queued a week at a time is not done each time its
@@ -150,7 +155,7 @@ async def list_plans(
             "archived" or "abandoned". Omit for every status. "upcoming" is a
             block built ahead of its start date: its sessions still show in
             the calendar and schedule checks, but it is not the plan the
-            athlete is on.
+            athlete is on. It becomes active by itself on its start date.
         activity_type: Only plans whose activity_type is exactly this string,
             as it was given to create_plan: "running", "cycling", or
             "strength" for a gym cycle. Omit for every activity. Given
@@ -180,6 +185,7 @@ async def update_plan(
     status: PlanStatus | None = None,
     description: str | None = None,
     metadata: JsonTolerant[dict[str, Any] | None] = None,
+    start_date: str | None = None,
     end_date: str | None = None,
 ) -> dict | list:
     """Update a training plan.
@@ -191,9 +197,12 @@ async def update_plan(
         plan_id: UUID of the plan.
         name: New plan name.
         status: New status — "active", "upcoming", "completed", "archived"
-            or "abandoned". Nothing promotes a plan on its start date, so
-            starting an upcoming block is an explicit
-            update_plan(status="active").
+            or "abandoned". An upcoming block starts by itself on its start
+            date, once no other plan of its activity is running (one whose
+            end date has passed does not count), so there is nothing to set
+            on the day; status="active" starts one early. Setting "upcoming"
+            on a block whose start date has come does not hold it back, it
+            starts again: move its start_date instead.
         description: Updated description.
         metadata: Replacement metadata object (replaces entire metadata, not merged).
             Week numbers in it (a phase's `weeks`, a goal's `by_week`) are
@@ -203,6 +212,8 @@ async def update_plan(
             app shows such a plan correctly, so keep the numbering the
             plan already has when you send its metadata back: do not
             renumber it unasked, and never mix the two in one plan.
+        start_date: New start date (YYYY-MM-DD). Week numbers in the
+            metadata count from it, so moving it moves the weeks.
         end_date: New end date (YYYY-MM-DD).
 
     Returns:
@@ -218,6 +229,8 @@ async def update_plan(
             updates["description"] = description
         if metadata is not None:
             updates["metadata"] = metadata
+        if start_date is not None:
+            updates["startDate"] = start_date
         if end_date is not None:
             updates["endDate"] = end_date
         return await client.update_plan(plan_id, updates)
@@ -284,11 +297,14 @@ async def set_strength_schedule(
     also combine: a weekly pattern, with `move_strength_session` or
     `remove_strength_session` for the weeks that differ.
 
-    Use this for strength / Hevy cycles: the schedule references Hevy routines
-    by id + title (get them from the hevy-mcp first). These sessions are plan
-    markers only — they are NOT pushed to the Apple Watch (that's for running
-    interval workouts). Completed strength sessions auto-match by date via the
-    HealthKit `traditionalStrength` workouts that Hevy already syncs in.
+    Use this for strength cycles: each day names its session by title, and
+    can name a routine in the athlete's strength app by its id.
+    `strength_hint` in get_plan_context says which app that is and where its
+    routine ids come from; with no app, leave routineId out. These sessions
+    are plan markers only — they are NOT pushed to the Apple Watch (that's
+    for running interval workouts). Completed strength sessions auto-match by
+    date via the HealthKit `traditionalStrength` workouts the athlete's
+    strength app writes to Apple Health.
 
     IMPORTANT — avoid conflicts: call `get_training_calendar` first to see
     scheduled runs, and place strength days on free weekdays. The response also
@@ -303,9 +319,9 @@ async def set_strength_schedule(
         days: Which weekday gets which routine — set only the days that have
             a session. Example:
             {
-                "mon": {"title": "Lower", "routineId": "hevy-abc"},
-                "wed": {"title": "Upper Push", "routineId": "hevy-def"},
-                "fri": {"title": "Deadlifts + Pull", "routineId": "hevy-ghi"}
+                "mon": {"title": "Lower", "routineId": "routine-abc"},
+                "wed": {"title": "Upper Push", "routineId": "routine-def"},
+                "fri": {"title": "Deadlifts + Pull", "routineId": "routine-ghi"}
             }
         time: Optional default time of day "HH:MM".
         timezone: Optional IANA timezone (e.g. "Europe/Lisbon").
@@ -348,15 +364,18 @@ async def add_strength_session(
     starts its schedule.
 
     Like every strength session it is a plan marker, not a watch workout, and
-    it counts as done when a Hevy workout syncs in on that date. Adding the
-    same title on the same date again replaces it.
+    it counts as done when a strength workout syncs in on that date (the one
+    the athlete's strength app writes to Apple Health). Adding the same title
+    on the same date again replaces it.
 
     Args:
         plan_id: UUID of the strength plan (create_plan with activity_type
             "strength").
         date: The day of the session (YYYY-MM-DD).
         title: What the session is, e.g. "Lower body + core".
-        routine_id: Optional Hevy routine id (from the hevy-mcp).
+        routine_id: Optional id of the routine in the athlete's strength app.
+            `strength_hint` in get_plan_context says where it comes from;
+            leave it out when there is none.
 
     Returns:
         The resolved schedule: dated `sessions` (`recurring` is false for

@@ -34,9 +34,10 @@ Built with FastAPI, PostgreSQL, SQLAlchemy, and React. The MCP (Model Context Pr
 - **Training load** — How hard the weeks actually were, worked out from the workouts already stored: effort (1–10) times minutes, per day and per week over every activity, and the last seven days against the athlete's usual week. On the dashboard's overview and for the coach (`get_training_load`). It describes what was done; it is not a risk score, and workouts without an effort score are counted beside it instead of guessed
 - **Device inventory** — Track what workouts are currently on the user's Apple Watch
 - **Missed workout feedback** — Record and query feedback when users miss scheduled workouts, with pattern detection for coaching
-- **Training plans** — Create and manage training plans with goals, guardrails, phases, and athlete context stored as flexible JSONB metadata, plus an explicit completion flow (rating + feedback fed back to the coaching context)
+- **Training plans** — Create and manage training plans with goals, guardrails, phases, and athlete context stored as flexible JSONB metadata, plus an explicit completion flow (rating + feedback fed back to the coaching context); a block built ahead of time starts by itself on its start date
 - **Looking back on a plan** — A summary of any plan, worked out from what was recorded: each week's distance, the first week against the best and the last, the longest run, VO2 max and resting heart rate over the plan, and its goals with what was measured for them (`GET /api/plans/{id}/summary`). The coach reads the same figures (`get_plan_summary`) and saves its review of the block on the plan (`save_plan_review`), where the phone app shows it on the finished plan
 - **Scheduling & calendar** — Attach a recurring weekly cadence to a plan and query a unified calendar that merges queued runs with scheduled strength sessions, flagging conflicts
+- **Strength app** — Each athlete can say which app they log strength training in (Hevy for now), or that they use none. The coach is then told that the sets, reps and weights are in that app, to read them through the app's own connector in the same assistant, and how to find each session there; a strength workout's context names the planned strength sessions it counts for. Loopback never calls the app
 - **Plan validation** — A deterministic "linter" for upcoming schedules: weekly-ramp and taper checks, missing down weeks, back-to-back hard days, guardrail breaches, strength-day collisions — warnings, never blocks (`POST /api/plans/{id}/validate`, also returned when queueing)
 - **Health metrics** — Bulk upsert daily HealthKit metrics (sleep, HR, HRV, weight, VO2Max, steps, body composition) with date-based upsert
 - **Nutrition** — Daily dietary totals from HealthKit (energy, macros, fiber, sodium, water, caffeine + open-ended micronutrients), and a summary endpoint that aligns intake with body weight and training load per week or month, including protein g/kg — so diet can be read against performance in one query. Only energy and the macros are true daily totals; the rest are lower bounds, because food databases record them on a fraction of entries — the MCP tells the coach so it can't read a sparse sum as a deficiency
@@ -327,6 +328,8 @@ All `/api` endpoints except `/api/health`, `/api/auth/login`, `/api/auth/pairing
 | `POST` | `/api/auth/invite/check` | Whether the code of an invitation link is still good, and who it is from: `{displayName, invitedBy, expiresAt}` (`{code}` in the body; unauthenticated, 10/min/IP; 404 for a code that is used, withdrawn, expired or unknown) |
 | `POST` | `/api/auth/invite/accept` | Make the account an invitation is for and sign in to it (`{code, username, password, displayName?}`; unauthenticated, 10/min/IP; answers like a login). The username is 1 to 32 lower-case letters, digits, dots, hyphens or underscores; the password at least 8 characters. 404 for a code that is no longer good, 409 for a taken username, 400 for a username or password that cannot be used; after a 409 or 400 the invitation is still good |
 | `GET` | `/api/coach/claude-desktop.mcpb` | The Claude Desktop extension for the coach, as a file (optional `serverUrl` fills in the server address; never contains a token) |
+| `GET` | `/api/me/strength-app` | The app you log strength training in: `{strengthApp, updatedAt}`, `strengthApp` being `hevy` or null (none of the listed apps). `updatedAt` null means never chosen. The coach reads it in the plan context instead (403 for a coach token) |
+| `PUT` | `/api/me/strength-app` | Choose it (`{"strengthApp": "hevy"}`) or say you use none (`{"strengthApp": null}`); anything else is a 422 |
 
 Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-from-an-assistant)). The first four take no token; the last three are the dashboard's approval page acting as the signed-in athlete.
 
@@ -372,7 +375,7 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 | `PUT` | `/api/workouts/{id}/shoe` | Assign a pair of shoes to a workout (`{"shoeId": null}` takes it off) |
 | `PUT` | `/api/workouts/{id}/plan-deviation` | Record how a workout differed from its planned session (`kind`, `measure`, `planned`, `actual`) and the athlete's `reason` and `note`; sent by the phone app |
 | `DELETE` | `/api/workouts/{id}/plan-deviation` | Forget that record (the workout matches its session after all) |
-| `GET` | `/api/workouts/{id}/context` | What the server holds about a workout besides its data: the planned session and plan behind it, missed-run feedback, the plan deviation, and the coach's `analysis` |
+| `GET` | `/api/workouts/{id}/context` | What the server holds about a workout besides its data: the planned session and plan behind it, missed-run feedback, the plan deviation, and the coach's `analysis`. For a strength workout also the planned strength sessions it counts for (`strength_sessions`), and, when it came from the athlete's strength app, that app's id and title for it (`strength_app_workout`) |
 | `PUT` | `/api/workouts/{id}/analysis` | Save the coach's analysis of a workout (`summary`, optional `headline`; plain text or light Markdown). One per workout: a second save replaces the first |
 | `DELETE` | `/api/workouts/{id}/analysis` | Remove that analysis (the athlete's to do; refused for a coach token) |
 | `DELETE` | `/api/workouts/{id}` | Delete a workout |
@@ -450,7 +453,7 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 |--------|----------|-------------|
 | `POST` | `/api/plan-notes` | Add a cross-conversation coaching note |
 | `GET` | `/api/plan-notes` | List notes (filters: `plan_id`, `kind`, `conversation_id`, `since_days`, `limit`) |
-| `GET` | `/api/plan-notes/context` | Condensed coaching context (plans + notes) for LLM consumption |
+| `GET` | `/api/plan-notes/context` | Condensed coaching context (plans + notes) for LLM consumption, with what the coach should know about the athlete's units, time zone, setbacks and strength app |
 | `GET` | `/api/plan-notes/{id}` | Get a note |
 | `PATCH` | `/api/plan-notes/{id}` | Update a note |
 | `DELETE` | `/api/plan-notes/{id}` | Delete a note |

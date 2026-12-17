@@ -129,7 +129,7 @@ _HEAD = """\
     - create_plan: Create a new training plan with metadata (goals, guardrails, phases)
     - get_plan: Get a plan by ID with full metadata
     - list_plans: List plans (filter by status, activity_type)
-    - update_plan: Update plan fields (name, status, metadata, end_date)
+    - update_plan: Update plan fields (name, status, metadata, start_date, end_date)
     - get_plan_workouts: Get all queued workouts belonging to a plan
     - validate_plan: Deterministic soundness check of the upcoming schedule
       (ramp vs real 4-week baseline, down weeks, long-run share, hard-day
