@@ -18,6 +18,7 @@ from app.models.queue import WorkoutQueue
 from app.models.setback import Setback
 from app.models.user import User
 from app.models.workout import Workout
+from app.plan_start import start_due_plans
 from app.routes.schedule import STRENGTH_ACTIVITY
 from app.schedule_utils import normalize_schedule, resolve_sessions
 from app.schemas.plan import (
@@ -193,6 +194,9 @@ def create_plan(payload: PlanCreate, db: DbSession, user: CurrentUser):
         metadata_=payload.metadata,
     )
     db.add(plan)
+    db.flush()
+    # A block built "upcoming" whose day has come starts now (app/plan_start.py).
+    start_due_plans(db, user.id, today_for(user))
     db.commit()
     db.refresh(plan)
     return _plan_read(plan, _progress_by_plan(db, user, [plan]).get(plan.id, PlanProgress()),
@@ -245,6 +249,10 @@ def update_plan(plan_id: uuid.UUID, payload: PlanUpdate, db: DbSession, user: Cu
     if payload.metadata is not None:
         plan.metadata_ = payload.metadata
 
+    db.flush()
+    # Wrapping up a block by its status, moving a start date or retiring a
+    # plan can each let a due block start (app/plan_start.py).
+    start_due_plans(db, user.id, today_for(user))
     db.commit()
     db.refresh(plan)
     return _plan_read(plan, _progress_by_plan(db, user, [plan]).get(plan.id, PlanProgress()),
@@ -256,8 +264,10 @@ def complete_plan(plan_id: uuid.UUID, payload: PlanCompleteRequest, db: DbSessio
     """Wrap up an active plan: set status to completed, stamp
     metadata.completion, and store the athlete's feedback as a
     kind="feedback" plan note so the coach LLM sees it in get_plan_context.
-    The response includes ``next_plan`` — another already-active plan of the
-    same activity — so the UI knows whether to suggest planning the next block.
+    The response includes ``next_plan`` — another active or upcoming plan of
+    the same activity, started by now if its day has come
+    (app/plan_start.py) — so the UI knows whether to suggest planning the
+    next block.
     """
     plan = get_owned(db, Plan, plan_id, user)
     if plan.status != "active":
@@ -273,6 +283,10 @@ def complete_plan(plan_id: uuid.UUID, payload: PlanCompleteRequest, db: DbSessio
     metadata["completion"] = completion
     plan.metadata_ = metadata
     plan.status = "completed"
+    db.flush()
+    # The next block may have been waiting for this one: if its day has come
+    # it starts now, so `next_plan` below already answers with it running.
+    start_due_plans(db, user.id, today)
 
     if payload.feedback or payload.rating is not None:
         summary = f"Plan wrap-up: {plan.name}"

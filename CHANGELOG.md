@@ -10,6 +10,22 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Changed
+
+- **A block built ahead of time starts on its start date.** A plan the coach
+  created as "upcoming" now becomes the active plan by itself on its start
+  date (the athlete's own day), once no other plan of its activity is still
+  running; a plan whose end date has passed does not hold it back. Completing
+  the previous block starts it at once. Until now it stayed "upcoming" until
+  the coach was asked to start it, and nothing asked: the phone app then had
+  no active plan to match finished runs to, called the block "Already
+  underway" when the previous one was completed, and the dashboard listed it
+  under Past. The check runs after every change to a plan and once an hour.
+- The coach's `update_plan` can move a plan's start date (`start_date`),
+  which is how it holds a block back now.
+
 ## [0.1.48] — 2026-12-15
 
 ### Added
