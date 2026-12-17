@@ -27,16 +27,17 @@ System screen.
   their singular ("1 plan", "1 day"), and the activity feed on System no
   longer glues its lines together. Text the server or the coach wrote stays
   as it was written, and a token made for the coach keeps its English name.
-- **The rest of the dashboard in Dutch.** The screens that went through the
-  translation layer for Portuguese are in Dutch too: Plans and a plan's page,
-  Coach notes, Health with the nutrition cards, the welcome and invitation
-  pages, the page where an assistant is approved, the dialogs that connect the
-  phone and the coach, and the admin's Users and System screens. Dutch is
-  complete with this. Words follow the phone app's Dutch where both have them
-  (schema, sessie, coach), and the button on the phone's sign-in screen is
-  named as the app shows it ("Scan QR-code"). The buttons and pages of Claude
-  and of Tailscale's admin console keep their English names, as those
-  products show them.
+- **The rest of the dashboard in Dutch and Spanish.** The screens that went
+  through the translation layer for Portuguese are in Dutch and Spanish too:
+  Plans and a plan's page, Coach notes, Health with the nutrition cards, the
+  welcome and invitation pages, the page where an assistant is approved, the
+  dialogs that connect the phone and the coach, and the admin's Users and
+  System screens. Both languages are complete with this. Words follow the
+  phone app's where both have them (schema, sessie, coach in Dutch;
+  entrenador, carrera, sesión in Spanish), and the button on the phone's
+  sign-in screen is named as the app shows it ("Scan QR-code", "Escanear
+  código QR"). The buttons and pages of Claude and of Tailscale's admin
+  console keep their English names, as those products show them.
 
 ## [0.1.50] — 2026-12-17
 
