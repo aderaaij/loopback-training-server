@@ -60,7 +60,8 @@ QueueStatus = Literal["pending", "fetched", "synced", "completed", "skipped"]
 # "upcoming" is a plan built ahead of time that must not act like the current
 # one yet — the calendar, the schedule check and plan context all read only
 # active plans, so a future block left active would start competing with the
-# block actually being run. Nothing flips it on the start date; say so.
+# block actually being run. It turns active by itself on its start date
+# (backend app/plan_start.py); the tool descriptions say so.
 # "archived" is in the live data and was missing here, so filtering for it was
 # a validation error; "abandoned" has never been written by anything but is
 # kept because it is the documented way to retire a plan.

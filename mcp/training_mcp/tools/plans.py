@@ -67,7 +67,10 @@ async def create_plan(
             in the calendar and schedule checks so the new block can be
             validated before it starts. Only one plan per activity should be
             active at a time; if one is already running, the next block is
-            "upcoming" until the athlete starts it.
+            "upcoming". It starts by itself on its start date: that day it
+            becomes active once no other plan of its activity is running
+            (one whose end date has passed does not count), and at once when
+            that plan is completed. Nothing needs doing on the day.
 
     Returns:
         The created plan with its id.
@@ -150,7 +153,7 @@ async def list_plans(
             "archived" or "abandoned". Omit for every status. "upcoming" is a
             block built ahead of its start date: its sessions still show in
             the calendar and schedule checks, but it is not the plan the
-            athlete is on.
+            athlete is on. It becomes active by itself on its start date.
         activity_type: Only plans whose activity_type is exactly this string,
             as it was given to create_plan: "running", "cycling", or
             "strength" for a gym cycle. Omit for every activity. Given
@@ -180,6 +183,7 @@ async def update_plan(
     status: PlanStatus | None = None,
     description: str | None = None,
     metadata: JsonTolerant[dict[str, Any] | None] = None,
+    start_date: str | None = None,
     end_date: str | None = None,
 ) -> dict | list:
     """Update a training plan.
@@ -191,9 +195,12 @@ async def update_plan(
         plan_id: UUID of the plan.
         name: New plan name.
         status: New status — "active", "upcoming", "completed", "archived"
-            or "abandoned". Nothing promotes a plan on its start date, so
-            starting an upcoming block is an explicit
-            update_plan(status="active").
+            or "abandoned". An upcoming block starts by itself on its start
+            date, once no other plan of its activity is running (one whose
+            end date has passed does not count), so there is nothing to set
+            on the day; status="active" starts one early. Setting "upcoming"
+            on a block whose start date has come does not hold it back, it
+            starts again: move its start_date instead.
         description: Updated description.
         metadata: Replacement metadata object (replaces entire metadata, not merged).
             Week numbers in it (a phase's `weeks`, a goal's `by_week`) are
@@ -203,6 +210,8 @@ async def update_plan(
             app shows such a plan correctly, so keep the numbering the
             plan already has when you send its metadata back: do not
             renumber it unasked, and never mix the two in one plan.
+        start_date: New start date (YYYY-MM-DD). Week numbers in the
+            metadata count from it, so moving it moves the weeks.
         end_date: New end date (YYYY-MM-DD).
 
     Returns:
@@ -218,6 +227,8 @@ async def update_plan(
             updates["description"] = description
         if metadata is not None:
             updates["metadata"] = metadata
+        if start_date is not None:
+            updates["startDate"] = start_date
         if end_date is not None:
             updates["endDate"] = end_date
         return await client.update_plan(plan_id, updates)
