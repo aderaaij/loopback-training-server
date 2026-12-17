@@ -37,6 +37,22 @@ export function fmtNumber(value: number, digits = 0, grouping = false): string {
   return format.format(value)
 }
 
+/**
+ * A number with the decimals it was written with, up to `maxDigits`, in the
+ * dashboard's language: "4.75", "4,75", "32". For a value whose precision
+ * somebody else chose (a goal the coach wrote), which `fmtNumber` would pad
+ * or round to a fixed width.
+ */
+export function fmtNumberUpTo(value: number, maxDigits = 3): string {
+  const key = `${currentLocale()}:upTo${maxDigits}`
+  let format = numberFormats.get(key)
+  if (!format) {
+    format = new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: maxDigits, useGrouping: false })
+    numberFormats.set(key, format)
+  }
+  return format.format(value)
+}
+
 /** An `Intl` date formatter for the dashboard's language, kept per language and shape. */
 function dateFormat(part: 'month' | 'weekday', width: 'short' | 'narrow' | 'long', year = false): Intl.DateTimeFormat {
   const locale = currentLocale()

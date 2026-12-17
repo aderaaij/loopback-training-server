@@ -19,6 +19,7 @@ import {
   fmtKcal,
   fmtKm,
   fmtNumber,
+  fmtNumberUpTo,
   fmtPace,
   fmtPaceWithUnit,
   fmtWeight,
@@ -260,6 +261,30 @@ test('a plan distance has a decimal only when it needs one', () => {
   assert.equal(fmtKm(10, 'imperial'), '6.2')
   setLanguageChoice('pt-PT')
   assert.equal(fmtKm(20.46, 'metric'), '20,5')
+})
+
+test('a number somebody else wrote keeps the decimals it has', () => {
+  assert.equal(fmtNumberUpTo(32), '32')
+  assert.equal(fmtNumberUpTo(21.1), '21.1')
+  assert.equal(fmtNumberUpTo(4.75), '4.75')
+  assert.equal(fmtNumberUpTo(1234.5), '1234.5')
+  // Not the noise of a sum: 0.1 + 0.2 is 0.30000000000000004.
+  assert.equal(fmtNumberUpTo(0.1 + 0.2), '0.3')
+  assert.equal(fmtNumberUpTo(4.75, 1), '4.8')
+  setLanguageChoice('pt-PT')
+  assert.equal(fmtNumberUpTo(4.75), '4,75')
+})
+
+test("a goal's target keeps its decimals when its unit is not a distance", () => {
+  // A plan's page shows a goal through these two (fmtGoal in PlanDetail.tsx).
+  const shown = (target: number, unit: string) => {
+    const converted = convertGoalTarget(target, unit, 'metric')
+    return `${fmtNumberUpTo(converted.target)} ${converted.unit}`
+  }
+  assert.equal(shown(4.75, 'min/km'), '4.75 min/km')
+  assert.equal(shown(90, 'min'), '90 min')
+  assert.equal(shown(32, 'km'), '32 km')
+  assert.equal(shown(42.195, 'km'), '42.2 km')
 })
 
 test('times keep their colon in every language', () => {
