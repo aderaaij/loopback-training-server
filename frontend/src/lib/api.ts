@@ -4,6 +4,8 @@
  * and land on /login.
  */
 
+import { t } from './language'
+
 export class ApiError extends Error {
   status: number
   detail: string
@@ -91,7 +93,7 @@ async function request<T>(
 
   if (res.status === 401) {
     if (auth) onUnauthorized?.()
-    let detail = 'Unauthorized'
+    let detail = t('Unauthorized')
     try {
       detail = (await res.json()).detail ?? detail
     } catch {
@@ -101,7 +103,7 @@ async function request<T>(
   }
 
   if (!res.ok) {
-    let detail = `Request failed (${res.status})`
+    let detail = t('Request failed ({status})', { status: res.status })
     try {
       const data = await res.json()
       if (typeof data.detail === 'string') detail = data.detail

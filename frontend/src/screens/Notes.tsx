@@ -22,8 +22,9 @@ import {
   Loading,
   Modal,
 } from '../components/ui'
-import { NOTE_KINDS } from '../lib/activity'
+import { NOTE_KINDS, noteKindLabel, noteKindPlural, statusLabel } from '../lib/activity'
 import { fmtDay, fmtDayYear } from '../lib/format'
+import { t, tn } from '../lib/language'
 import { useDeleteNote, useNoteContext, usePlanNotes, useUpdateNote } from '../lib/queries'
 import type { NoteKind, PlanNote } from '../lib/types'
 import '../styles/notes.css'
@@ -68,13 +69,13 @@ function NoteEditModal({ note, onClose }: { note: PlanNote; onClose: () => void 
   return (
     <Modal onClose={onClose} width={460}>
       <div className="display" style={{ fontSize: 19, fontWeight: 600 }}>
-        Edit note
+        {t('Edit note')}
       </div>
       <div style={{ fontSize: 12.5, color: 'var(--muted)', margin: '5px 0 20px' }}>
-        Correcting the coach’s memory is a first-class action — the LLM reads this back.
+        {t('Correcting the coach’s memory is a first-class action — the LLM reads this back.')}
       </div>
 
-      <div className="field-label">Kind</div>
+      <div className="field-label">{t('Kind')}</div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
         {(Object.keys(NOTE_KINDS) as NoteKind[]).map((k) => (
           <button
@@ -83,12 +84,12 @@ function NoteEditModal({ note, onClose }: { note: PlanNote; onClose: () => void 
             style={{ ['--chip-color' as string]: NOTE_KINDS[k].color, padding: '6px 11px', fontSize: 12 }}
             onClick={() => setKind(k)}
           >
-            {NOTE_KINDS[k].label}
+            {noteKindLabel(k)}
           </button>
         ))}
       </div>
 
-      <div className="field-label">Summary · {280 - summary.length} left</div>
+      <div className="field-label">{tn('Summary · {n} left', 'Summary · {n} left', 280 - summary.length)}</div>
       <textarea
         className="field-input"
         style={{ marginBottom: 14, resize: 'vertical', minHeight: 60 }}
@@ -97,7 +98,7 @@ function NoteEditModal({ note, onClose }: { note: PlanNote; onClose: () => void 
         onChange={(e) => setSummary(e.target.value)}
       />
 
-      <div className="field-label">Body (optional)</div>
+      <div className="field-label">{t('Body (optional)')}</div>
       <textarea
         className="field-input"
         style={{ marginBottom: 14, resize: 'vertical', minHeight: 80 }}
@@ -107,7 +108,7 @@ function NoteEditModal({ note, onClose }: { note: PlanNote; onClose: () => void 
 
       <div style={{ display: 'flex', gap: 12, marginBottom: 22 }}>
         <div style={{ flex: 1 }}>
-          <div className="field-label">Importance</div>
+          <div className="field-label">{t('Importance')}</div>
           <div style={{ display: 'flex', gap: 6 }}>
             {[1, 2, 3].map((v) => (
               <button
@@ -122,7 +123,7 @@ function NoteEditModal({ note, onClose }: { note: PlanNote; onClose: () => void 
           </div>
         </div>
         <div style={{ flex: 1 }}>
-          <div className="field-label">Expires (optional)</div>
+          <div className="field-label">{t('Expires (optional)')}</div>
           <input
             type="date"
             className="field-input"
@@ -140,7 +141,7 @@ function NoteEditModal({ note, onClose }: { note: PlanNote; onClose: () => void 
 
       <div style={{ display: 'flex', gap: 10 }}>
         <button className="btn-ghost" style={{ flex: 1 }} onClick={onClose}>
-          Cancel
+          {t('Cancel')}
         </button>
         <button
           className="btn-accent"
@@ -148,7 +149,7 @@ function NoteEditModal({ note, onClose }: { note: PlanNote; onClose: () => void 
           disabled={update.isPending || summary.trim().length === 0}
           onClick={save}
         >
-          {update.isPending ? 'Saving…' : 'Save'}
+          {update.isPending ? t('Saving…') : t('Save')}
         </button>
       </div>
     </Modal>
@@ -160,7 +161,7 @@ function CoachPanel() {
   if (isLoading || !data) {
     return (
       <div className="coach-panel">
-        <Loading label="Loading context…" />
+        <Loading label={t('Loading context…')} />
       </div>
     )
   }
@@ -172,7 +173,7 @@ function CoachPanel() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <Brain size={22} weight="bold" color="var(--accent)" />
         <div>
-          <div className="cp-title">What your coach sees</div>
+          <div className="cp-title">{t('What your coach sees')}</div>
           <div className="cp-endpoint">GET /api/plan-notes/context</div>
         </div>
       </div>
@@ -191,7 +192,7 @@ function CoachPanel() {
       </div>
 
       <div className="mono-label" style={{ marginBottom: 8 }}>
-        Resolved active plan
+        {t('Resolved active plan')}
       </div>
       <div className="cp-plan">
         {data.plan ? (
@@ -200,28 +201,28 @@ function CoachPanel() {
               {data.plan.name}
             </div>
             <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3 }}>
-              {fmtDay(data.plan.start_date)} — {data.plan.end_date ? fmtDay(data.plan.end_date) : 'open'} ·{' '}
-              {data.plan.status}
+              {fmtDay(data.plan.start_date)} — {data.plan.end_date ? fmtDay(data.plan.end_date) : t('open')} ·{' '}
+              {statusLabel(data.plan.status)}
             </div>
           </>
         ) : (
-          <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>No active plan resolved.</div>
+          <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{t('No active plan resolved.')}</div>
         )}
       </div>
 
       <div className="mono-label" style={{ marginBottom: 10 }}>
-        Ranked notes fed to LLM
+        {t('Ranked notes fed to LLM')}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {data.notes.length === 0 && (
-          <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>No notes in the context window.</div>
+          <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{t('No notes in the context window.')}</div>
         )}
         {data.notes.slice(0, 8).map((n) => {
           const k = NOTE_KINDS[n.kind]
           return (
             <div className="cp-note" key={n.id} style={{ borderLeftColor: k?.color ?? 'var(--accent)' }}>
               <span className="k" style={{ color: k?.color ?? 'var(--accent)' }}>
-                {k?.label ?? n.kind}
+                {noteKindLabel(n.kind)}
               </span>
               <span className="t">{n.summary}</span>
             </div>
@@ -230,7 +231,7 @@ function CoachPanel() {
       </div>
 
       <div style={{ fontSize: 11, color: 'var(--faint)', lineHeight: 1.5, marginTop: 16 }}>
-        Expired &amp; low-importance notes are omitted. Edit or delete any note to correct what the coach remembers.
+        {t('Expired & low-importance notes are omitted. Edit or delete any note to correct what the coach remembers.')}
       </div>
     </div>
   )
@@ -244,7 +245,12 @@ export function Notes() {
   const [deleting, setDeleting] = useState<PlanNote | null>(null)
 
   const activeCount = useMemo(() => (notes ?? []).filter((n) => !isExpired(n)).length, [notes])
-  usePageHeader('Coach notes', notes ? `${activeCount} active · what your coach remembers` : undefined)
+  usePageHeader(
+    t('Coach notes'),
+    notes
+      ? tn('{n} active · what your coach remembers', '{n} active · what your coach remembers', activeCount)
+      : undefined,
+  )
 
   return (
     <div className="screen">
@@ -255,7 +261,7 @@ export function Notes() {
               className={`filter-chip${kindFilter === undefined ? ' on' : ''}`}
               onClick={() => setKindFilter(undefined)}
             >
-              All
+              {t('All', undefined, 'notes')}
             </button>
             {Object.entries(NOTE_KINDS).map(([k, meta]) => (
               <button
@@ -264,19 +270,20 @@ export function Notes() {
                 style={{ ['--chip-color' as string]: meta.color }}
                 onClick={() => setKindFilter(k)}
               >
-                {meta.label}s
+                {noteKindPlural(k)}
               </button>
             ))}
           </div>
 
           {error && <ErrorNote error={error} />}
-          {isLoading && <Loading label="Loading notes…" />}
+          {isLoading && <Loading label={t('Loading notes…')} />}
 
           {!isLoading && (notes ?? []).length === 0 && !error && (
             <div className="card">
-              <EmptyState icon={Brain} title="No notes yet">
-                As you talk to your LLM coach it distils decisions, preferences, constraints and
-                observations into notes here — its memory between conversations.
+              <EmptyState icon={Brain} title={t('No notes yet')}>
+                {t(
+                  'As you talk to your LLM coach it distils decisions, preferences, constraints and observations into notes here — its memory between conversations.',
+                )}
               </EmptyState>
             </div>
           )}
@@ -305,15 +312,15 @@ export function Notes() {
                       }}
                     >
                       <KindIcon size={12} weight="fill" />
-                      {n.kind.replace('_', ' ')}
+                      {n.kind === 'life_context' ? t('life context') : noteKindLabel(n.kind)}
                     </span>
                     <ImportanceDots value={n.importance} color={k?.color ?? 'var(--accent)'} />
-                    {expired && <span className="note-expired-tag">Expired</span>}
+                    {expired && <span className="note-expired-tag">{t('Expired')}</span>}
                     <span className="n-actions">
-                      <button title="Edit" onClick={() => setEditing(n)}>
+                      <button title={t('Edit')} onClick={() => setEditing(n)}>
                         <PencilSimple size={15} />
                       </button>
-                      <button title="Delete" onClick={() => setDeleting(n)}>
+                      <button title={t('Delete')} onClick={() => setDeleting(n)}>
                         <Trash size={15} />
                       </button>
                     </span>
@@ -331,7 +338,9 @@ export function Notes() {
                     {n.expiresAt && (
                       <span className="f-item" style={{ color: 'var(--muted)' }}>
                         <Timer size={12} />
-                        {expired ? 'expired' : 'expires'} {fmtDay(n.expiresAt)}
+                        {expired
+                          ? t('expired {date}', { date: fmtDay(n.expiresAt) })
+                          : t('expires {date}', { date: fmtDay(n.expiresAt) })}
                       </span>
                     )}
                   </div>
@@ -347,15 +356,15 @@ export function Notes() {
       {editing && <NoteEditModal note={editing} onClose={() => setEditing(null)} />}
       {deleting && (
         <ConfirmDialog
-          title="Delete this note?"
+          title={t('Delete this note?')}
           body={
             <>
               “{deleting.summary}”
               <br />
-              The coach will no longer see it in any future conversation.
+              {t('The coach will no longer see it in any future conversation.')}
             </>
           }
-          confirmLabel="Delete"
+          confirmLabel={t('Delete')}
           busy={deleteNote.isPending}
           onCancel={() => setDeleting(null)}
           onConfirm={() =>

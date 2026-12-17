@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
 import { ApiError } from '../lib/api'
+import { t, tx } from '../lib/language'
 import { checkPhoneAddress, onApplePhone, pairingLink } from '../lib/phonePairing'
 import { usePairingStatus } from '../lib/queries'
 import { phoneHint, reachOf } from '../lib/reach'
@@ -76,14 +77,16 @@ export function ConnectPhoneModal({
         <div className="pair-done">
           <CheckCircle size={44} weight="fill" color="var(--green)" />
           <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
-            {status.data?.deviceName || 'Your phone'} is connected
+            {status.data?.deviceName
+              ? t('{device} is connected', { device: status.data.deviceName })
+              : t('Your phone is connected')}
           </div>
           <div style={{ fontSize: 13, color: 'var(--text-3)', lineHeight: 1.55 }}>
-            It is signed in as you and listed under Devices &amp; tokens, where you can remove it again.
+            {t('It is signed in as you and listed under Devices & tokens, where you can remove it again.')}
           </div>
         </div>
         <button className="btn-accent" style={{ width: '100%', marginTop: 22 }} onClick={onClose}>
-          Done
+          {t('Done')}
         </button>
       </Modal>
     )
@@ -92,12 +95,14 @@ export function ConnectPhoneModal({
   return (
     <Modal onClose={onClose} width={440}>
       <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
-        Connect the phone app
+        {t('Connect the phone app')}
       </div>
       <div style={{ fontSize: 12.5, color: 'var(--muted)', margin: '5px 0 18px', lineHeight: 1.5 }}>
-        Open Loopback on your iPhone, tap <strong>Scan QR code</strong> on the sign-in screen and point it at this
-        code. It signs the phone in as <strong>{user.displayName || user.username}</strong>, with no address or
-        password to type.
+        {tx(
+          'Open Loopback on your iPhone, tap <b>Scan QR code</b> on the sign-in screen and point it at this code. It signs the phone in as <b>{name}</b>, with no address or password to type.',
+          { b: (text) => <strong>{text}</strong> },
+          { name: user.displayName || user.username },
+        )}
       </div>
 
       {/* A phone cannot scan its own screen, so there the link comes first.
@@ -107,7 +112,7 @@ export function ConnectPhoneModal({
       {link && !expired && onApplePhone() && (
         <a className="btn-accent pair-open" href={link} target="_blank" rel="noopener noreferrer">
           <DeviceMobile size={16} />
-          Open in Loopback on this phone
+          {t('Open in Loopback on this phone')}
         </a>
       )}
 
@@ -117,24 +122,24 @@ export function ConnectPhoneModal({
         ) : (
           <div className="pair-qr-empty">
             {create.isPending ? (
-              'Making a code…'
+              t('Making a code…')
             ) : expired ? (
               <>
-                <span>This code has expired.</span>
+                <span>{t('This code has expired.')}</span>
                 <button className="btn-accent" style={{ padding: '8px 14px', fontSize: 12.5 }} onClick={() => mutate()}>
                   <ArrowsClockwise size={14} />
-                  New code
+                  {t('New code')}
                 </button>
               </>
             ) : create.error != null ? (
               <>
-                <span>No code could be made.</span>
+                <span>{t('No code could be made.')}</span>
                 <button className="btn-accent" style={{ padding: '8px 14px', fontSize: 12.5 }} onClick={() => mutate()}>
-                  Try again
+                  {t('Try again')}
                 </button>
               </>
             ) : (
-              'Enter an address below to show the code.'
+              t('Enter an address below to show the code.')
             )}
           </div>
         )}
@@ -142,11 +147,9 @@ export function ConnectPhoneModal({
 
       {link && !expired && (
         <div className="pair-meta">
-          <span>
-            Works once · expires in {clock(secondsLeft)}
-          </span>
+          <span>{t('Works once · expires in {time}', { time: clock(secondsLeft) })}</span>
           <button className="pair-renew" onClick={() => mutate()}>
-            New code
+            {t('New code')}
           </button>
         </div>
       )}
@@ -158,7 +161,7 @@ export function ConnectPhoneModal({
       )}
 
       <div className="field-label" style={{ marginTop: 18 }}>
-        Server address for the phone
+        {t('Server address for the phone')}
       </div>
       <input
         className="field-input"
@@ -174,7 +177,7 @@ export function ConnectPhoneModal({
       </div>
 
       <button className="btn-ghost" style={{ width: '100%', marginTop: 20 }} onClick={onClose}>
-        Close
+        {t('Close')}
       </button>
     </Modal>
   )

@@ -5,8 +5,12 @@
  * dialog says it does.
  */
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { beforeEach, test } from 'node:test'
+import { setLanguageChoice } from '../src/lib/language.ts'
 import { buildCoachSetup, claudeConnectorLink, COACH_CLIENTS, coachUrl, signsIn } from '../src/lib/coachSetup.ts'
+
+// The words these tests read are English.
+beforeEach(() => setLanguageChoice('en'))
 
 const URL_ = 'https://training.example.com/mcp'
 const TOKEN = 'tapi_test-token_123'

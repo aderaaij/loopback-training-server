@@ -17,7 +17,8 @@ import { Navigate } from 'react-router-dom'
 import { usePageHeader } from '../components/PageHeader'
 import { ErrorNote, Loading, SectionLabel } from '../components/ui'
 import { useAuth } from '../lib/auth'
-import { fmtBytes, relTime } from '../lib/format'
+import { fmtBytes, fmtNumber, relTime } from '../lib/format'
+import { t, tn } from '../lib/language'
 import { useAuthEvents, useBackupNow, useSystemStatus } from '../lib/queries'
 import type { AuthEventRow } from '../lib/types'
 import '../styles/settings.css'
@@ -26,88 +27,150 @@ import '../styles/system.css'
 const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null)
 
 function eventView(e: AuthEventRow): { icon: Icon; text: string; tone: 'ok' | 'warn' | 'bad' } {
-  const who = e.username ?? 'unknown'
-  const actor = e.actorUsername ?? 'admin'
+  const who = e.username ?? t('unknown')
+  const actor = e.actorUsername ?? t('admin')
   const byOther = e.actorUsername != null && e.actorUsername !== e.username
   const tokenName = str(e.detail?.name)
   const device = str(e.detail?.device)
+  const isAdminAccount = str(e.detail?.role) === 'admin'
   switch (e.event) {
     case 'login_success':
       // A phone that scanned the QR code under Settings signs in without a password.
       if (str(e.detail?.method) === 'pairing') {
-        return { icon: SignIn, text: `${who} connected a phone with a QR code${device ? ` (${device})` : ''}`, tone: 'ok' }
+        return {
+          icon: SignIn,
+          text: device
+            ? t('{who} connected a phone with a QR code ({device})', { who, device })
+            : t('{who} connected a phone with a QR code', { who }),
+          tone: 'ok',
+        }
       }
-      return { icon: SignIn, text: `${who} signed in${device ? ` (${device})` : ''}`, tone: 'ok' }
+      return {
+        icon: SignIn,
+        text: device ? t('{who} signed in ({device})', { who, device }) : t('{who} signed in', { who }),
+        tone: 'ok',
+      }
     case 'pairing_failed':
-      return { icon: ShieldWarning, text: 'A QR code for the phone app was refused (expired, used or unknown)', tone: 'bad' }
+      return {
+        icon: ShieldWarning,
+        text: t('A QR code for the phone app was refused (expired, used or unknown)'),
+        tone: 'bad',
+      }
     case 'login_failed':
-      return { icon: ShieldWarning, text: `Failed login for “${who}”`, tone: 'bad' }
+      return { icon: ShieldWarning, text: t('Failed login for “{who}”', { who }), tone: 'bad' }
     case 'login_rate_limited': {
       // Since the event carries the path, it says which limit: older rows are all "login".
       const path = str(e.detail?.path)
-      const what = path == null || path.endsWith('/auth/login')
-        ? 'Login'
-        : path.endsWith('/pairing/redeem')
-          ? 'Phone QR code'
-          : path.includes('/auth/invite/')
-            ? 'Invitation link'
-          : path.startsWith('/oauth/')
-            ? 'Assistant sign-in'
-            : 'Sign-in'
-      return { icon: Prohibit, text: `${what} rate limit tripped`, tone: 'bad' }
+      const text =
+        path == null || path.endsWith('/auth/login')
+          ? t('Login rate limit tripped')
+          : path.endsWith('/pairing/redeem')
+            ? t('Phone QR code rate limit tripped')
+            : path.includes('/auth/invite/')
+              ? t('Invitation link rate limit tripped')
+              : path.startsWith('/oauth/')
+                ? t('Assistant sign-in rate limit tripped')
+                : t('Sign-in rate limit tripped')
+      return { icon: Prohibit, text, tone: 'bad' }
     }
     case 'password_changed':
-      return { icon: Key, text: `${who} changed their password`, tone: 'ok' }
+      return { icon: Key, text: t('{who} changed their password', { who }), tone: 'ok' }
     case 'password_reset':
-      return { icon: Key, text: `${actor} reset ${who}'s password`, tone: 'warn' }
+      return { icon: Key, text: t("{actor} reset {who}'s password", { actor, who }), tone: 'warn' }
     case 'token_created':
-      return { icon: Key, text: `${who} created token${tokenName ? ` “${tokenName}”` : ''}`, tone: 'ok' }
+      return {
+        icon: Key,
+        text: tokenName ? t('{who} created token “{name}”', { who, name: tokenName }) : t('{who} created token', { who }),
+        tone: 'ok',
+      }
     case 'token_revoked':
       return {
         icon: Key,
         text: byOther
-          ? `${actor} revoked ${who}'s token${tokenName ? ` “${tokenName}”` : ''}`
-          : `${who} revoked token${tokenName ? ` “${tokenName}”` : ''}`,
+          ? tokenName
+            ? t("{actor} revoked {who}'s token “{name}”", { actor, who, name: tokenName })
+            : t("{actor} revoked {who}'s token", { actor, who })
+          : tokenName
+            ? t('{who} revoked token “{name}”', { who, name: tokenName })
+            : t('{who} revoked token', { who }),
         tone: 'warn',
       }
     case 'user_created':
       // Someone who opened an invitation link made the account themselves.
       if (str(e.detail?.method) === 'invite') {
-        return { icon: UserPlus, text: `${who} joined with an invitation from ${actor}`, tone: 'ok' }
+        return { icon: UserPlus, text: t('{who} joined with an invitation from {actor}', { who, actor }), tone: 'ok' }
       }
-      return { icon: UserPlus, text: `${actor} created account ${who}${str(e.detail?.role) === 'admin' ? ' (admin)' : ''}`, tone: 'ok' }
+      return {
+        icon: UserPlus,
+        text: isAdminAccount
+          ? t('{actor} created account {who} (admin)', { actor, who })
+          : t('{actor} created account {who}', { actor, who }),
+        tone: 'ok',
+      }
     case 'invite_created': {
       const invited = str(e.detail?.for)
-      return { icon: EnvelopeSimple, text: `${actor} made an invitation link${invited ? ` for ${invited}` : ''}`, tone: 'ok' }
+      return {
+        icon: EnvelopeSimple,
+        text: invited
+          ? t('{actor} made an invitation link for {name}', { actor, name: invited })
+          : t('{actor} made an invitation link', { actor }),
+        tone: 'ok',
+      }
     }
     case 'invite_withdrawn': {
       const invited = str(e.detail?.for)
-      return { icon: EnvelopeSimple, text: `${actor} withdrew an invitation${invited ? ` for ${invited}` : ''}`, tone: 'warn' }
+      return {
+        icon: EnvelopeSimple,
+        text: invited
+          ? t('{actor} withdrew an invitation for {name}', { actor, name: invited })
+          : t('{actor} withdrew an invitation', { actor }),
+        tone: 'warn',
+      }
     }
     case 'invite_failed':
       // Most often someone opening the link they already used, to get back
       // to the dashboard: worth seeing, not an alarm.
-      return { icon: ShieldWarning, text: 'An invitation link was refused (used, withdrawn, expired or unknown)', tone: 'warn' }
+      return {
+        icon: ShieldWarning,
+        text: t('An invitation link was refused (used, withdrawn, expired or unknown)'),
+        tone: 'warn',
+      }
     case 'user_deactivated':
-      return { icon: UserCircleMinus, text: `${actor} deactivated ${who}`, tone: 'bad' }
+      return { icon: UserCircleMinus, text: t('{actor} deactivated {who}', { actor, who }), tone: 'bad' }
     case 'user_reactivated':
-      return { icon: UserCirclePlus, text: `${actor} reactivated ${who}`, tone: 'ok' }
+      return { icon: UserCirclePlus, text: t('{actor} reactivated {who}', { actor, who }), tone: 'ok' }
     case 'user_deleted': {
       // The account is gone, so the feed is the only place that says what went with it.
       const workouts = typeof e.detail?.workouts === 'number' ? e.detail.workouts : 0
-      const held = workouts > 0 ? ` and its ${workouts.toLocaleString('en-US')} workout${workouts === 1 ? '' : 's'}` : ''
-      return {
-        icon: UserMinus,
-        text: `${actor} deleted account ${who}${str(e.detail?.role) === 'admin' ? ' (admin)' : ''}${held}`,
-        tone: 'bad',
+      const count = fmtNumber(workouts, 0, true)
+      let text: string
+      if (workouts > 0) {
+        text = isAdminAccount
+          ? tn(
+              '{actor} deleted account {who} (admin) and its {count} workout',
+              '{actor} deleted account {who} (admin) and its {count} workouts',
+              workouts,
+              { actor, who, count },
+            )
+          : tn(
+              '{actor} deleted account {who} and its {count} workout',
+              '{actor} deleted account {who} and its {count} workouts',
+              workouts,
+              { actor, who, count },
+            )
+      } else {
+        text = isAdminAccount
+          ? t('{actor} deleted account {who} (admin)', { actor, who })
+          : t('{actor} deleted account {who}', { actor, who })
       }
+      return { icon: UserMinus, text, tone: 'bad' }
     }
     case 'user_read_only_on':
-      return { icon: ShieldCheck, text: `${actor} made ${who} read-only`, tone: 'warn' }
+      return { icon: ShieldCheck, text: t('{actor} made {who} read-only', { actor, who }), tone: 'warn' }
     case 'user_read_only_off':
-      return { icon: ShieldCheck, text: `${actor} let ${who} make changes again`, tone: 'warn' }
+      return { icon: ShieldCheck, text: t('{actor} let {who} make changes again', { actor, who }), tone: 'warn' }
     case 'setup_completed':
-      return { icon: ShieldCheck, text: `First-run setup — admin account “${who}” created`, tone: 'ok' }
+      return { icon: ShieldCheck, text: t('First-run setup — admin account “{who}” created', { who }), tone: 'ok' }
     case 'token_rejected': {
       // A device still presenting a dead token. Expired/inactive resolve to a
       // user (stranded household device, warn); unknown tokens don't (bad).
@@ -117,31 +180,41 @@ function eventView(e: AuthEventRow): { icon: Icon; text: string; tone: 'ok' | 'w
         // A coach token used for something no coach tool does: the athlete's
         // own client pointed at the wrong token, or a leaked one being tried.
         const what = [str(e.detail?.method), str(e.detail?.path)].filter(Boolean).join(' ')
+        const text = tokenName
+          ? what
+            ? t("{who}'s coach token “{name}” was refused outside the coach ({what})", { who, name: tokenName, what })
+            : t("{who}'s coach token “{name}” was refused outside the coach", { who, name: tokenName })
+          : what
+            ? t("{who}'s coach token was refused outside the coach ({what})", { who, what })
+            : t("{who}'s coach token was refused outside the coach", { who })
+        return { icon: ShieldWarning, text, tone: 'warn' }
+      }
+      if (reason === 'expired') {
         return {
-          icon: ShieldWarning,
-          text: `${who}'s coach token${tokenName ? ` “${tokenName}”` : ''} was refused outside the coach${
-            what ? ` (${what})` : ''
-          }`,
+          icon: Key,
+          text: tokenName
+            ? t("{who}'s token “{name}” rejected — expired", { who, name: tokenName })
+            : t("{who}'s token rejected — expired", { who }),
           tone: 'warn',
         }
       }
-      if (reason === 'expired' || reason === 'inactive') {
+      if (reason === 'inactive') {
         return {
           icon: Key,
-          text: `${who}'s token${tokenName ? ` “${tokenName}”` : ''} rejected — ${
-            reason === 'expired' ? 'expired' : 'account inactive'
-          }`,
+          text: tokenName
+            ? t("{who}'s token “{name}” rejected — account inactive", { who, name: tokenName })
+            : t("{who}'s token rejected — account inactive", { who }),
           tone: 'warn',
         }
       }
       return {
         icon: ShieldWarning,
-        text: `Rejected unknown token${hint ? ` (…${hint})` : ''}`,
+        text: hint ? t('Rejected unknown token (…{hint})', { hint }) : t('Rejected unknown token'),
         tone: 'bad',
       }
     }
     default:
-      return { icon: ShieldWarning, text: `${e.event}${who !== 'unknown' ? ` — ${who}` : ''}`, tone: 'warn' }
+      return { icon: ShieldWarning, text: `${e.event}${e.username != null ? ` — ${e.username}` : ''}`, tone: 'warn' }
   }
 }
 
@@ -158,7 +231,7 @@ export function System() {
   const events = useAuthEvents(isAdmin)
   const backupNow = useBackupNow()
 
-  usePageHeader('System', 'backups · database · auth activity')
+  usePageHeader(t('System'), t('backups · database · auth activity'))
 
   if (!isAdmin) return <Navigate to="/" replace />
 
@@ -170,7 +243,7 @@ export function System() {
   return (
     <div className="system-wrap screen">
       {system.error != null && <ErrorNote error={system.error} />}
-      {system.isLoading && <Loading label="Loading system status…" />}
+      {system.isLoading && <Loading label={t('Loading system status…')} />}
 
       {s && (
         <div className="sys-grid">
@@ -179,7 +252,7 @@ export function System() {
               <span className="icon-tile" style={{ width: 34, height: 34, color: TONE[backupTone] }}>
                 <Archive size={18} />
               </span>
-              <SectionLabel>Database backup</SectionLabel>
+              <SectionLabel>{t('Database backup')}</SectionLabel>
             </div>
             {s.backup ? (
               <>
@@ -187,15 +260,17 @@ export function System() {
                   {relTime(s.backup.completedAt)}
                 </div>
                 <div className="mono-meta sys-meta">
-                  {s.backup.file} · {fmtBytes(s.backup.sizeBytes)} · {s.backupCount} kept
+                  {s.backup.file} · {fmtBytes(s.backup.sizeBytes)} · {tn('{n} kept', '{n} kept', s.backupCount)}
                 </div>
               </>
             ) : (
               <>
                 <div className="sys-big" style={{ color: 'var(--red)' }}>
-                  none found
+                  {t('none found')}
                 </div>
-                <div className="mono-meta sys-meta">no dumps in the mounted backup directory — see the README's Backups section</div>
+                <div className="mono-meta sys-meta">
+                  {t("no dumps in the mounted backup directory — see the README's Backups section")}
+                </div>
               </>
             )}
             <button
@@ -204,7 +279,7 @@ export function System() {
               disabled={backupNow.isPending}
               onClick={() => backupNow.mutate()}
             >
-              {backupNow.isPending ? 'Backing up…' : 'Back up now'}
+              {backupNow.isPending ? t('Backing up…') : t('Back up now')}
             </button>
             {backupNow.error != null && <ErrorNote error={backupNow.error} />}
           </div>
@@ -214,26 +289,33 @@ export function System() {
               <span className="icon-tile" style={{ width: 34, height: 34, color: 'var(--blue)' }}>
                 <Database size={18} />
               </span>
-              <SectionLabel>Database</SectionLabel>
+              <SectionLabel>{t('Database')}</SectionLabel>
             </div>
             <div className="sys-big">{fmtBytes(s.dbSizeBytes)}</div>
             <div className="mono-meta sys-meta">
-              {s.counts.workouts ?? 0} workouts · {s.counts.healthDays ?? 0} health days · {s.counts.users ?? 0} users
+              {[
+                tn('{n} workout', '{n} workouts', s.counts.workouts ?? 0),
+                tn('{n} health day', '{n} health days', s.counts.healthDays ?? 0),
+                tn('{n} user', '{n} users', s.counts.users ?? 0),
+              ].join(' · ')}
               <br />
-              v{s.appVersion} · migration {s.migrationHead ?? 'unknown'}
+              {t('v{version} · migration {migration}', {
+                version: s.appVersion,
+                migration: s.migrationHead ?? t('unknown', undefined, 'migration'),
+              })}
             </div>
           </div>
         </div>
       )}
 
       <div style={{ margin: '26px 0 12px' }}>
-        <SectionLabel>Auth activity</SectionLabel>
+        <SectionLabel>{t('Auth activity')}</SectionLabel>
       </div>
       {events.error != null && <ErrorNote error={events.error} />}
-      {events.isLoading && <Loading label="Loading activity…" />}
+      {events.isLoading && <Loading label={t('Loading activity…')} />}
       {events.data && events.data.length === 0 && (
         <div className="mono-meta" style={{ padding: '14px 2px' }}>
-          No auth events recorded yet.
+          {t('No auth events recorded yet.')}
         </div>
       )}
       {events.data && events.data.length > 0 && (
@@ -252,7 +334,7 @@ export function System() {
                   </div>
                   <div className="t-meta">
                     {relTime(e.createdAt)}
-                    {e.ip ? ` · from ${e.ip}` : ''}
+                    {e.ip ? ` · ${t('from {ip}', { ip: e.ip })}` : ''}
                   </div>
                 </div>
               </div>

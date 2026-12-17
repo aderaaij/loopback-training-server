@@ -3,6 +3,8 @@
 // is PairingLink.swift in loopback-training-app: the two have to agree on the
 // link's shape.
 
+import { t } from './language'
+
 // Where the link lives: a page of the app's own site. It is not a link on the
 // app's URL scheme, because it carries a live code and iOS hands a scheme to
 // any app that claims it. A link on a domain goes only to the app that domain
@@ -46,26 +48,40 @@ const OWN_MACHINE = /^(localhost|0\.0\.0\.0|127(\.\d{1,3}){3}|\[::1?\])$/i
  * for the server on the phone.
  *
  * The same holds for the link that invites someone (lib/invite.ts), which is
- * opened on a device of theirs: `who` is what the messages call that device.
+ * opened on a device of theirs: `who` says which of the two the messages name.
  */
-export function checkPhoneAddress(input: string, who = 'the phone'): PhoneAddress {
+export function checkPhoneAddress(input: string, who: 'phone' | 'device' = 'phone'): PhoneAddress {
   const text = input.trim()
-  if (!text) return { url: null, problem: `Enter the address ${who} should connect to.` }
+  if (!text) {
+    return {
+      url: null,
+      problem:
+        who === 'phone'
+          ? t('Enter the address the phone should connect to.')
+          : t('Enter the address their device should connect to.'),
+    }
+  }
+  const notAnAddress = t('Enter the full address, starting with http:// or https://.')
   let parsed: URL
   try {
     parsed = new URL(text)
   } catch {
-    return { url: null, problem: 'Enter the full address, starting with http:// or https://.' }
+    return { url: null, problem: notAnAddress }
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return { url: null, problem: 'Enter the full address, starting with http:// or https://.' }
+    return { url: null, problem: notAnAddress }
   }
   if (OWN_MACHINE.test(parsed.hostname)) {
     return {
       url: null,
       problem:
-        `This address only works on this computer. Enter the one ${who} can reach: ` +
-        'the server’s name or IP address on your network, with the same port.',
+        who === 'phone'
+          ? t(
+              'This address only works on this computer. Enter the one the phone can reach: the server’s name or IP address on your network, with the same port.',
+            )
+          : t(
+              'This address only works on this computer. Enter the one their device can reach: the server’s name or IP address on your network, with the same port.',
+            ),
     }
   }
   return { url: parsed.origin + parsed.pathname.replace(/\/+$/, ''), problem: null }

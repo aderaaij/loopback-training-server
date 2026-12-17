@@ -16,6 +16,8 @@ export function inviteCodeFrom(hash: string): string | null {
   return new URLSearchParams(hash.replace(/^#/, '')).get('code') || null
 }
 
+import { t } from './language'
+
 // The server's rule (backend/app/invites.py), so the form can say what is
 // wrong before it asks. The server decides; this only saves a round trip.
 const USERNAME = /^[a-z0-9._-]{1,32}$/
@@ -30,9 +32,9 @@ export function normalizeUsername(input: string): string {
 /** Why a username cannot be used, in words for the person typing it, or null. */
 export function usernameProblem(input: string): string | null {
   const name = normalizeUsername(input)
-  if (!name) return 'Pick a username.'
-  if (name.length > 32) return 'A username is at most 32 characters.'
-  if (!USERNAME.test(name)) return 'Use letters, digits, dots, hyphens or underscores, without spaces.'
+  if (!name) return t('Pick a username.')
+  if (name.length > 32) return t('A username is at most 32 characters.')
+  if (!USERNAME.test(name)) return t('Use letters, digits, dots, hyphens or underscores, without spaces.')
   return null
 }
 

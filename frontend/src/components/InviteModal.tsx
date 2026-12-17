@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { copyText } from '../lib/clipboard'
 import { fmtDay } from '../lib/format'
 import { inviteLink } from '../lib/invite'
+import { t, tx } from '../lib/language'
 import { checkPhoneAddress } from '../lib/phonePairing'
 import { useCreateInvite, useRuntimeConfig } from '../lib/queries'
 import { inviteNeeds, inviteNote, reachOf, separateSignIn } from '../lib/reach'
@@ -29,14 +30,15 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
     return (
       <Modal onClose={onClose} width={440}>
         <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
-          Invite someone
+          {t('Invite someone')}
         </div>
         <div style={{ fontSize: 12.5, color: 'var(--muted)', margin: '5px 0 20px', lineHeight: 1.5 }}>
-          You get a link to send them. They pick their own username and password, and are then shown how to connect
-          their phone and their coach. You never see their password.
+          {t(
+            'You get a link to send them. They pick their own username and password, and are then shown how to connect their phone and their coach. You never see their password.',
+          )}
         </div>
 
-        <div className="field-label">Who is it for? (optional)</div>
+        <div className="field-label">{t('Who is it for? (optional)')}</div>
         <input
           className="field-input"
           placeholder="Sam Rivera"
@@ -47,7 +49,7 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
             if (e.key === 'Enter' && !create.isPending) create.mutate({ displayName: name.trim() || undefined })
           }}
         />
-        <div className="pair-hint">Greets them by name, and tells your invitations apart while they wait.</div>
+        <div className="pair-hint">{t('Greets them by name, and tells your invitations apart while they wait.')}</div>
 
         {create.error != null && (
           <div style={{ marginTop: 12 }}>
@@ -57,7 +59,7 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
 
         <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
           <button className="btn-ghost" style={{ flex: 1 }} onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button
             className="btn-accent"
@@ -65,7 +67,7 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
             disabled={create.isPending}
             onClick={() => create.mutate({ displayName: name.trim() || undefined })}
           >
-            {create.isPending ? 'Making the link…' : 'Make the link'}
+            {create.isPending ? t('Making the link…') : t('Make the link')}
           </button>
         </div>
       </Modal>
@@ -74,7 +76,7 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
 
   // The link opens this dashboard, at the address it is open at now unless
   // the admin says otherwise: the server does not know its own address.
-  const target = checkPhoneAddress(address, 'their device')
+  const target = checkPhoneAddress(address, 'device')
   const link = target.url ? inviteLink(target.url, invite.code) : null
   // For an admin making their own athlete account: this browser reaches the
   // dashboard at the address it has it open at, whatever is typed below and
@@ -91,19 +93,20 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal onClose={onClose} width={460}>
       <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
-        {invite.displayName ? `Invitation for ${invite.displayName}` : 'Invitation link'}
+        {invite.displayName ? t('Invitation for {name}', { name: invite.displayName }) : t('Invitation link')}
       </div>
       <div style={{ fontSize: 12.5, color: 'var(--muted)', margin: '5px 0 18px', lineHeight: 1.5 }}>
-        Send them this link, or let them scan the code with their phone&apos;s camera. It opens a page where they pick
-        a username and a password.
+        {t(
+          'Send them this link, or let them scan the code with their phone’s camera. It opens a page where they pick a username and a password.',
+        )}
       </div>
 
       {needs.length > 0 && (
         <div className="reach-needs" style={{ margin: '0 0 18px' }}>
           <div className="reach-needs-title">
             {reach?.kind === 'tailnet'
-              ? 'This is a Tailscale address. Before the link opens for them, they need:'
-              : 'This is a private address. Before the link opens for them, they need:'}
+              ? t('This is a Tailscale address. Before the link opens for them, they need:')
+              : t('This is a private address. Before the link opens for them, they need:')}
           </div>
           <ol>
             {needs.map((need) => (
@@ -114,17 +117,17 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
           </ol>
           {note && link && (
             <div className="reach-send">
-              <span>Their part of this, written for them:</span>
+              <span>{t('Their part of this, written for them:')}</span>
               <button
                 onClick={() =>
                   void copyText(`${note}\n${link}`).then((ok) => setNoteCopied(ok ? 'copied' : 'failed'))
                 }
               >
                 {noteCopied === 'copied'
-                  ? 'Copied'
+                  ? t('Copied')
                   : noteCopied === 'failed'
-                    ? 'Could not copy'
-                    : 'Copy the link with instructions'}
+                    ? t('Could not copy')
+                    : t('Copy the link with instructions')}
               </button>
             </div>
           )}
@@ -135,18 +138,18 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
         {link ? (
           <QRCodeSVG value={link} size={212} level="M" bgColor="#ffffff" fgColor="#000000" />
         ) : (
-          <div className="pair-qr-empty">Enter an address below to show the link to send.</div>
+          <div className="pair-qr-empty">{t('Enter an address below to show the link to send.')}</div>
         )}
       </div>
 
       {link && (
         <>
           <div className="pair-meta">
-            <span>Works once · good until {fmtDay(invite.expiresAt)}</span>
+            <span>{t('Works once · good until {date}', { date: fmtDay(invite.expiresAt) })}</span>
           </div>
           <div className="cli-box invite-link">{link}</div>
           <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
-            <CopyButton key={link} text={link} label="Copy link" />
+            <CopyButton key={link} text={link} label={t('Copy link')} />
             {canShare && (
               <button
                 className="btn-ghost"
@@ -154,12 +157,12 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
                 // Cancelling the share sheet rejects, which is not an error.
                 onClick={() =>
                   void navigator
-                    .share({ title: 'Loopback invitation', ...(note ? { text: note } : {}), url: link })
+                    .share({ title: t('Loopback invitation'), ...(note ? { text: note } : {}), url: link })
                     .catch(() => {})
                 }
               >
                 <ShareNetwork size={15} />
-                Share…
+                {t('Share…')}
               </button>
             )}
           </div>
@@ -167,7 +170,7 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
       )}
 
       <div className="field-label" style={{ marginTop: 18 }}>
-        Server address in the link
+        {t('Server address in the link')}
       </div>
       <input
         className="field-input"
@@ -184,21 +187,30 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
       <div className={target.problem ? 'pair-hint pair-hint-warn' : 'pair-hint'}>
         {target.problem ??
           (needs.length > 0
-            ? 'The link opens this dashboard, so their device has to be able to reach this address. What that takes is listed above.'
-            : 'The link opens this dashboard, so their device has to be able to reach this address. A public address asks nothing more of them. One that only works on your network or VPN needs their device on it.')}
+            ? t(
+                'The link opens this dashboard, so their device has to be able to reach this address. What that takes is listed above.',
+              )
+            : t(
+                'The link opens this dashboard, so their device has to be able to reach this address. A public address asks nothing more of them. One that only works on your network or VPN needs their device on it.',
+              ))}
       </div>
 
       <p className="connect-warn" style={{ marginTop: 16 }}>
-        The link is shown <strong style={{ color: 'var(--amber)' }}>only now</strong>. If it gets lost, withdraw the
-        invitation under Waiting invitations and make a new one. Making your own athlete account?{' '}
-        <a href={linkHere} style={{ color: 'var(--accent)' }}>
-          Open the link in this browser
-        </a>
-        .
+        {tx(
+          'The link is shown <b>only now</b>. If it gets lost, withdraw the invitation under Waiting invitations and make a new one. Making your own athlete account? <a>Open the link in this browser</a>.',
+          {
+            b: (text) => <strong style={{ color: 'var(--amber)' }}>{text}</strong>,
+            a: (text) => (
+              <a href={linkHere} style={{ color: 'var(--accent)' }}>
+                {text}
+              </a>
+            ),
+          },
+        )}
       </p>
 
       <button className="btn-ghost" style={{ width: '100%', marginTop: 16 }} onClick={onClose}>
-        Done
+        {t('Done')}
       </button>
     </Modal>
   )

@@ -4,6 +4,7 @@ import { CoachCard, PhoneAppCard } from '../components/ConnectCards'
 import { usePageHeader } from '../components/PageHeader'
 import { SectionLabel } from '../components/ui'
 import { useAuth } from '../lib/auth'
+import { t } from '../lib/language'
 import { APP_SITE } from '../lib/phonePairing'
 import { useLiveness } from '../lib/queries'
 import '../styles/settings.css'
@@ -19,7 +20,7 @@ export function Welcome() {
   const navigate = useNavigate()
   const liveness = useLiveness()
 
-  usePageHeader('Welcome', 'getting set up')
+  usePageHeader(t('Welcome'), t('getting set up'))
 
   if (!user) return null
   const first = (user.displayName || user.username).split(/\s+/)[0]
@@ -29,15 +30,16 @@ export function Welcome() {
   return (
     <div className="settings-wrap screen">
       <div className="welcome-lead">
-        <div className="display welcome-title">Welcome, {first}</div>
+        <div className="display welcome-title">{t('Welcome, {name}', { name: first })}</div>
         <p>
-          Your account is ready. Your training gets here through the iPhone app, and an AI coach can plan with you
-          once it is connected. Each step can also be done later, under Settings.
+          {t(
+            'Your account is ready. Your training gets here through the iPhone app, and an AI coach can plan with you once it is connected. Each step can also be done later, under Settings.',
+          )}
         </p>
       </div>
 
       <div style={{ marginBottom: 12 }}>
-        <SectionLabel>1 · Get the app</SectionLabel>
+        <SectionLabel>{t('1 · Get the app')}</SectionLabel>
       </div>
       <div className="profile-card">
         <span className="icon-tile" style={{ width: 36, height: 36, color: 'var(--accent)' }}>
@@ -45,10 +47,10 @@ export function Welcome() {
         </span>
         <div style={{ flex: 1, minWidth: 160 }}>
           <div className="display" style={{ fontSize: 16, fontWeight: 600 }}>
-            Loopback for iPhone
+            {t('Loopback for iPhone')}
           </div>
           <div className="mono-meta" style={{ marginTop: 3 }}>
-            sends your workouts and health data here, and puts planned runs on your Apple Watch
+            {t('sends your workouts and health data here, and puts planned runs on your Apple Watch')}
           </div>
         </div>
         {/* No referrer: the app's site has no business knowing this server's address. */}
@@ -59,27 +61,27 @@ export function Welcome() {
           target="_blank"
           rel="noopener noreferrer"
         >
-          Get the app
+          {t('Get the app')}
           <ArrowSquareOut size={14} />
         </a>
       </div>
 
       <div style={{ marginBottom: 12 }}>
-        <SectionLabel>2 · Connect your phone</SectionLabel>
+        <SectionLabel>{t('2 · Connect your phone')}</SectionLabel>
       </div>
       <PhoneAppCard user={user} />
 
       {coach && (
         <>
           <div style={{ marginBottom: 12 }}>
-            <SectionLabel>3 · Connect your coach</SectionLabel>
+            <SectionLabel>{t('3 · Connect your coach')}</SectionLabel>
           </div>
           <CoachCard />
         </>
       )}
 
       <button className="btn-ghost" style={{ padding: '11px 20px', fontSize: 13.5 }} onClick={() => navigate('/')}>
-        Go to your dashboard
+        {t('Go to your dashboard')}
         <ArrowRight size={15} />
       </button>
     </div>

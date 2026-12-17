@@ -10,6 +10,24 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Added
+
+- **The rest of the dashboard in Portuguese.** After the everyday screens,
+  the others go through the translation layer and are translated: Plans and
+  a plan's page, Coach notes, Health with the nutrition cards, the welcome
+  and invitation pages, the page where an assistant is approved, the dialogs
+  that connect the phone and the coach, and the admin's Users and System
+  screens. Portuguese is complete with this. A note's kind is translated
+  wherever it shows, and the numbers on these screens follow the language.
+  The note that goes out with an invitation link is written in the language
+  of the admin who sends it. Sentences that were put together from parts are
+  whole now, so a few read slightly differently in English: counts take
+  their singular ("1 plan", "1 day"), and the activity feed on System no
+  longer glues its lines together. Text the server or the coach wrote stays
+  as it was written, and a token made for the coach keeps its English name.
+
 ## [0.1.50] — 2026-12-17
 
 ### Added

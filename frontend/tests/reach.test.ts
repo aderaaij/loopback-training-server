@@ -4,8 +4,12 @@
  * advice by it.
  */
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { beforeEach, test } from 'node:test'
+import { setLanguageChoice } from '../src/lib/language.ts'
 import { canAsk, inviteNeeds, inviteNote, phoneHint, reachOf, separateSignIn } from '../src/lib/reach.ts'
+
+// The words these tests read are English.
+beforeEach(() => setLanguageChoice('en'))
 
 const kindOf = (url: string) => reachOf(url)?.kind
 

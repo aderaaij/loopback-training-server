@@ -111,6 +111,12 @@ export function kmDisplay(km: number, units: Units): number {
   return Number(distanceValue(km * 1000, units).toFixed(1))
 }
 
+/** The same, as text in the dashboard's language: "20" or "20,5". */
+export function fmtKm(km: number, units: Units): string {
+  const value = kmDisplay(km, units)
+  return fmtNumber(value, Number.isInteger(value) ? 0 : 1)
+}
+
 /** Short distance label for tight spots: "mi" or "k" (after the number). */
 export const distanceShortUnit = (units: Units) => (units === 'imperial' ? ' mi' : 'k')
 

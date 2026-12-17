@@ -6,12 +6,11 @@ import { LogoMark } from '../components/LogoMark'
 import { ApiError, api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { fmtDay } from '../lib/format'
+import { t, tx } from '../lib/language'
 import { MIN_PASSWORD, inviteCodeFrom, normalizeUsername, suggestUsername, usernameProblem } from '../lib/invite'
 import { useInviteCheck } from '../lib/queries'
 import type { LoginResponse } from '../lib/types'
 import '../styles/login.css'
-
-const GONE = 'This invitation is no longer valid: it was used, withdrawn, or has expired.'
 
 /**
  * The page behind an invitation link (backend/app/invites.py). Whoever opens
@@ -53,11 +52,11 @@ export function Join() {
       return
     }
     if (password.length < MIN_PASSWORD) {
-      setError(`The password needs at least ${MIN_PASSWORD} characters`)
+      setError(t('The password needs at least {n} characters', { n: MIN_PASSWORD }))
       return
     }
     if (password !== confirm) {
-      setError('The two passwords do not match')
+      setError(t('The two passwords do not match'))
       return
     }
     setBusy(true)
@@ -77,12 +76,12 @@ export function Join() {
       if (err instanceof ApiError && err.status === 404) {
         setGone(true)
       } else if (err instanceof ApiError && err.status === 429) {
-        setError('Too many attempts — wait a minute and try again')
+        setError(t('Too many attempts — wait a minute and try again'))
       } else if (err instanceof ApiError) {
         // The server says what is wrong in words: a taken name, a bad password.
         setError(err.detail)
       } else {
-        setError('That did not work — is the server reachable?')
+        setError(t('That did not work — is the server reachable?'))
       }
     } finally {
       setBusy(false)
@@ -96,49 +95,57 @@ export function Join() {
   if (invalid) {
     body = (
       <>
-        <div className="login-heading">This invitation cannot be used</div>
+        <div className="login-heading">{t('This invitation cannot be used')}</div>
         <div className="login-note">
-          {code == null ? 'The link is incomplete: open it again from the message it came in.' : GONE} If you already
-          made your account, {user ? 'it is a click away' : 'sign in'}. Otherwise ask whoever invited you for a new
-          link.
+          {code == null
+            ? t('The link is incomplete: open it again from the message it came in.')
+            : t('This invitation is no longer valid: it was used, withdrawn, or has expired.')}{' '}
+          {user
+            ? t('If you already made your account, it is a click away. Otherwise ask whoever invited you for a new link.')
+            : t('If you already made your account, sign in. Otherwise ask whoever invited you for a new link.')}
         </div>
         {/* Opening a used link again is how many people will come back: it is the one address they were sent. */}
         <Link className="login-submit join-link" to={user ? '/' : '/login'}>
-          {user ? 'Open the dashboard' : 'Sign in'}
+          {user ? t('Open the dashboard') : t('Sign in')}
         </Link>
       </>
     )
   } else if (checkFailed != null) {
     body = (
       <>
-        <div className="login-heading">The invitation could not be checked</div>
+        <div className="login-heading">{t('The invitation could not be checked')}</div>
         <div className="login-note">
           {checkFailed === 429
-            ? 'Too many attempts from this address. Wait a minute, then try again.'
-            : 'The server did not answer. Check your connection, then try again.'}
+            ? t('Too many attempts from this address. Wait a minute, then try again.')
+            : t('The server did not answer. Check your connection, then try again.')}
         </div>
         <button className="login-submit" type="button" onClick={() => void check.refetch()}>
-          Try again
+          {t('Try again')}
         </button>
       </>
     )
   } else if (!check.data) {
-    body = <div className="login-note">Checking your invitation…</div>
+    body = <div className="login-note">{t('Checking your invitation…')}</div>
   } else {
     body = (
       <>
-        <div className="login-heading">{check.data.invitedBy} invited you to Loopback</div>
+        <div className="login-heading">{t('{name} invited you to Loopback', { name: check.data.invitedBy })}</div>
         <div className="login-note">
-          Pick a username and a password. They are yours: {check.data.invitedBy} does not see the password.
+          {t('Pick a username and a password. They are yours: {name} does not see the password.', {
+            name: check.data.invitedBy,
+          })}
         </div>
         {user && (
           <div className="login-note join-switch">
-            This browser is signed in as <strong>{user.username}</strong>. Making this account signs it in as the new
-            one instead.
+            {tx(
+              'This browser is signed in as <b>{username}</b>. Making this account signs it in as the new one instead.',
+              { b: (text) => <strong>{text}</strong> },
+              { username: user.username },
+            )}
           </div>
         )}
 
-        <div className="login-field-label">Your name</div>
+        <div className="login-field-label">{t('Your name')}</div>
         <input
           className="login-input"
           type="text"
@@ -147,7 +154,7 @@ export function Join() {
           value={displayName}
           onChange={(e) => setTypedName(e.target.value)}
         />
-        <div className="login-field-label">Username</div>
+        <div className="login-field-label">{t('Username')}</div>
         <input
           className="login-input"
           type="text"
@@ -159,7 +166,7 @@ export function Join() {
           value={username}
           onChange={(e) => setTypedUsername(e.target.value)}
         />
-        <div className="login-field-label">Password (at least {MIN_PASSWORD} characters)</div>
+        <div className="login-field-label">{t('Password (at least {n} characters)', { n: MIN_PASSWORD })}</div>
         <input
           className="login-input"
           type="password"
@@ -167,7 +174,7 @@ export function Join() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <div className="login-field-label">Confirm password</div>
+        <div className="login-field-label">{t('Confirm password')}</div>
         <input
           className="login-input"
           type="password"
@@ -185,12 +192,12 @@ export function Join() {
         )}
 
         <button className="login-submit" type="submit" disabled={busy}>
-          {busy ? 'Making your account…' : 'Make my account'}
+          {busy ? t('Making your account…') : t('Make my account')}
         </button>
 
         <div className="login-foot">
           <LockKey size={14} />
-          This invitation works once, until {fmtDay(check.data.expiresAt)}
+          {t('This invitation works once, until {date}', { date: fmtDay(check.data.expiresAt) })}
         </div>
       </>
     )
@@ -212,7 +219,7 @@ export function Join() {
           />
           <div>
             <div className="brand-name">Loopback</div>
-            <div className="brand-sub">SELF-HOSTED TRAINING</div>
+            <div className="brand-sub">{t('SELF-HOSTED TRAINING')}</div>
           </div>
         </div>
 

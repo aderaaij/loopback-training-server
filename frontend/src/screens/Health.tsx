@@ -13,7 +13,8 @@ import {
 } from '../components/charts'
 import { NutritionSection } from '../components/NutritionCards'
 import { EmptyState, ErrorNote, Loading, SectionLabel } from '../components/ui'
-import { addDays, fmtDay, fmtHoursMinutes, fmtWeight, toDateKey } from '../lib/format'
+import { addDays, fmtDay, fmtHoursMinutes, fmtNumber, fmtWeight, toDateKey } from '../lib/format'
+import { t, tn } from '../lib/language'
 import { useHealthMetrics, useNutrition, useNutritionSummary } from '../lib/queries'
 import { useUnits } from '../lib/units'
 import type { HealthMetricsDay } from '../lib/types'
@@ -25,12 +26,23 @@ import '../styles/health.css'
 // so those ranges aggregate into ISO weeks. The line charts keep every day —
 // a dense line is still a legible line.
 const RANGES = [
-  { key: '30', label: '30d', days: 30, weekly: false },
-  { key: '90', label: '90d', days: 90, weekly: true },
-  { key: '365', label: '1y', days: 365, weekly: true },
+  { key: '30', days: 30, weekly: false },
+  { key: '90', days: 90, weekly: true },
+  { key: '365', days: 365, weekly: true },
 ] as const
 
 type Range = (typeof RANGES)[number]
+
+function rangeLabel(key: Range['key']): string {
+  switch (key) {
+    case '30':
+      return t('30d')
+    case '90':
+      return t('90d')
+    case '365':
+      return t('1y')
+  }
+}
 
 const SLEEP_COLORS = { deep: '#3A4A6E', core: '#6E91FF', rem: '#48C7C7' }
 
@@ -61,18 +73,18 @@ function RecoveryChart({ days }: { days: HealthMetricsDay[] }) {
   return (
     <div className="chart-card" style={{ gridColumn: 'span 2' }}>
       <div className="chart-head">
-        <SectionLabel>Recovery · resting HR + HRV</SectionLabel>
+        <SectionLabel>{t('Recovery · resting HR + HRV')}</SectionLabel>
         <div className="hm-legend">
           {lastRhr != null && (
             <span style={{ color: 'var(--orange)' }}>
               <span className="line-swatch" style={{ background: 'var(--orange)' }} />
-              RHR {Math.round(lastRhr)} bpm
+              {t('RHR {n} bpm', { n: Math.round(lastRhr) })}
             </span>
           )}
           {lastHrv != null && (
             <span style={{ color: 'var(--green)' }}>
               <span className="line-swatch" style={{ background: 'var(--green)' }} />
-              HRV {Math.round(lastHrv)} ms
+              {t('HRV {n} ms', { n: Math.round(lastHrv) })}
             </span>
           )}
         </div>
@@ -102,9 +114,9 @@ function RecoveryChart({ days }: { days: HealthMetricsDay[] }) {
           {hovered && (
             <>
               <span className="tip-date">{fmtDay(hovered.date)}</span>
-              <TipRow color="var(--orange)" label="Resting HR"
+              <TipRow color="var(--orange)" label={t('Resting HR')}
                 value={hovered.resting_heart_rate != null ? `${Math.round(hovered.resting_heart_rate)} bpm` : '—'} />
-              <TipRow color="var(--green)" label="HRV"
+              <TipRow color="var(--green)" label={t('HRV')}
                 value={hovered.hrv_sdnn != null ? `${Math.round(hovered.hrv_sdnn)} ms` : '—'} />
             </>
           )}
@@ -171,7 +183,7 @@ function sleepBars(days: HealthMetricsDay[], weekly: boolean): SleepBar[] {
   }
   if (!weekly) return withSleep.map((d) => toBar([d], d.date, fmtDay(d.date)))
   return groupByWeek(withSleep, (d) => d.date).map((g) =>
-    toBar(g.rows, g.week, `week of ${fmtDay(g.week)}`),
+    toBar(g.rows, g.week, t('week of {date}', { date: fmtDay(g.week) })),
   )
 }
 
@@ -193,8 +205,8 @@ function SleepChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
   return (
     <div className="chart-card" style={{ background: 'var(--card)' }}>
       <div className="chart-head">
-        <SectionLabel>Sleep{range.weekly && ' · weekly'}</SectionLabel>
-        <span className="mono-meta">{avg != null ? `${fmtHoursMinutes(avg)} avg` : '—'}</span>
+        <SectionLabel>{range.weekly ? t('Sleep · weekly') : t('Sleep')}</SectionLabel>
+        <span className="mono-meta">{avg != null ? t('{value} avg', { value: fmtHoursMinutes(avg) }) : '—'}</span>
       </div>
       <div className="chart-hover" {...hover.bind}>
         <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
@@ -226,20 +238,20 @@ function SleepChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
           {hovered && (
             <>
               <span className="tip-date">{hovered.label}</span>
-              <TipRow label={range.weekly ? 'Asleep · avg' : 'Asleep'}
+              <TipRow label={range.weekly ? t('Asleep · avg') : t('Asleep')}
                 value={hovered.duration != null ? fmtHoursMinutes(hovered.duration) : '—'} />
               {hovered.staged ? (
                 <>
-                  <TipRow color={SLEEP_COLORS.deep} label="Deep" value={fmtHoursMinutes(hovered.deep)} />
-                  <TipRow color={SLEEP_COLORS.core} label="Core" value={fmtHoursMinutes(hovered.core)} />
-                  <TipRow color={SLEEP_COLORS.rem} label="REM" value={fmtHoursMinutes(hovered.rem)} />
+                  <TipRow color={SLEEP_COLORS.deep} label={t('Deep')} value={fmtHoursMinutes(hovered.deep)} />
+                  <TipRow color={SLEEP_COLORS.core} label={t('Core')} value={fmtHoursMinutes(hovered.core)} />
+                  <TipRow color={SLEEP_COLORS.rem} label={t('REM')} value={fmtHoursMinutes(hovered.rem)} />
                 </>
               ) : (
-                <span className="tip-note">No stage breakdown recorded.</span>
+                <span className="tip-note">{t('No stage breakdown recorded.')}</span>
               )}
               {range.weekly && (
                 <span className="tip-note">
-                  {hovered.nights} {hovered.nights === 1 ? 'night' : 'nights'} recorded
+                  {tn('{n} night recorded', '{n} nights recorded', hovered.nights)}
                 </span>
               )}
             </>
@@ -249,15 +261,15 @@ function SleepChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
       <div className="chart-legend">
         <span className="cl">
           <span className="sw" style={{ background: SLEEP_COLORS.deep }} />
-          Deep
+          {t('Deep')}
         </span>
         <span className="cl">
           <span className="sw" style={{ background: SLEEP_COLORS.core }} />
-          Core
+          {t('Core')}
         </span>
         <span className="cl">
           <span className="sw" style={{ background: SLEEP_COLORS.rem }} />
-          REM
+          {t('REM')}
         </span>
       </div>
     </div>
@@ -287,7 +299,7 @@ function WeightChart({ days }: { days: HealthMetricsDay[] }) {
   return (
     <div className="chart-card">
       <div className="chart-head">
-        <SectionLabel>Weight</SectionLabel>
+        <SectionLabel>{t('Weight')}</SectionLabel>
         <span className="mono-meta">{fmtWeight(last, units)}</span>
       </div>
       <div className="chart-hover" {...hover.bind}>
@@ -307,12 +319,12 @@ function WeightChart({ days }: { days: HealthMetricsDay[] }) {
           {hovered && (
             <>
               <span className="tip-date">{fmtDay(hovered.date)}</span>
-              <TipRow color="var(--accent)" label="Weight" value={fmtWeight(hovered.weight, units)} />
+              <TipRow color="var(--accent)" label={t('Weight')} value={fmtWeight(hovered.weight, units)} />
               {hovered.body_fat_percentage != null && (
-                <TipRow label="Body fat" value={`${hovered.body_fat_percentage.toFixed(1)} %`} />
+                <TipRow label={t('Body fat')} value={`${fmtNumber(hovered.body_fat_percentage, 1)} %`} />
               )}
               {hovered.lean_body_mass != null && (
-                <TipRow label="Lean mass" value={fmtWeight(hovered.lean_body_mass, units)} />
+                <TipRow label={t('Lean mass')} value={fmtWeight(hovered.lean_body_mass, units)} />
               )}
             </>
           )}
@@ -338,15 +350,15 @@ function Vo2Chart({ days }: { days: HealthMetricsDay[] }) {
   const last = present[present.length - 1]
   // Round first, then take the sign: -0.04 must not print "−0.0".
   const change = Math.round((last - present[0]) * 10) / 10
-  const changeText = change === 0 ? '0.0' : `${change > 0 ? '+' : '−'}${Math.abs(change).toFixed(1)}`
+  const changeText = change === 0 ? fmtNumber(0, 1) : `${change > 0 ? '+' : '−'}${fmtNumber(Math.abs(change), 1)}`
   const px = (i: number) => (days.length > 1 ? (i * W) / (days.length - 1) : W / 2)
 
   return (
     <div className="chart-card">
       <div className="chart-head">
-        <SectionLabel>VO2 max</SectionLabel>
+        <SectionLabel>{t('VO2 max')}</SectionLabel>
         <span className="mono-meta">
-          {last.toFixed(1)} · {changeText}
+          {fmtNumber(last, 1)} · {changeText}
         </span>
       </div>
       <div className="chart-hover" {...hover.bind}>
@@ -366,7 +378,7 @@ function Vo2Chart({ days }: { days: HealthMetricsDay[] }) {
           {hovered && (
             <>
               <span className="tip-date">{fmtDay(hovered.date)}</span>
-              <TipRow color="var(--green)" label="VO2 max" value={`${hovered.vo2_max!.toFixed(1)} ml/kg/min`} />
+              <TipRow color="var(--green)" label={t('VO2 max')} value={`${fmtNumber(hovered.vo2_max!, 1)} ml/kg/min`} />
             </>
           )}
         </ChartTooltip>
@@ -390,7 +402,7 @@ function stepBars(days: HealthMetricsDay[], weekly: boolean): StepBar[] {
   })
   if (!weekly) return withSteps.map((d) => toBar([d], d.date, fmtDay(d.date)))
   return groupByWeek(withSteps, (d) => d.date).map((g) =>
-    toBar(g.rows, g.week, `week of ${fmtDay(g.week)}`),
+    toBar(g.rows, g.week, t('week of {date}', { date: fmtDay(g.week) })),
   )
 }
 
@@ -411,8 +423,8 @@ function StepsChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
   return (
     <div className="chart-card" style={{ gridColumn: 'span 2', background: 'var(--card)' }}>
       <div className="chart-head">
-        <SectionLabel>{range.weekly ? 'Steps · weekly average' : 'Daily steps'}</SectionLabel>
-        <span className="mono-meta">{avg != null ? `${Math.round(avg).toLocaleString('en-US')} avg` : '—'}</span>
+        <SectionLabel>{range.weekly ? t('Steps · weekly average') : t('Daily steps')}</SectionLabel>
+        <span className="mono-meta">{avg != null ? t('{value} avg', { value: fmtNumber(Math.round(avg), 0, true) }) : '—'}</span>
       </div>
       <div className="chart-hover" {...hover.bind}>
         <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
@@ -437,15 +449,15 @@ function StepsChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
             <>
               <span className="tip-date">{hovered.label}</span>
               <TipRow color={hovered.steps > 10000 ? 'var(--green)' : 'var(--accent)'}
-                label={range.weekly ? 'Steps · avg/day' : 'Steps'}
-                value={Math.round(hovered.steps).toLocaleString('en-US')} />
+                label={range.weekly ? t('Steps · avg/day') : t('Steps')}
+                value={fmtNumber(Math.round(hovered.steps), 0, true)} />
               {hovered.active != null && (
-                <TipRow label={range.weekly ? 'Active · avg/day' : 'Active energy'}
+                <TipRow label={range.weekly ? t('Active · avg/day') : t('Active energy')}
                   value={`${Math.round(hovered.active)} kcal`} />
               )}
               {range.weekly && (
                 <span className="tip-note">
-                  {hovered.days} {hovered.days === 1 ? 'day' : 'days'} recorded
+                  {tn('{n} day recorded', '{n} days recorded', hovered.days)}
                 </span>
               )}
             </>
@@ -467,7 +479,10 @@ export function Health() {
   const days = useMemo(() => [...(data ?? [])].reverse(), [data])
   const nutritionDays = useMemo(() => [...(nutrition.data ?? [])].reverse(), [nutrition.data])
 
-  usePageHeader('Health trends', data ? `${data.length} days of metrics in range` : undefined)
+  usePageHeader(
+    t('Health trends'),
+    data ? tn('{n} day of metrics in range', '{n} days of metrics in range', data.length) : undefined,
+  )
 
   return (
     <div className="screen">
@@ -475,20 +490,21 @@ export function Health() {
         <div className="seg-toggle">
           {RANGES.map((r) => (
             <button key={r.key} className={range.key === r.key ? 'on' : ''} onClick={() => setRange(r)}>
-              {r.label}
+              {rangeLabel(r.key)}
             </button>
           ))}
         </div>
       </div>
 
       {error && <ErrorNote error={error} />}
-      {isLoading && <Loading label="Loading metrics…" />}
+      {isLoading && <Loading label={t('Loading metrics…')} />}
 
       {!isLoading && days.length === 0 && !error && (
         <div className="card">
-          <EmptyState icon={Heartbeat} title="No health data in this range">
-            Daily metrics (sleep, resting HR, HRV, weight, steps) sync from HealthKit via the iOS
-            app. Widen the range or check the app is logged in.
+          <EmptyState icon={Heartbeat} title={t('No health data in this range')}>
+            {t(
+              'Daily metrics (sleep, resting HR, HRV, weight, steps) sync from HealthKit via the iOS app. Widen the range or check the app is logged in.',
+            )}
           </EmptyState>
         </div>
       )}
