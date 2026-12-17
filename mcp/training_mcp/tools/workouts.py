@@ -221,7 +221,9 @@ async def get_workout_context(workout_id: str) -> dict | list:
     Get what the server holds about a recorded workout besides its data: the
     queued session it fulfilled, the training plan behind that session, any
     missed-workout feedback filed against it, how the run differed from the
-    session, and the analysis of the run that was saved earlier.
+    session, and the analysis of the run that was saved earlier. For a
+    strength workout: the planned strength sessions it counts for, and how the
+    athlete's strength app knows it.
 
     Call it before analysing a specific workout: it says what was planned,
     and what was already concluded about this run in an earlier conversation.
@@ -231,7 +233,7 @@ async def get_workout_context(workout_id: str) -> dict | list:
                     get_workout_detail return).
 
     Returns:
-        Object with workout_id, plan_workout_id, plan_link_manual, and five
+        Object with workout_id, plan_workout_id, plan_link_manual, and six
         nullable keys:
         - queue_item: title, description, activity_type, live status (e.g.
           "completed", "skipped"), scheduled_date, plan_id, the workout_data
@@ -255,9 +257,26 @@ async def get_workout_context(workout_id: str) -> dict | list:
           read the run differently. Null when none was saved, or the athlete
           removed it. It belongs to the run, so an unplanned run can have
           one.
+        - strength_app_workout: set when the athlete logs strength in an app
+          (strength_app in get_plan_context) and this workout came from it:
+          app, workout_id (the app's own id for the session) and title (its
+          name there). Find the session by them in that app's connector,
+          for the exercises, sets and weights Loopback does not hold; its
+          start and end are this workout's. workout_id or title is null when
+          the app did not write it. Null for any other workout.
 
-        The first four null (with plan_workout_id null) means an unplanned
-        run — that's normal, not an error.
+        And one list:
+        - strength_sessions: the planned strength sessions (a plan's
+          strength schedule) this workout counts for, each with plan_id,
+          plan_name, date, title and routine_id. A strength workout counts
+          for the sessions on its own day when it is the first strength
+          workout of that day, as on get_training_calendar. Empty for any
+          other workout.
+
+        The first four null (with plan_workout_id null) means the workout
+        fulfilled no queued session. For a run that means it was unplanned,
+        which is normal, not an error. A strength workout never fulfils a
+        queued session: strength_sessions says whether it was planned.
 
         plan_link_manual true means the athlete linked this workout to the
         session by hand afterwards (or unlinked it). They are saying it counts
@@ -299,6 +318,14 @@ async def save_workout_analysis(
     has seen the analysis in the conversation, and after any correction they
     made to it: what is saved should be what they were told.
 
+    A strength workout gets one the same way, when you went through that
+    session with the athlete. It is about the session: how it went against
+    the planned strength session (strength_sessions in get_workout_context)
+    or earlier sessions, its length and heart rate, and the exercises, sets
+    and weights only as you read them in the athlete's strength app
+    (strength_hint in get_plan_context) or heard them from the athlete.
+    Never write sets or weights you did not read or hear.
+
     Do NOT save for a quick look at a run ("how far was Tuesday's?"), for a
     weekly review that gives several runs a line each, or for a general talk
     about training. What the athlete tells you that matters beyond this one
@@ -325,10 +352,11 @@ async def save_workout_analysis(
             language you talk with them in. About 60 to 200 words (6000
             characters at most) saying: what the run showed, how it compared
             with the planned session or with earlier comparable runs, and
-            one thing to take into the next session. Give figures in the
-            athlete's units (`units_hint` from get_plan_context). It has to
-            stand on its own: the athlete reads it days later without the
-            conversation beside it.
+            one thing to take into the next session; for a strength session
+            the same, held against the planned session or earlier sessions.
+            Give figures in the athlete's units (`units_hint` from
+            get_plan_context). It has to stand on its own: the athlete reads
+            it days later without the conversation beside it.
             Formatting: plain text, or this much Markdown and no more:
             paragraphs separated by an empty line, **bold**, *italic*, and
             bullet lines starting with "- ". No headings, tables, links or

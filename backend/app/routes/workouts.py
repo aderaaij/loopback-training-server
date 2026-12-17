@@ -19,6 +19,7 @@ from app.models.queue import WorkoutQueue
 from app.models.shoe import Shoe
 from app.models.workout import Workout, WorkoutAnalysis
 from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id
+from app.routes.schedule import STRENGTH_ACTIVITY, build_calendar
 from app.schemas.sleep import parse_timezone
 from app.schemas.training_load import TrainingLoadRead
 from app.schemas.workout import (
@@ -29,6 +30,7 @@ from app.schemas.workout import (
     BestEffortWorkout,
     PlanDeviationRead,
     PlanDeviationUpdate,
+    StrengthAppWorkout,
     WorkoutAnalysisRead,
     WorkoutAnalysisUpdate,
     WorkoutContextQueueItem,
@@ -38,8 +40,10 @@ from app.schemas.workout import (
     WorkoutPlanLinkUpdate,
     WorkoutRead,
     WorkoutShoeUpdate,
+    WorkoutStrengthSession,
     WorkoutSummary,
 )
+from app.strength_apps import strength_app
 from app.tenancy import get_owned
 from app.training_load import (
     DEFAULT_WEEKS,
@@ -704,6 +708,44 @@ def get_workout_heartrate(
     return samples
 
 
+def _strength_app_workout(db: DbSession, user, workout: Workout) -> StrengthAppWorkout | None:
+    """The workout as the athlete's strength app knows it: set only when the
+    athlete chose an app and the workout came from it."""
+    app = strength_app(user.strength_app)
+    if app is None or not app.wrote(workout.source):
+        return None
+    # Two keys of the metadata, not the column: `data` also holds the heart
+    # rate samples, and the context returns none.
+    workout_id, title = db.execute(
+        select(
+            Workout.data[("metadata", app.workout_id_key)].astext,
+            Workout.data[("metadata", app.title_key)].astext,
+        ).where(Workout.id == workout.id)
+    ).one()
+    return StrengthAppWorkout(app=app.key, workout_id=workout_id or None, title=title or None)
+
+
+def _strength_sessions(db: DbSession, user, workout: Workout) -> list[WorkoutStrengthSession]:
+    """The planned strength sessions this workout counts for, as the
+    calendar has them on the workout's own day. Only a strength workout can
+    count for one, so the calendar is not asked about anything else."""
+    if workout.activity_type != STRENGTH_ACTIVITY:
+        return []
+    tz = athlete_zone(user)
+    day = workout_day(workout.start_date, workout.time_zone, tz)
+    return [
+        WorkoutStrengthSession(
+            plan_id=entry["planId"],
+            plan_name=entry["planName"],
+            date=entry["date"],
+            title=entry["title"],
+            routine_id=entry["routineId"],
+        )
+        for entry in build_calendar(db, user.id, day, day, tz)["entries"]
+        if entry["kind"] == "strength" and entry["workoutId"] == str(workout.id)
+    ]
+
+
 def _context(db: DbSession, user, workout: Workout) -> WorkoutContextRead:
     queue_item = plan = feedback = None
     if workout.plan_workout_id is not None:
@@ -738,6 +780,8 @@ def _context(db: DbSession, user, workout: Workout) -> WorkoutContextRead:
         feedback=feedback,
         plan_deviation=workout.plan_deviation,
         analysis=db.get(WorkoutAnalysis, workout.id),
+        strength_app_workout=_strength_app_workout(db, user, workout),
+        strength_sessions=_strength_sessions(db, user, workout),
     )
 
 
@@ -751,7 +795,11 @@ def get_workout_context(workout_id: uuid.UUID, db: DbSession, user: CurrentUser)
     Also the one place the coach's analysis of the workout is read
     (`analysis`, null until one is saved). What the athlete shares does not
     hold it back: it is the coach's own text about a workout, and workouts
-    are always shared."""
+    are always shared.
+
+    For a strength workout: the planned strength sessions it counts for
+    (`strength_sessions`), and, when it came from the app the athlete logs
+    strength in, that app's id and title for it (`strength_app_workout`)."""
     return _context(db, user, get_owned(db, Workout, workout_id, user))
 
 

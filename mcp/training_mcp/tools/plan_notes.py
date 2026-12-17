@@ -80,6 +80,13 @@ async def get_plan_context(
             its last days, has no review from you yet. It names the plan.
             Offer the athlete a look back at it (get_plan_summary, then
             save_plan_review) before planning what comes next.
+          - strength_app: the app the athlete logs strength training in
+            ("hevy"), or null when they use none of the apps Loopback knows
+            or have not said.
+          - strength_hint: what that app means for you: where a strength
+            session's exercises, sets and weights are, how to find a session
+            there, and where routine ids come from. Follow it. Empty when no
+            app is chosen.
     """
     try:
         return await client.get_plan_context(

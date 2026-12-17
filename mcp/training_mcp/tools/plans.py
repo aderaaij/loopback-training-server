@@ -109,9 +109,11 @@ async def get_plan(plan_id: str) -> dict | list:
         - progress: session counts (total/completed/skipped/remaining) —
           queued Apple Watch runs, plus scheduled strength sessions for plans
           with a recurring schedule. A strength session counts as completed
-          when a synced Hevy workout landed on its date, skipped when the
-          date passed with no match, remaining otherwise. (The runs_* field
-          names predate strength support; they count sessions of either kind.)
+          when a strength workout (`traditionalStrength`, as the athlete's
+          strength app writes it to Apple Health) landed on its date, skipped
+          when the date passed with no match, remaining otherwise. (The
+          runs_* field names predate strength support; they count sessions
+          of either kind.)
         - finishable: true when an active plan looks done (window passed, or
           every session retired with ≥1 completed and no end date still
           ahead — a plan queued a week at a time is not done each time its
@@ -295,11 +297,14 @@ async def set_strength_schedule(
     also combine: a weekly pattern, with `move_strength_session` or
     `remove_strength_session` for the weeks that differ.
 
-    Use this for strength / Hevy cycles: the schedule references Hevy routines
-    by id + title (get them from the hevy-mcp first). These sessions are plan
-    markers only — they are NOT pushed to the Apple Watch (that's for running
-    interval workouts). Completed strength sessions auto-match by date via the
-    HealthKit `traditionalStrength` workouts that Hevy already syncs in.
+    Use this for strength cycles: each day names its session by title, and
+    can name a routine in the athlete's strength app by its id.
+    `strength_hint` in get_plan_context says which app that is and where its
+    routine ids come from; with no app, leave routineId out. These sessions
+    are plan markers only — they are NOT pushed to the Apple Watch (that's
+    for running interval workouts). Completed strength sessions auto-match by
+    date via the HealthKit `traditionalStrength` workouts the athlete's
+    strength app writes to Apple Health.
 
     IMPORTANT — avoid conflicts: call `get_training_calendar` first to see
     scheduled runs, and place strength days on free weekdays. The response also
@@ -314,9 +319,9 @@ async def set_strength_schedule(
         days: Which weekday gets which routine — set only the days that have
             a session. Example:
             {
-                "mon": {"title": "Lower", "routineId": "hevy-abc"},
-                "wed": {"title": "Upper Push", "routineId": "hevy-def"},
-                "fri": {"title": "Deadlifts + Pull", "routineId": "hevy-ghi"}
+                "mon": {"title": "Lower", "routineId": "routine-abc"},
+                "wed": {"title": "Upper Push", "routineId": "routine-def"},
+                "fri": {"title": "Deadlifts + Pull", "routineId": "routine-ghi"}
             }
         time: Optional default time of day "HH:MM".
         timezone: Optional IANA timezone (e.g. "Europe/Lisbon").
@@ -359,15 +364,18 @@ async def add_strength_session(
     starts its schedule.
 
     Like every strength session it is a plan marker, not a watch workout, and
-    it counts as done when a Hevy workout syncs in on that date. Adding the
-    same title on the same date again replaces it.
+    it counts as done when a strength workout syncs in on that date (the one
+    the athlete's strength app writes to Apple Health). Adding the same title
+    on the same date again replaces it.
 
     Args:
         plan_id: UUID of the strength plan (create_plan with activity_type
             "strength").
         date: The day of the session (YYYY-MM-DD).
         title: What the session is, e.g. "Lower body + core".
-        routine_id: Optional Hevy routine id (from the hevy-mcp).
+        routine_id: Optional id of the routine in the athlete's strength app.
+            `strength_hint` in get_plan_context says where it comes from;
+            leave it out when there is none.
 
     Returns:
         The resolved schedule: dated `sessions` (`recurring` is false for

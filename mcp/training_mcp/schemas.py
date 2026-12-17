@@ -297,16 +297,19 @@ class WorkoutActionItem(BaseModel):
         return self
 
 
-# --- Recurring weekly schedule (strength / Hevy cycles on a plan) --------------
+# --- Recurring weekly schedule (strength cycles on a plan) ---------------------
 
 
 class ScheduleDaySlot(BaseModel):
-    """One weekday's session — a reference to an external routine (e.g. a Hevy routine)."""
+    """One weekday's session, which can name a routine in the athlete's strength app."""
 
     model_config = ConfigDict(extra="forbid")
 
     title: str = Field(description='Session title shown on the calendar (e.g. "Lower", "Upper Push").')
-    routineId: str | None = Field(default=None, description="Opaque routine id from hevy-mcp, or null.")
+    routineId: str | None = Field(
+        default=None,
+        description="Id of the routine in the athlete's strength app (see strength_hint in get_plan_context), or null.",
+    )
 
 
 class WeeklyDays(BaseModel):
