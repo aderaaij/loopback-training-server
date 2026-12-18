@@ -424,10 +424,571 @@ export const esES: Catalog = {
     Source: 'Origen',
     'Loading…': 'Cargando…',
     'Load more': 'Cargar más',
+
+    // screens/Plans.tsx
+    Current: 'Actuales',
+    Archived: 'Archivados',
+    'Loading plans…': 'Cargando los planes…',
+    'No plans yet': 'Aún no hay planes',
+    'Training plans are created by your LLM coach in conversation — goals, guardrails, phases, and a weekly schedule all land here.':
+      'Los planes de entrenamiento los crea tu entrenador de IA en una conversación — objetivos, límites, fases y un horario semanal llegan todos aquí.',
+    open: 'abierto',
+
+    // screens/PlanDetail.tsx
+    'by week {week}': 'para la semana {week}',
+    'W{week}': 'S{week}',
+    Plan: 'Plan', // the same in Spanish
+    'Loading plan…': 'Cargando el plan…',
+    Phases: 'Fases',
+    'Phase {n}': 'Fase {n}',
+    CURRENT: 'ACTUAL',
+    Goals: 'Objetivos',
+    Guardrails: 'Límites',
+    'Schedule check': 'Revisión del calendario',
+    sound: 'correcto',
+    'pace-estimated': 'estimado por el ritmo',
+    'Upcoming weeks': 'Próximas semanas',
+    'wk {date}': 'sem. {date}',
+    '<b>{distance}</b> planned (+{done} done)': '<b>{distance}</b> previstos (+{done} hechos)',
+    '<b>{distance}</b> planned': '<b>{distance}</b> previstos',
+    'long {distance}': 'tirada larga {distance}',
+    '{ratio}× base': '{ratio}× la base',
+    'no baseline': 'sin base',
+    'Deterministic checks vs your last 4 weeks of training · ≈ volumes rest on a pace estimate':
+      'Comprobaciones con reglas fijas frente a tus últimas 4 semanas de entrenamiento · los volúmenes con ≈ se basan en una estimación del ritmo',
+    'Weekly schedule': 'Horario semanal',
+    Sessions: 'Sesiones',
+    '{weeks} wk from {date}': '{weeks} sem. desde el {date}',
+    'Next sessions': 'Próximas sesiones',
+    'Athlete context': 'Contexto del atleta',
+    Background: 'Antecedentes',
+    'unrecognised key': 'clave no reconocida',
+    'Queued sessions from this plan': 'Sesiones de este plan en la cola',
+
+    // lib/activity.ts: note kinds
+    Decision: 'Decisión',
+    Preference: 'Preferencia',
+    Constraint: 'Restricción',
+    Context: 'Contexto',
+    Observation: 'Observación',
+    Blocker: 'Obstáculo',
+    Feedback: 'Comentario',
+    Decisions: 'Decisiones',
+    Preferences: 'Preferencias',
+    Constraints: 'Restricciones',
+    Contexts: 'Contextos',
+    Observations: 'Observaciones',
+    Blockers: 'Obstáculos',
+    Feedbacks: 'Comentarios',
+
+    // screens/Notes.tsx
+    'Edit note': 'Editar nota',
+    'Correcting the coach’s memory is a first-class action — the LLM reads this back.':
+      'Corregir la memoria de tu entrenador es parte del uso normal — la IA vuelve a leer esto.',
+    Kind: 'Tipo',
+    'Body (optional)': 'Texto (opcional)',
+    Importance: 'Importancia',
+    'Expires (optional)': 'Caduca (opcional)',
+    Save: 'Guardar',
+    'Loading context…': 'Cargando el contexto…',
+    'What your coach sees': 'Lo que ve tu entrenador',
+    'Resolved active plan': 'Plan activo encontrado',
+    'No active plan resolved.': 'No se encontró ningún plan activo.',
+    'Ranked notes fed to LLM': 'Notas que recibe la IA, por orden',
+    'No notes in the context window.': 'No hay notas en la ventana de contexto.',
+    'Expired & low-importance notes are omitted. Edit or delete any note to correct what the coach remembers.':
+      'Se omiten las notas caducadas y las de poca importancia. Edita o elimina cualquier nota para corregir lo que recuerda tu entrenador.',
+    'Coach notes': 'Notas del entrenador',
+    'Loading notes…': 'Cargando las notas…',
+    'No notes yet': 'Aún no hay notas',
+    'As you talk to your LLM coach it distils decisions, preferences, constraints and observations into notes here — its memory between conversations.':
+      'Mientras hablas con tu entrenador de IA, él resume aquí en notas las decisiones, preferencias, restricciones y observaciones — es su memoria entre conversaciones.',
+    'life context': 'contexto personal',
+    Expired: 'Caducada',
+    Edit: 'Editar',
+    'Delete this note?': '¿Eliminar esta nota?',
+    'The coach will no longer see it in any future conversation.':
+      'Tu entrenador dejará de verla en cualquier conversación futura.',
+
+    // screens/Health.tsx
+    '30d': '30 d',
+    '90d': '90 d',
+    '1y': '1 año',
+    'Recovery · resting HR + HRV': 'Recuperación · FC en reposo + VFC',
+    'RHR {n} bpm': 'FC reposo {n} bpm', // the dashboard shows bpm as a unit everywhere; "ppm" here is steps per minute
+    'HRV {n} ms': 'VFC {n} ms',
+    'Sleep · weekly': 'Sueño · semanal',
+    '{value} avg': '{value} de media',
+    'Asleep · avg': 'Dormido · media',
+    Asleep: 'Dormido',
+    Deep: 'Profundo',
+    Core: 'Básico',
+    REM: 'REM', // the same in Spanish
+    'No stage breakdown recorded.': 'No se registraron las fases del sueño.',
+    'Body fat': 'Grasa corporal',
+    'Lean mass': 'Masa magra',
+    'VO2 max': 'VO2 máx.',
+    'Steps · weekly average': 'Pasos · media semanal',
+    'Daily steps': 'Pasos diarios',
+    'Steps · avg/day': 'Pasos · media/día',
+    Steps: 'Pasos',
+    'Active · avg/day': 'Activa · media/día',
+    'Active energy': 'Energía activa',
+    'Health trends': 'Tendencias de salud',
+    'Loading metrics…': 'Cargando las métricas…',
+    'No health data in this range': 'No hay datos de salud en este periodo',
+    'Daily metrics (sleep, resting HR, HRV, weight, steps) sync from HealthKit via the iOS app. Widen the range or check the app is logged in.':
+      'Las métricas diarias (sueño, FC en reposo, VFC, peso, pasos) se sincronizan desde HealthKit a través de la app de iOS. Amplía el periodo o comprueba que la app tiene la sesión iniciada.',
+    'week of {date}': 'semana del {date}',
+
+    // components/NutritionCards.tsx
+    Carbs: 'Carbos',
+    Protein: 'Proteínas',
+    Fat: 'Grasas',
+    'Macros · grams per day': 'Macros · gramos al día',
+    partial: 'parcial',
+    Total: 'Total', // the same in Spanish
+    'Energy in vs out · kcal per day': 'Ingesta vs. gasto · kcal al día',
+    'Food logged': 'Comida registrada',
+    'Burned · active + resting': 'Gastada · activa + en reposo',
+    'Daily energy intake compared with energy burned, in kilocalories':
+      'Energía ingerida al día comparada con la energía gastada, en kilocalorías',
+    'still logging': 'aún registrándose',
+    Burned: 'Gastada',
+    '· active': '· activa',
+    '· resting': '· en reposo',
+    Balance: 'Balance', // "balance" in Spanish too
+    "Today's burn is only the hours elapsed so far, so it isn't paired.":
+      'El gasto de hoy solo cuenta las horas transcurridas hasta ahora, así que no se compara.',
+    'Resting energy never synced for this day, so there is no total to compare against.':
+      'La energía en reposo de este día nunca se sincronizó, así que no hay un total con el que comparar.',
+    'No energy data for this day.': 'No hay datos de energía para este día.',
+    'Self-reported intake under-reports and resting burn is an estimate, and both errors push the gap the same way — read the direction, not the number. Today is left out: its burn is only the hours elapsed so far.':
+      'La ingesta que registras a mano suele quedarse corta y el gasto en reposo es una estimación, y los dos errores desplazan la diferencia en el mismo sentido — fíjate en la dirección, no en la cifra. Hoy queda fuera: su gasto solo cuenta las horas transcurridas hasta ahora.',
+    "Showing intake only — resting energy hasn't synced for these days, and active energy alone is about a third of the real total, so pairing against it would invent a deficit.":
+      'Solo se muestra la ingesta — la energía en reposo de estos días no se ha sincronizado, y la energía activa sola es más o menos un tercio del total real, así que compararlas inventaría un déficit.',
+    'Dimmed days were still being logged.': 'Los días atenuados aún se estaban registrando.',
+    'Protein per kg · weekly': 'Proteínas por kg · semanal',
+    'Average protein intake per kilogram of bodyweight, by week':
+      'Ingesta media de proteínas por kilo de peso corporal, por semana',
+    '· per day': '· al día',
+    '· weight': '· peso',
+    '{logged} of {total} days logged — a sample, not a summary':
+      '{logged} de {total} días registrados — una muestra, no un resumen',
+    '{logged} of {total} days logged': '{logged} de {total} días registrados',
+    'Shaded band = {low}–{high} g/kg, the usual range for an athlete in training':
+      'Banda sombreada = {low}–{high} g/kg, el rango habitual para un atleta que entrena',
+    'Week by week': 'Semana a semana',
+    'most recent {shown} of {n} weeks': 'las {shown} más recientes de {n} semanas',
+    'intake · burn · body · load': 'ingesta · gasto · cuerpo · carga',
+    'Weekly nutrition, energy balance, body weight and training load':
+      'Nutrición, balance energético, peso corporal y carga de entrenamiento por semana',
+    Logged: 'Registrados',
+    In: 'Ingesta',
+    Out: 'Gasto',
+    'C / P / F': 'C / P / G',
+    Training: 'Entrenamiento',
+    'No day this week has both active and resting energy': 'Ningún día de esta semana tiene energía activa y en reposo',
+    'No day this week has both a complete intake and a complete burn':
+      'Ningún día de esta semana tiene la ingesta y el gasto completos',
+    'Averages are per logged day; a low "Logged" count means the week is a sample, not a summary. Self-reported intake usually under-reports — read the trend, not the absolute total. "Out" is active + resting energy, which already includes workout burn.':
+      'Las medias son por día registrado; un número bajo en "Registrados" significa que la semana es una muestra, no un resumen. La ingesta que registras a mano suele quedarse corta — fíjate en la tendencia, no en el total absoluto. "Gasto" es la energía activa + en reposo, que ya incluye lo gastado en los entrenamientos.',
+    Nutrition: 'Nutrición',
+    'No nutrition data in this range': 'No hay datos de nutrición en este periodo',
+    'Dietary energy and macros sync from HealthKit via the iOS app, written there by whichever food-logging app you use. Nothing has arrived for these dates yet.':
+      'La energía de la dieta y los macros se sincronizan desde HealthKit a través de la app de iOS, donde los escribe la app de registro de comidas que uses. Aún no ha llegado nada para estas fechas.',
+
+    // screens/Welcome.tsx
+    Welcome: 'Bienvenida',
+    'getting set up': 'primeros pasos',
+    'Welcome, {name}': 'Te damos la bienvenida, {name}',
+    'Your account is ready. Your training gets here through the iPhone app, and an AI coach can plan with you once it is connected. Each step can also be done later, under Settings.':
+      'Tu cuenta está lista. Tus entrenamientos llegan aquí a través de la app para iPhone, y un entrenador de IA puede planificar contigo en cuanto esté conectado. Cada paso también se puede hacer más tarde, en Ajustes.',
+    '1 · Get the app': '1 · Descargar la app',
+    'Loopback for iPhone': 'Loopback para iPhone',
+    'sends your workouts and health data here, and puts planned runs on your Apple Watch':
+      'envía aquí tus entrenamientos y datos de salud, y pone las carreras previstas en tu Apple Watch',
+    'Get the app': 'Descargar la app',
+    '2 · Connect your phone': '2 · Conectar tu teléfono',
+    '3 · Connect your coach': '3 · Conectar tu entrenador',
+    'Go to your dashboard': 'Ir a tu panel',
+
+    // screens/Join.tsx, lib/invite.ts
+    'Pick a username.': 'Elige un nombre de usuario.',
+    'A username is at most 32 characters.': 'Un nombre de usuario tiene como máximo 32 caracteres.',
+    'Use letters, digits, dots, hyphens or underscores, without spaces.':
+      'Usa letras, números, puntos, guiones o guiones bajos, sin espacios.',
+    'The password needs at least {n} characters': 'La contraseña necesita al menos {n} caracteres',
+    'The two passwords do not match': 'Las dos contraseñas no coinciden',
+    'That did not work — is the server reachable?': 'No ha funcionado — ¿se puede acceder al servidor?',
+    'This invitation cannot be used': 'Esta invitación no se puede usar',
+    'The link is incomplete: open it again from the message it came in.':
+      'El enlace está incompleto: vuelve a abrirlo desde el mensaje en el que llegó.',
+    'This invitation is no longer valid: it was used, withdrawn, or has expired.':
+      'Esta invitación ya no es válida: se usó, se retiró o ha caducado.',
+    'If you already made your account, it is a click away. Otherwise ask whoever invited you for a new link.':
+      'Si ya creaste tu cuenta, estás a un clic. Si no, pide un enlace nuevo a quien te invitó.',
+    'If you already made your account, sign in. Otherwise ask whoever invited you for a new link.':
+      'Si ya creaste tu cuenta, inicia sesión. Si no, pide un enlace nuevo a quien te invitó.',
+    'Open the dashboard': 'Abrir el panel',
+    'The invitation could not be checked': 'No se pudo comprobar la invitación',
+    'Too many attempts from this address. Wait a minute, then try again.':
+      'Demasiados intentos desde esta dirección. Espera un minuto y vuelve a intentarlo.',
+    'The server did not answer. Check your connection, then try again.':
+      'El servidor no ha respondido. Comprueba tu conexión y vuelve a intentarlo.',
+    'Try again': 'Reintentar',
+    'Checking your invitation…': 'Comprobando tu invitación…',
+    '{name} invited you to Loopback': '{name} te ha invitado a Loopback',
+    'Pick a username and a password. They are yours: {name} does not see the password.':
+      'Elige un nombre de usuario y una contraseña. Son tuyos: {name} no ve la contraseña.',
+    'This browser is signed in as <b>{username}</b>. Making this account signs it in as the new one instead.':
+      'Este navegador tiene la sesión iniciada como <b>{username}</b>. Al crear esta cuenta, la sesión pasa a ser la de la cuenta nueva.',
+    'Your name': 'Tu nombre',
+    'Password (at least {n} characters)': 'Contraseña (al menos {n} caracteres)',
+    'Making your account…': 'Creando tu cuenta…',
+    'Make my account': 'Crear mi cuenta',
+    'This invitation works once, until {date}': 'Esta invitación funciona una vez, hasta el {date}',
+
+    // screens/OAuthConsent.tsx
+    'This request is no longer open': 'Esta solicitud ya no está abierta',
+    'It has expired or was already answered. Go back to your assistant and connect again.':
+      'Ha caducado o ya se respondió. Vuelve a tu asistente y conéctalo de nuevo.',
+    'Could not load the request. Is the server reachable?':
+      'No se pudo cargar la solicitud. ¿Se puede acceder al servidor?',
+    'Sign in as the athlete': 'Iniciar sesión como atleta',
+    'You are signed in as <b>{username}</b>, an admin account. Admins manage members and have no training data, so there is nothing here for {name} to read.':
+      'Has iniciado sesión como <b>{username}</b>, una cuenta de administrador. Los administradores gestionan a los miembros y no tienen datos de entrenamiento, así que aquí no hay nada que {name} pueda leer.',
+    'Sign out and switch account': 'Cerrar sesión y cambiar de cuenta',
+    'Connect {name} to your coach?': '¿Conectar {name} con tu entrenador?',
+    '<b>{name}</b> is asking to act as your coach, as <b>{user}</b>.':
+      '<b>{name}</b> pide actuar como tu entrenador en nombre de <b>{user}</b>.',
+    'Read your workouts, plans and notes, and the health data you share with your coach in the app':
+      'Leer tus entrenamientos, planes y notas, y los datos de salud que compartes con tu entrenador en la app',
+    'Create and change plans, workouts for your watch and notes':
+      'Crear y cambiar planes, entrenamientos para tu reloj y notas',
+    'It cannot change your password, your tokens or what you share with your coach':
+      'No puede cambiar tu contraseña, tus tokens ni lo que compartes con tu entrenador',
+    'Loopback does not know <b>{host}</b> (it calls itself “{name}”). Continue only if this is the app you are setting up.':
+      'Loopback no conoce <b>{host}</b> (se presenta como «{name}»). Continúa solo si es la app que estás configurando.',
+    'Loopback does not know <b>{host}</b>. Continue only if this is the app you are setting up.':
+      'Loopback no conoce <b>{host}</b>. Continúa solo si es la app que estás configurando.',
+    'Allow this only if you started it yourself a moment ago. You will be sent back to <b>an app on this computer</b>, and can disconnect it at any time under Settings.':
+      'Permítelo solo si lo has iniciado tú hace un momento. Después volverás a <b>una app de este ordenador</b>, y puedes desconectarla cuando quieras en Ajustes.',
+    'Allow this only if you started it yourself a moment ago. You will be sent back to <b>{host}</b>, and can disconnect it at any time under Settings.':
+      'Permítelo solo si lo has iniciado tú hace un momento. Después volverás a <b>{host}</b>, y puedes desconectarlo cuando quieras en Ajustes.',
+    'Something went wrong. Try again.': 'Algo ha salido mal. Inténtalo de nuevo.',
+    'This app asked to be answered at an address Loopback will not open. Nothing was sent.':
+      'Esta app pidió recibir la respuesta en una dirección que Loopback no abre. No se ha enviado nada.',
+    'Returning…': 'Volviendo…',
+    Allow: 'Permitir',
+    '{name} never sees your password': '{name} nunca ve tu contraseña',
+
+    // components/ConnectPhoneModal.tsx, lib/phonePairing.ts
+    '{device} is connected': '{device} está conectado',
+    'Your phone is connected': 'Tu teléfono está conectado',
+    'It is signed in as you and listed under Devices & tokens, where you can remove it again.':
+      'Tiene la sesión iniciada con tu cuenta y aparece en Dispositivos y tokens, donde puedes quitarlo.',
+    'Connect the phone app': 'Conectar la app del teléfono',
+    'Open Loopback on your iPhone, tap <b>Scan QR code</b> on the sign-in screen and point it at this code. It signs the phone in as <b>{name}</b>, with no address or password to type.':
+      'Abre Loopback en tu iPhone, toca <b>Escanear código QR</b> en la pantalla de inicio de sesión y apunta a este código. El teléfono inicia sesión como <b>{name}</b>, sin dirección ni contraseña que escribir.',
+    'Open in Loopback on this phone': 'Abrir en Loopback en este teléfono',
+    'Making a code…': 'Creando un código…',
+    'This code has expired.': 'Este código ha caducado.',
+    'New code': 'Código nuevo',
+    'No code could be made.': 'No se pudo crear un código.',
+    'Enter an address below to show the code.': 'Escribe una dirección abajo para mostrar el código.',
+    'Works once · expires in {time}': 'Funciona una vez · caduca en {time}',
+    'Server address for the phone': 'Dirección del servidor para el teléfono',
+    Close: 'Cerrar',
+    'Enter the address the phone should connect to.': 'Escribe la dirección a la que debe conectarse el teléfono.',
+    'Enter the address their device should connect to.':
+      'Escribe la dirección a la que debe conectarse su dispositivo.',
+    'Enter the full address, starting with http:// or https://.':
+      'Escribe la dirección completa, empezando por http:// o https://.',
+    'This address only works on this computer. Enter the one the phone can reach: the server’s name or IP address on your network, with the same port.':
+      'Esta dirección solo funciona en este ordenador. Escribe una a la que llegue el teléfono: el nombre o la dirección IP del servidor en tu red, con el mismo puerto.',
+    'This address only works on this computer. Enter the one their device can reach: the server’s name or IP address on your network, with the same port.':
+      'Esta dirección solo funciona en este ordenador. Escribe una a la que llegue su dispositivo: el nombre o la dirección IP del servidor en tu red, con el mismo puerto.',
+
+    // components/ConnectCoachModal.tsx, lib/coachSetup.ts
+    'Preparing…': 'Preparando…',
+    Download: 'Descargar',
+    'Connect your coach': 'Conectar tu entrenador',
+    'Let an AI assistant read your training data and plan with you. Pick the app you use.':
+      'Deja que un asistente de IA lea tus datos de entrenamiento y planifique contigo. Elige la app que usas.',
+    'To sign in, Claude sends you to <code>{host}</code> on port {port}, which is not the address this dashboard is open at. The device you approve on has to be able to reach it.':
+      'Para iniciar sesión, Claude te envía a <code>{host}</code> en el puerto {port}, que no es la dirección en la que está abierto este panel. El dispositivo en el que lo apruebes tiene que poder llegar a ella.',
+    'This one can.': 'Este sí puede.',
+    'This one got no answer from it just now. Ask whoever runs the server to give this device access to that address first: on Tailscale, a rule for that address and port.':
+      'Este no ha recibido respuesta hace un momento. Pide antes a quien gestiona el servidor que dé a este dispositivo acceso a esa dirección: en Tailscale, una regla para esa dirección y ese puerto.',
+    'This one got no answer from it just now. Ask whoever runs the server to give this device access to that address first.':
+      'Este no ha recibido respuesta hace un momento. Pide antes a quien gestiona el servidor que dé a este dispositivo acceso a esa dirección.',
+    'This contains your token. It is shown <b>only this once</b>; revoke it under Devices & tokens if it leaks. To set up another app, close this and connect again: each app gets its own token.':
+      'Esto contiene tu token. Se muestra <b>solo esta vez</b>; revócalo en Dispositivos y tokens si se filtra. Para configurar otra app, cierra esto y vuelve a conectar: cada app tiene su propio token.',
+    'This is your token. It is shown <b>only this once</b>; revoke it under Devices & tokens if it leaks. To set up another app, close this and connect again: each app gets its own token.':
+      'Este es tu token. Se muestra <b>solo esta vez</b>; revócalo en Dispositivos y tokens si se filtra. Para configurar otra app, cierra esto y vuelve a conectar: cada app tiene su propio token.',
+    'Nothing to copy but the address: once you approve, the connection appears under Devices & tokens, where you can remove it.':
+      'Solo hay que copiar la dirección: cuando lo apruebes, la conexión aparecerá en Dispositivos y tokens, donde puedes quitarla.',
+    'Copy address': 'Copiar dirección',
+    Copy: 'Copiar',
+    'Copy config': 'Copiar configuración',
+    'This creates a token named <b>{name}</b> and shows the setup for it. The token works for the coach only: it cannot manage your account or your other tokens. The coach connects to <code>{url}</code>, so the app has to be able to reach this address.':
+      'Esto crea un token llamado <b>{name}</b> y muestra su configuración. El token solo sirve para el entrenador: no puede gestionar tu cuenta ni tus otros tokens. El entrenador se conecta a <code>{url}</code>, así que la app tiene que poder llegar a esta dirección.',
+    'Create token & show setup': 'Crear token y ver configuración',
+    'Select the text to copy': 'Selecciona el texto para copiarlo',
+    'Claude (web, phone, desktop)': 'Claude (web, móvil, ordenador)',
+    'Download the extension and open the file. Claude Desktop shows it with an Install button.':
+      'Descarga la extensión y abre el archivo. Claude Desktop la muestra con un botón Install.',
+    'Install it. When it asks for settings, the server address is already filled in: paste the token below into Token.':
+      'Instálala. Cuando pida los ajustes, la dirección del servidor ya está rellenada: pega el token de abajo en Token.',
+    'Start a new chat and ask “What did I run this week?”':
+      'Empieza un chat nuevo y pregunta «¿Qué he corrido esta semana?»',
+    'Claude Desktop warns that an extension can access your computer, and lists the developer as unknown. That is expected for an extension installed from a file. This one reads no files: it only passes messages between Claude Desktop and this server.':
+      'Claude Desktop avisa de que una extensión puede acceder a tu ordenador y muestra al desarrollador como desconocido. Es lo esperado en una extensión instalada desde un archivo. Esta no lee archivos: solo pasa mensajes entre Claude Desktop y este servidor.',
+    'Click “Open in Claude”. Claude shows its “Add custom connector” form with the name and the address below filled in: add it.':
+      'Haz clic en «Abrir en Claude». Claude muestra su formulario «Add custom connector» con el nombre y la dirección de abajo ya rellenados: añádelo.',
+    'If the form does not open, do it by hand: in Claude, Settings → Connectors → “Add custom connector”, and paste the address below.':
+      'Si el formulario no se abre, hazlo a mano: en Claude, Settings → Connectors → «Add custom connector», y pega la dirección de abajo.',
+    'Click Connect. Claude sends you to this server to sign in and approve, then back.':
+      'Haz clic en Connect. Claude te envía a este servidor para iniciar sesión y aprobarlo, y luego de vuelta.',
+    'That is all: the coach is now in Claude on the web, in the phone apps and in Claude Desktop.':
+      'Eso es todo: tu entrenador ya está en Claude en la web, en las apps del móvil y en Claude Desktop.',
+    'Open in Claude': 'Abrir en Claude',
+    'Claude connects from Anthropic’s servers, so this works only when the address below can be reached from the internet. For a server that is only on your home network or tailnet, pick Claude Desktop, which connects through an extension instead.':
+      'Claude se conecta desde los servidores de Anthropic, así que esto solo funciona si la dirección de abajo es accesible desde internet. Para un servidor que solo está en tu red doméstica o en tu tailnet, elige Claude Desktop, que se conecta a través de una extensión.',
+    'Run this in a terminal.': 'Ejecuta esto en un terminal.',
+    'If it says "training" already exists, run "claude mcp remove training --scope user" and try again.':
+      'Si dice que "training" ya existe, ejecuta "claude mcp remove training --scope user" y vuelve a intentarlo.',
+    'Start Claude Code in any folder and ask “What did I run this week?”':
+      'Inicia Claude Code en cualquier carpeta y pregunta «¿Qué he corrido esta semana?»',
+    'Open ~/.cursor/mcp.json (create it if it doesn’t exist).': 'Abre ~/.cursor/mcp.json (créalo si no existe).',
+    'Paste the block below. If the file already has "mcpServers", add only the "training" entry inside it.':
+      'Pega el bloque de abajo. Si el archivo ya tiene "mcpServers", añade solo la entrada "training" dentro.',
+    'Restart Cursor.': 'Reinicia Cursor.',
+    'Create .vscode/mcp.json in your workspace and paste the block below.':
+      'Crea .vscode/mcp.json en tu espacio de trabajo y pega el bloque de abajo.',
+    'VS Code asks for the token the first time the server starts. Paste the token shown underneath.':
+      'VS Code pide el token la primera vez que se inicia el servidor. Pega el token que aparece debajo.',
+    'Add a streamable-HTTP MCP server in your client with this address and header.':
+      'Añade en tu cliente un servidor MCP de tipo streamable-HTTP con esta dirección y esta cabecera.',
+    'Clients that run in the cloud can’t reach a server that is only on your private network.':
+      'Los clientes que se ejecutan en la nube no pueden llegar a un servidor que solo está en tu red privada.',
+
+    // components/InviteModal.tsx, lib/reach.ts
+    'Invite someone': 'Invitar a alguien',
+    'You get a link to send them. They pick their own username and password, and are then shown how to connect their phone and their coach. You never see their password.':
+      'Recibes un enlace para enviárselo. Esa persona elige su propio usuario y contraseña, y después ve cómo conectar su teléfono y su entrenador. Tú nunca ves su contraseña.',
+    'Who is it for? (optional)': '¿Para quién es? (opcional)',
+    'Greets them by name, and tells your invitations apart while they wait.':
+      'Sirve para saludar a esa persona por su nombre y para distinguir tus invitaciones mientras esperan.',
+    'Making the link…': 'Creando el enlace…',
+    'Make the link': 'Crear el enlace',
+    'Invitation for {name}': 'Invitación para {name}',
+    'Invitation link': 'Enlace de invitación',
+    'Send them this link, or let them scan the code with their phone’s camera. It opens a page where they pick a username and a password.':
+      'Envíale este enlace, o deja que escanee el código con la cámara de su teléfono. Abre una página en la que elige un usuario y una contraseña.',
+    'This is a Tailscale address. Before the link opens for them, they need:':
+      'Es una dirección de Tailscale. Para que el enlace se abra en su dispositivo, esa persona necesita:',
+    'This is a private address. Before the link opens for them, they need:':
+      'Es una dirección privada. Para que el enlace se abra en su dispositivo, esa persona necesita:',
+    'Their part of this, written for them:': 'Su parte, escrita para esa persona:',
+    'Could not copy': 'No se pudo copiar',
+    'Copy the link with instructions': 'Copiar el enlace con instrucciones',
+    'Enter an address below to show the link to send.':
+      'Escribe una dirección abajo para mostrar el enlace que enviar.',
+    'Works once · good until {date}': 'Funciona una vez · válido hasta el {date}',
+    'Copy link': 'Copiar enlace',
+    'Loopback invitation': 'Invitación a Loopback',
+    'Share…': 'Compartir…',
+    'Server address in the link': 'Dirección del servidor en el enlace',
+    'The link opens this dashboard, so their device has to be able to reach this address. What that takes is listed above.':
+      'El enlace abre este panel, así que su dispositivo tiene que poder llegar a esta dirección. Lo que hace falta para ello aparece arriba.',
+    'The link opens this dashboard, so their device has to be able to reach this address. A public address asks nothing more of them. One that only works on your network or VPN needs their device on it.':
+      'El enlace abre este panel, así que su dispositivo tiene que poder llegar a esta dirección. Con una dirección pública no tiene que hacer nada más. Con una que solo funciona en tu red o VPN, su dispositivo tiene que estar en ella.',
+    'The link is shown <b>only now</b>. If it gets lost, withdraw the invitation under Waiting invitations and make a new one. Making your own athlete account? <a>Open the link in this browser</a>.':
+      'El enlace se muestra <b>solo ahora</b>. Si se pierde, retira la invitación en Invitaciones pendientes y crea una nueva. ¿Vas a crear tu propia cuenta de atleta? <a>Abre el enlace en este navegador</a>.',
+    'Their device on the server’s network, or on a VPN that leads to it.':
+      'Su dispositivo en la red del servidor, o en una VPN que lleve a ella.',
+    'At home that is your own network. Over a VPN (WireGuard, ZeroTier and the like) it is that VPN set up on each of their devices and switched on, and let through to {host} on port {port}. Anywhere else the link does not open, and their phone cannot reach the server.':
+      'En casa, es tu propia red. Con una VPN (WireGuard, ZeroTier y similares), es esa VPN configurada y activada en cada uno de sus dispositivos, con paso a {host} en el puerto {port}. En cualquier otro sitio el enlace no se abre, y su teléfono no puede llegar al servidor.',
+    'Tailscale on every device they will use.': 'Tailscale en todos los dispositivos que vaya a usar.',
+    'The phone the app runs on, and whatever opens this link: installed, signed in and switched on.':
+      'El teléfono en el que funciona la app, y el dispositivo que abra este enlace: instalado, con la sesión iniciada y activado.',
+    'A place on your tailnet.': 'Un sitio en tu tailnet.',
+    'Invite them on the Users page of the Tailscale admin console, or share the server’s device with them on the Machines page.':
+      'Invita a esa persona en la página Users de la consola de administración de Tailscale, o comparte con ella el dispositivo del servidor en la página Machines.',
+    'Access to {host} on port {port}.': 'Acceso a {host} en el puerto {port}.',
+    'A tailnet starts out letting every device reach every other. If yours has rules of its own (Access controls in the admin console), add one for them: being on the tailnet is then not enough.':
+      'Una tailnet empieza dejando que cada dispositivo llegue a todos los demás. Si la tuya tiene reglas propias (Access controls en la consola de administración), añade una para esa persona: entonces no basta con estar en la tailnet.',
+    'The same access to {host} on port {port}.': 'El mismo acceso a {host} en el puerto {port}.',
+    'An AI coach sends them to that address to sign in and approve it.':
+      'Un entrenador de IA envía a esa persona a esa dirección para iniciar sesión y aprobarlo.',
+    'This is a Tailscale address, so the phone needs Tailscale installed, signed in and switched on. If the app still cannot connect, whoever runs the tailnet has to allow the phone to reach {host} on port {port}.':
+      'Es una dirección de Tailscale, así que el teléfono necesita Tailscale instalado, con la sesión iniciada y activado. Si aun así la app no puede conectarse, quien gestione la tailnet tiene que permitir que el teléfono llegue a {host} en el puerto {port}.',
+    'This is a private address, so the phone connects only while it is on the server’s network, or on a VPN that leads to it.':
+      'Es una dirección privada, así que el teléfono solo se conecta mientras esté en la red del servidor, o en una VPN que lleve a ella.',
+    'The phone connects to this address, so it has to be able to reach it. A public address works from anywhere. One that only works on your network or VPN needs the phone on it.':
+      'El teléfono se conecta a esta dirección, así que tiene que poder llegar a ella. Una dirección pública funciona desde cualquier sitio. Una que solo funciona en tu red o VPN necesita que el teléfono esté en ella.',
+    'You are invited to Loopback, a training log on a private server.':
+      'Te han invitado a Loopback, un diario de entrenamiento en un servidor privado.',
+    'The server is on a Tailscale network, so the link only opens once you are on it:':
+      'El servidor está en una red de Tailscale, así que el enlace solo se abre cuando estés en ella:',
+    '1. Install Tailscale on your phone, and on your computer if you will use that too.':
+      '1. Instala Tailscale en tu teléfono, y en tu ordenador si también lo vas a usar.',
+    '2. Sign in to Tailscale with the account that was invited to the network.':
+      '2. Inicia sesión en Tailscale con la cuenta que se invitó a la red.',
+    '3. Switch Tailscale on.': '3. Activa Tailscale.',
+    'The server is on a private network, so the link only opens while your device is on it: the same Wi-Fi as the server, or the VPN you were set up with, switched on.':
+      'El servidor está en una red privada, así que el enlace solo se abre mientras tu dispositivo esté en ella: la misma wifi que el servidor, o la VPN que te configuraron, activada.',
+    'The link works once, until {date}. Open it and pick a username and a password:':
+      'El enlace funciona una vez, hasta el {date}. Ábrelo y elige un usuario y una contraseña:',
+
+    // screens/Users.tsx
+    'Create an account by hand': 'Crear una cuenta a mano',
+    'You choose the username and the password and pass them on. An invitation lets someone choose their own; this is for another admin, or an account nobody will open a link for.':
+      'Tú eliges el usuario y la contraseña y se los pasas. Con una invitación, cada uno elige los suyos; esto es para otro administrador, o para una cuenta para la que nadie va a abrir un enlace.',
+    'Display name': 'Nombre para mostrar',
+    Role: 'Rol',
+    'Password (min {n} characters)': 'Contraseña (mínimo {n} caracteres)',
+    'Create account': 'Crear cuenta',
+    'Reset password': 'Restablecer contraseña',
+    'Set a new password for <b>{name}</b>. Their devices stay logged in — only the password changes.':
+      'Define una contraseña nueva para <b>{name}</b>. Sus dispositivos siguen con la sesión iniciada — solo cambia la contraseña.',
+    'Set password': 'Definir contraseña',
+    'No tokens — no device is logged in for this account.':
+      'Sin tokens — ningún dispositivo tiene la sesión iniciada en esta cuenta.',
+    'Revoke “{name}” for {user}?': '¿Revocar «{name}» de {user}?',
+    'The device using this token stops authenticating immediately. They can log in again on that device to re-add it.':
+      'El dispositivo que usa este token deja de autenticarse de inmediato. Puede volver a añadirse iniciando sesión de nuevo en ese dispositivo.',
+    'sync {workout} · health {health}': 'sinc. {workout} · salud {health}',
+    recovery: 'recuperación',
+    body: 'cuerpo',
+    activity: 'actividad',
+    nutrition: 'nutrición',
+    'training only': 'solo entrenamiento',
+    'shares {list}': 'comparte {list}',
+    'shares {list} · not reported': 'comparte {list} · sin confirmar',
+    'Waiting invitations': 'Invitaciones pendientes',
+    'For {name}': 'Para {name}',
+    Invitation: 'Invitación',
+    'made by {name} {when} · not used yet · good until {date}':
+      'creada por {name} {when} · aún sin usar · válida hasta el {date}',
+    Withdraw: 'Retirar',
+    'Withdraw the invitation for {name}?': '¿Retirar la invitación para {name}?',
+    'Withdraw this invitation?': '¿Retirar esta invitación?',
+    'Its link stops working at once. Whoever still opens it is told the invitation is no longer valid.':
+      'Su enlace deja de funcionar de inmediato. A quien aún lo abra se le dirá que la invitación ya no es válida.',
+    'The account is removed, and invitation links this admin made that are still waiting stop working.':
+      'Se elimina la cuenta, y los enlaces de invitación que creó este administrador y que siguen pendientes dejan de funcionar.',
+    'The account is removed with anything stored for it. It holds no workouts.':
+      'Se elimina la cuenta con todo lo que tenga guardado. No tiene entrenamientos.',
+    'User management': 'Gestión de usuarios',
+    'household accounts': 'cuentas del hogar',
+    'Household members': 'Miembros del hogar',
+    'Create by hand': 'Crear a mano',
+    'Loading members…': 'Cargando los miembros…',
+    Tokens: 'Tokens', // English, as Spanish speakers say it
+    'Last seen': 'Última actividad',
+    Status: 'Estado',
+    Actions: 'Acciones',
+    You: 'Tú',
+    "Show this member's tokens": 'Mostrar los tokens de este miembro',
+    Active: 'Activo',
+    Off: 'Inactivo',
+    'This account can be looked at and not changed': 'Esta cuenta puede mirar, pero no cambiar nada',
+    Deactivate: 'Desactivar',
+    Reactivate: 'Reactivar',
+    'Deactivating a member revokes all their tokens — their devices stop authenticating immediately. A deactivated account keeps its data and can be reactivated, or deleted for good. Nobody can register on their own: an account is made here, or by someone you gave an invitation link.':
+      'Desactivar a un miembro revoca todos sus tokens — sus dispositivos dejan de autenticarse de inmediato. Una cuenta desactivada conserva sus datos y se puede reactivar, o eliminar para siempre. Nadie puede registrarse por su cuenta: una cuenta se crea aquí, o la crea alguien a quien diste un enlace de invitación.',
+    'Delete {name} for good?': '¿Eliminar a {name} para siempre?',
+    'This cannot be undone. The username <b>{username}</b> becomes free for a new account. Backups made before now still hold the account until they are replaced by newer ones.':
+      'No se puede deshacer. El nombre de usuario <b>{username}</b> queda libre para una cuenta nueva. Las copias de seguridad hechas hasta ahora siguen conteniendo la cuenta hasta que se sustituyan por otras más recientes.',
+    'Delete for good': 'Eliminar para siempre',
+    'Deactivate {name}?': '¿Desactivar a {name}?',
+    'All their tokens are revoked — every device stops authenticating immediately. Their data is kept and the account can be reactivated later, or deleted for good.':
+      'Se revocan todos sus tokens — todos los dispositivos dejan de autenticarse de inmediato. Sus datos se conservan y la cuenta se puede reactivar más tarde, o eliminar para siempre.',
+
+    // screens/System.tsx
+    unknown: 'desconocido',
+    admin: 'admin', // as on the role pill
+    '{who} connected a phone with a QR code ({device})': '{who} conectó un teléfono con un código QR ({device})',
+    '{who} connected a phone with a QR code': '{who} conectó un teléfono con un código QR',
+    '{who} signed in ({device})': '{who} inició sesión ({device})',
+    '{who} signed in': '{who} inició sesión',
+    'A QR code for the phone app was refused (expired, used or unknown)':
+      'Se rechazó un código QR para la app del teléfono (caducado, usado o desconocido)',
+    'Failed login for “{who}”': 'Inicio de sesión fallido de «{who}»',
+    'Login rate limit tripped': 'Se alcanzó el límite de intentos de inicio de sesión',
+    'Phone QR code rate limit tripped': 'Se alcanzó el límite de códigos QR del teléfono',
+    'Invitation link rate limit tripped': 'Se alcanzó el límite de enlaces de invitación',
+    'Assistant sign-in rate limit tripped': 'Se alcanzó el límite de inicios de sesión de asistentes',
+    'Sign-in rate limit tripped': 'Se alcanzó el límite de inicios de sesión',
+    '{who} changed their password': '{who} cambió su contraseña',
+    "{actor} reset {who}'s password": '{actor} restableció la contraseña de {who}',
+    '{who} created token “{name}”': '{who} creó el token «{name}»',
+    '{who} created token': '{who} creó un token',
+    "{actor} revoked {who}'s token “{name}”": '{actor} revocó el token «{name}» de {who}',
+    "{actor} revoked {who}'s token": '{actor} revocó un token de {who}',
+    '{who} revoked token “{name}”': '{who} revocó el token «{name}»',
+    '{who} revoked token': '{who} revocó un token',
+    '{who} joined with an invitation from {actor}': '{who} se unió con una invitación de {actor}',
+    '{actor} created account {who} (admin)': '{actor} creó la cuenta {who} (administrador)',
+    '{actor} created account {who}': '{actor} creó la cuenta {who}',
+    '{actor} made an invitation link for {name}': '{actor} creó un enlace de invitación para {name}',
+    '{actor} made an invitation link': '{actor} creó un enlace de invitación',
+    '{actor} withdrew an invitation for {name}': '{actor} retiró una invitación para {name}',
+    '{actor} withdrew an invitation': '{actor} retiró una invitación',
+    'An invitation link was refused (used, withdrawn, expired or unknown)':
+      'Se rechazó un enlace de invitación (usado, retirado, caducado o desconocido)',
+    '{actor} deactivated {who}': '{actor} desactivó a {who}',
+    '{actor} reactivated {who}': '{actor} reactivó a {who}',
+    '{actor} deleted account {who} (admin)': '{actor} eliminó la cuenta {who} (administrador)',
+    '{actor} deleted account {who}': '{actor} eliminó la cuenta {who}',
+    '{actor} made {who} read-only': '{actor} dejó a {who} en solo lectura',
+    '{actor} let {who} make changes again': '{actor} volvió a dejar que {who} hiciera cambios',
+    'First-run setup — admin account “{who}” created': 'Configuración inicial — cuenta de administrador «{who}» creada',
+    "{who}'s coach token “{name}” was refused outside the coach ({what})":
+      'Se rechazó fuera del entrenador el token de entrenador «{name}» de {who} ({what})',
+    "{who}'s coach token “{name}” was refused outside the coach":
+      'Se rechazó fuera del entrenador el token de entrenador «{name}» de {who}',
+    "{who}'s coach token was refused outside the coach ({what})":
+      'Se rechazó fuera del entrenador un token de entrenador de {who} ({what})',
+    "{who}'s coach token was refused outside the coach":
+      'Se rechazó fuera del entrenador un token de entrenador de {who}',
+    "{who}'s token “{name}” rejected — expired": 'Token «{name}» de {who} rechazado — caducado',
+    "{who}'s token rejected — expired": 'Token de {who} rechazado — caducado',
+    "{who}'s token “{name}” rejected — account inactive": 'Token «{name}» de {who} rechazado — cuenta inactiva',
+    "{who}'s token rejected — account inactive": 'Token de {who} rechazado — cuenta inactiva',
+    'Rejected unknown token (…{hint})': 'Token desconocido rechazado (…{hint})',
+    'Rejected unknown token': 'Token desconocido rechazado',
+    'backups · database · auth activity': 'copias de seguridad · base de datos · accesos',
+    'Loading system status…': 'Cargando el estado del sistema…',
+    'Database backup': 'Copia de seguridad de la base de datos',
+    'none found': 'no hay ninguna',
+    "no dumps in the mounted backup directory — see the README's Backups section":
+      'no hay dumps en el directorio de copias de seguridad montado — consulta la sección Backups del README',
+    'Backing up…': 'Haciendo la copia…',
+    'Back up now': 'Hacer copia ahora',
+    Database: 'Base de datos',
+    'v{version} · migration {migration}': 'v{version} · migración {migration}',
+    'Auth activity': 'Actividad de acceso',
+    'Loading activity…': 'Cargando la actividad…',
+    'No auth events recorded yet.': 'Aún no hay eventos de acceso registrados.',
+    'from {ip}': 'desde {ip}',
+
+    // lib/api.ts
+    Unauthorized: 'No autorizado',
+    'Request failed ({status})': 'La solicitud falló ({status})',
   },
   contexts: {
     // Counted sessions are feminine: "sesiones omitidas".
     sessions: { Skipped: 'Omitidas' },
+    // An app is "la app"; a group of plans is "los planes".
+    app: { Other: 'Otra' },
+    plans: { Upcoming: 'Próximos' },
+    // Notes are "las notas"; a migration is "la migración".
+    notes: { All: 'Todas' },
+    migration: { unknown: 'desconocida' },
   },
   plurals: {
     // components/PlanCelebration.tsx
@@ -457,7 +1018,7 @@ export const esES: Catalog = {
     },
     // screens/Workouts.tsx
     '{n} workout': { one: '{n} entrenamiento', other: '{n} entrenamientos' },
-    // components/NutritionCards.tsx (the counted lines only, so far)
+    // components/NutritionCards.tsx
     '{total}g total per day on average over {n} logged day · most recent {shown} shown': {
       one: 'media de {total} g en total al día en {n} día registrado · se muestran los {shown} más recientes',
       other: 'media de {total} g en total al día en {n} días registrados · se muestran los {shown} más recientes',
@@ -490,5 +1051,64 @@ export const esES: Catalog = {
     // screens/Settings.tsx
     '{n} other session was signed out. This device stays logged in.': { one: 'Se cerró {n} otra sesión. Este dispositivo sigue con la sesión iniciada.', other: 'Se cerraron {n} otras sesiones. Este dispositivo sigue con la sesión iniciada.' },
     '{n} active token': { one: '{n} token activo', other: '{n} tokens activos' },
+    // components/NutritionCards.tsx
+    'Daily macronutrient grams for the last {n} logged day': {
+      one: 'Gramos de macronutrientes de {n} día registrado',
+      other: 'Gramos de macronutrientes al día de los últimos {n} días registrados',
+    },
+    '{balance} kcal/day over {n} paired day': {
+      one: '{balance} kcal/día en {n} día comparado',
+      other: '{balance} kcal/día en {n} días comparados',
+    },
+    '{active} active + {resting} resting, over {n} day': {
+      one: '{active} activa + {resting} en reposo, en {n} día',
+      other: '{active} activa + {resting} en reposo, en {n} días',
+    },
+    'Averaged over the {n} day with both a complete intake and a complete burn': {
+      one: 'Media de {n} día con la ingesta y el gasto completos',
+      other: 'Media de los {n} días con la ingesta y el gasto completos',
+    },
+    // screens/Health.tsx
+    '{n} night recorded': { one: '{n} noche registrada', other: '{n} noches registradas' },
+    '{n} day recorded': { one: '{n} día registrado', other: '{n} días registrados' },
+    '{n} day of metrics in range': { one: '{n} día con métricas', other: '{n} días con métricas' },
+    // screens/Notes.tsx
+    '{n} active · what your coach remembers': {
+      one: '{n} activa · lo que recuerda tu entrenador',
+      other: '{n} activas · lo que recuerda tu entrenador',
+    },
+    // screens/PlanDetail.tsx
+    '{n} finding': { one: '{n} aviso', other: '{n} avisos' },
+    // screens/Plans.tsx
+    '{n} active': { one: '{n} activo', other: '{n} activos' },
+    // screens/PlanDetail.tsx
+    '{n} hard': { one: '{n} día duro', other: '{n} días duros' },
+    '{n} critical · {total} total': { one: '{n} crítico · {total} en total', other: '{n} críticos · {total} en total' },
+    '{n} scheduled': { one: '{n} prevista', other: '{n} previstas' },
+    // screens/Notes.tsx
+    'Summary · {n} left': { one: 'Resumen · queda {n}', other: 'Resumen · quedan {n}' },
+    // screens/Plans.tsx
+    '{n} future': { one: '{n} próximo', other: '{n} próximos' },
+    '{n} plan': { one: '{n} plan', other: '{n} planes' },
+    // screens/System.tsx
+    '{actor} deleted account {who} (admin) and its {count} workout': {
+      one: '{actor} eliminó la cuenta {who} (administrador) y su {count} entrenamiento',
+      other: '{actor} eliminó la cuenta {who} (administrador) y sus {count} entrenamientos',
+    },
+    '{actor} deleted account {who} and its {count} workout': {
+      one: '{actor} eliminó la cuenta {who} y su {count} entrenamiento',
+      other: '{actor} eliminó la cuenta {who} y sus {count} entrenamientos',
+    },
+    '{n} kept': { one: '{n} guardada', other: '{n} guardadas' },
+    '{n} health day': { one: '{n} día de salud', other: '{n} días de salud' },
+    '{n} user': { one: '{n} usuario', other: '{n} usuarios' },
+    // screens/Users.tsx
+    'The account is removed with everything stored for it: {count} workout, health data, plans, notes, shoes and settings.':
+      {
+        one:
+          'Se elimina la cuenta con todo lo que tiene guardado: {count} entrenamiento, datos de salud, planes, notas, zapatillas y ajustes.',
+        other:
+          'Se elimina la cuenta con todo lo que tiene guardado: {count} entrenamientos, datos de salud, planes, notas, zapatillas y ajustes.',
+      },
   },
 }
