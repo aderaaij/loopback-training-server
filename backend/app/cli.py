@@ -77,8 +77,20 @@ def cmd_bootstrap(_args: argparse.Namespace) -> None:
                 user.role = "admin"
             db.commit()
             print(f"bootstrap: set password for admin '{username}'.")
-        else:
+        elif user.role == "admin":
             print(f"bootstrap: admin '{username}' already has a password — unchanged.")
+        else:
+            print(f"bootstrap: '{username}' is an ordinary account with a password of its own — not taken over.")
+        if not _has_working_admin(db):
+            # Only after that last case: no admin has a password, so first-run
+            # setup is open to whoever finds it. With a password configured
+            # that is what must not happen, and start.sh stops the start on
+            # this exit.
+            print(
+                "bootstrap: no admin has a password, so first-run setup is open. "
+                "Set BOOTSTRAP_ADMIN_USERNAME to a name no ordinary account has."
+            )
+            sys.exit(1)
 
 
 def cmd_create_user(args: argparse.Namespace) -> None:

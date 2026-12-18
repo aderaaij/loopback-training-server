@@ -48,6 +48,18 @@ System screen.
   in a project of one's own. The README's new section says what each costs,
   why their free plans do not fit, and what to do after the first deploy.
 
+### Changed
+
+- **With `BOOTSTRAP_ADMIN_PASSWORD` set, the server does not start when the
+  admin cannot be set up.** The variable is there so that the first-run
+  setup screen is never open, which the Railway and Render setups promise on
+  a public address, but a failed bootstrap used to be logged and the server
+  started anyway, setup screen and all. It now stops instead, and also when
+  the name in `BOOTSTRAP_ADMIN_USERNAME` belongs to an ordinary account with
+  a password of its own while no admin has one, which bootstrap does not
+  take over. Without the variable nothing changes, and the usual starts
+  (admin made, password set, admin already has one) pass as before.
+
 ### Fixed
 
 - **A plain `postgresql://` or `postgres://` `DATABASE_URL` works.**
@@ -58,6 +70,15 @@ System screen.
   parameters kept, and the backups turn it back into an address `pg_dump`
   reads. An address that names a driver is left as it is. Compose installs
   are not affected: their address already names the driver.
+- **A database password written percent-encoded works.** Hosted databases
+  write a password with characters such as `@` or `/` percent-encoded in the
+  address (`p%40ss`), and the migrations stopped on it at start-up ("invalid
+  interpolation syntax"), so the server did not start.
+- **A database that is still starting no longer stops the first start.**
+  Compose waits for Postgres before it starts the server; Railway and Render
+  do not, and on a first deploy the migrations could reach a database that
+  was not up yet and stop the container. Start-up now waits up to 90 seconds
+  for the database to answer, then carries on as before.
 
 ## [0.1.50] — 2026-12-17
 

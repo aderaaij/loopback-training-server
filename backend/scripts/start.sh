@@ -1,6 +1,12 @@
 #!/bin/bash
 set -e
 
+# Compose starts this container once Postgres answers; Railway and Render do
+# not wait, so give a database that is still starting up to 90 seconds.
+# Never fails: when it is still not there, the steps below say why.
+echo "Waiting for the database..."
+python -m app.db_wait 90 || true
+
 # Safety net before schema changes: dumps only when migrations are pending
 # and backups are enabled + writable; warns and continues otherwise.
 echo "Pre-migration backup check..."
@@ -10,7 +16,14 @@ echo "Running database migrations..."
 alembic upgrade head
 
 echo "Bootstrapping admin user (if configured)..."
-python -m app.cli bootstrap || echo "bootstrap skipped/failed (non-fatal)"
+if [ -n "${BOOTSTRAP_ADMIN_PASSWORD:-}" ]; then
+    # A password is set so that first-run setup is never open, which is what
+    # the Railway and Render setups promise on a public address. If bootstrap
+    # cannot make sure of that, the server does not start.
+    python -m app.cli bootstrap || { echo "bootstrap failed: not starting with first-run setup open"; exit 1; }
+else
+    python -m app.cli bootstrap || echo "bootstrap skipped/failed (non-fatal)"
+fi
 
 echo "Starting Training API..."
 if [ "$ENVIRONMENT" = "LOCAL" ]; then

@@ -30,7 +30,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, make_url, text
 
 from app.config import get_settings
 
@@ -268,6 +268,21 @@ def migrated_engine():
     with maintenance.connect() as c:
         c.execute(text(f"DROP DATABASE IF EXISTS {MIGRATED_DB_NAME} WITH (FORCE)"))
     maintenance.dispose()
+
+
+def test_env_reads_an_address_with_a_percent_encoded_password(engine, monkeypatch):
+    """A hosted database's password can hold characters that are written
+    percent-encoded in its address (p%40ss for p@ss). Alembic's config reads
+    % as the start of an interpolation, so env.py has to hand the address over
+    with every % doubled: 'invalid interpolation syntax' otherwise, and the
+    server does not start. `engine` makes sure the database exists."""
+    url = make_url(get_settings().db_uri)
+    if not url.password:
+        pytest.skip("the test database's address has no password to encode")
+    encoded = "".join(f"%{byte:02X}" for byte in url.password.encode())
+    uri = url.set(password="PASSWORD", database="training_api_test").render_as_string(hide_password=False)
+    monkeypatch.setattr(get_settings(), "database_url", uri.replace("PASSWORD", encoded, 1))
+    command.current(alembic_config())  # loads env.py, which connects with the address
 
 
 def test_the_migrations_reach_their_head_on_an_empty_database(migrated_engine):
