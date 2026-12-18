@@ -14,6 +14,25 @@ class Settings(BaseSettings):
     )
 
     database_url: str
+
+    @field_validator("database_url")
+    @classmethod
+    def _psycopg_driver(cls, v: str) -> str:
+        # Railway, Render and most hosted Postgres hand out a plain
+        # postgresql:// address (Heroku's older postgres:// too). SQLAlchemy
+        # reads the first as "the default driver", psycopg2, which is not
+        # installed, and does not know the second at all: either way the
+        # server would not start. Only psycopg 3 is installed, so both are
+        # read as postgresql+psycopg://. Rewritten here, once, so that
+        # alembic, the engine, db_host and backup.py (which turns it back
+        # into a libpq address for pg_dump) all see the same value. The rest
+        # of the address, ?sslmode=require and the like, is kept as given,
+        # and an address that names a driver itself is left alone.
+        scheme, sep, rest = v.partition("://")
+        if sep and scheme.lower() in ("postgres", "postgresql"):
+            return f"postgresql+psycopg://{rest}"
+        return v
+
     # Legacy single-user key, pre-dating per-user tokens. When set, the seed
     # migration registers it as a token owned by the bootstrap admin (so clients
     # from before the auth swap keep working). Fresh installs leave it unset;

@@ -14,7 +14,7 @@ from sqlalchemy import text
 
 import app.backup as backup_module
 from app.backup import BackupError, _has_revision, _pg_uri, pre_migrate, run_backup
-from app.config import get_settings
+from app.config import Settings, get_settings
 
 TEST_DB_NAME = "training_api_test"
 
@@ -60,6 +60,19 @@ def test_run_backup_writes_valid_dump(backup_settings, tmp_path):
         content = f.read()
     assert b"PostgreSQL database dump" in content
     assert not list(tmp_path.glob("*.partial"))
+
+
+def test_run_backup_from_a_platform_style_address(backup_settings, tmp_path):
+    # Railway and Render hand out postgresql://…, often with a query string.
+    # Settings rewrites it for SQLAlchemy and _pg_uri has to turn it back into
+    # something pg_dump reads, the parameter included.
+    plain = _swap_db(get_settings().db_uri, TEST_DB_NAME).replace("postgresql+psycopg://", "postgresql://", 1)
+    rewritten = Settings(_env_file=None, database_url=plain + "?sslmode=disable").database_url
+    assert rewritten.startswith("postgresql+psycopg://") and rewritten.endswith("?sslmode=disable")
+    backup_settings(database_url=rewritten)
+    path = run_backup("test")
+    with gzip.open(path, "rb") as f:
+        assert b"PostgreSQL database dump" in f.read()
 
 
 def test_run_backup_prunes_to_keep(backup_settings, tmp_path):
