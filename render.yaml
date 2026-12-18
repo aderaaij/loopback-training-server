@@ -43,9 +43,11 @@ services:
       # tells Render where to send requests.
       - key: PORT
         value: "8001"
-      # Render sets WEB_CONCURRENCY on web services, and uvicorn starts that
-      # many processes. The server keeps the coach's sessions, the rate
-      # limits and its nightly backup loop in one process's memory.
+      # uvicorn starts as many processes as WEB_CONCURRENCY says, which
+      # Render sets by the plan: 1 on this one, more on bigger ones (2 on
+      # 2c-4g). The server keeps the coach's sessions, the rate limits and
+      # its nightly backup loop in one process's memory, so this stays 1 for
+      # whoever moves to a bigger plan.
       - key: WEB_CONCURRENCY
         value: "1"
       - key: ENVIRONMENT
@@ -55,10 +57,11 @@ services:
       # Environment, sign in as admin and change it (README).
       - key: BOOTSTRAP_ADMIN_PASSWORD
         generateValue: true
-      # No FORWARDED_ALLOW_IPS: Render keeps an X-Forwarded-For the client
-      # sent, and with "*" anyone could pick the address the login limit
-      # counts. No PUBLIC_URL: the server takes its address from the Host
-      # and X-Forwarded-Proto that Render passes on. Both in CLAUDE.md.
+      # No FORWARDED_ALLOW_IPS: Render is reported to keep an X-Forwarded-For
+      # the client sent, and with "*" anyone could then pick the address the
+      # login limit counts. No PUBLIC_URL: the server takes its address from
+      # the Host and X-Forwarded-Proto that Render passes on. Both in
+      # CLAUDE.md.
 
 databases:
   - name: loopback-db

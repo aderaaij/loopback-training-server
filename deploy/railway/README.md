@@ -51,8 +51,9 @@ Variables:
 | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` | The database above, on the private network |
 | `PORT` | `8001` | The server always listens on 8001. Railway health-checks the port in `PORT`, and fails the check when nothing listens there |
 | `ENVIRONMENT` | `PRODUCTION` | As Compose sets it: `start.sh` runs `fastapi run`, not the development server |
-| `BOOTSTRAP_ADMIN_PASSWORD` | `${{secret(32, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")}}` | The admin's first password, so that the first-run setup screen is never open on a public address. The user reads it under the service's Variables and changes it after signing in |
-| `FORWARDED_ALLOW_IPS` | `*` | Railway's edge replaces any `X-Forwarded-For` the client sent, so the server can take the client's address from it (login limit, audit trail). See below |
+| `BOOTSTRAP_ADMIN_PASSWORD` | `${{secret(32, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")}}` | The admin's first password, so that the first-run setup screen is never open on a public address. The user reads it under the service's Variables and changes it after signing in. While it is set, the server does not start if it cannot make sure of that |
+
+No `FORWARDED_ALLOW_IPS`, as on Render: every client then looks like Railway's proxy, so the login limit is one limit for everybody and the activity feed shows Railway's addresses. `*` would give real addresses only if Railway's edge replaces an `X-Forwarded-For` the client wrote. Its staff say so in its forum, but its [specs page](https://docs.railway.com/networking/public-networking/specs-and-limits) names only `X-Real-IP`, `X-Forwarded-Proto` and `X-Forwarded-Host`, and a user reported a forged `X-Real-IP` getting through. With `*` and a wrong guess, anyone could choose the address the login limit counts, which means guessing passwords without a limit. Check 5 below is the condition for adding it.
 
 No `PUBLIC_URL`: Railway passes on `X-Forwarded-Host` and `X-Forwarded-Proto: https` ([its specs page](https://docs.railway.com/networking/public-networking/specs-and-limits)), and the server builds its address from those for each request. Set to the `up.railway.app` address it would be wrong as soon as someone adds a domain of their own. `BACKUP_DIR` (`/backups`), `BACKUP_ENABLED` and `MCP_ENABLED` keep their defaults; every other setting in the README's Configuration table can be added the same way.
 
@@ -74,14 +75,14 @@ Deploy the template into a project of your own and check, with your service's ad
 2. `curl https://<address>/api/health` answers with the version and `"database": "ok"`.
 3. `curl https://<address>/.well-known/oauth-protected-resource/mcp` gives `"resource": "https://<address>/mcp"`. With `http://` there, set `PUBLIC_URL` to `https://<address>` in the template after all.
 4. Sign in as `admin` with the password from the `loopback` service's Variables. On the **System** screen, **Back up now** writes a dump: that is `pg_dump` talking to the Postgres 16 service.
-5. Whether Railway really replaces a forged address, which its staff say in their forum and its documentation does not:
+5. Whether Railway's edge replaces an `X-Forwarded-For` the client wrote, which its staff say in their forum and its documentation does not. This check is the condition for adding `FORWARDED_ALLOW_IPS=*` to the template. For the check only, set `FORWARDED_ALLOW_IPS` to `*` on the `loopback` service of your own project (without it the server ignores the header, and the check shows nothing), then:
 
    ```bash
    curl -X POST https://<address>/api/auth/login -H 'Content-Type: application/json' \
      -H 'X-Forwarded-For: 203.0.113.9' -d '{"username":"nobody","password":"wrong-password"}'
    ```
 
-   The failed login in the **System** screen's activity feed should carry your own address. If it says `203.0.113.9`, Railway passed the made-up address on: remove `FORWARDED_ALLOW_IPS` from the template, since anyone could then choose the address the login limit counts, and change the README to say so.
+   The failed login in the **System** screen's activity feed should carry your own address. If it says `203.0.113.9`, Railway passed the made-up address on: remove the variable again, and the template stays without it, as Render's does. If it carries your own address, `FORWARDED_ALLOW_IPS=*` can go into the template's `loopback` variables, in the same change that adds the button, with the README's Railway paragraph on client addresses rewritten to match. Keep its warning that services added to the same project reach the server without passing the edge, and could then send any address.
 
 Then the button goes into the README's Railway section in place of the sentence that says there is none yet, and on the site's page for it:
 
