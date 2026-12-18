@@ -39,6 +39,26 @@ System screen.
   código QR"). The buttons and pages of Claude and of Tailscale's admin
   console keep their English names, as those products show them.
 
+- **Hosting on Railway or Render.** `render.yaml` at the repository root is
+  a Render Blueprint, behind a Deploy to Render button in the README: the
+  published image of the 0.1 line, Postgres 16, a 5 GB disk for the server's
+  own backups and a generated admin password, so the first-run setup screen
+  is never open on a public address. For Railway, `deploy/railway/README.md`
+  is the recipe for a template, which is not published yet, and works by hand
+  in a project of one's own. The README's new section says what each costs,
+  why their free plans do not fit, and what to do after the first deploy.
+
+### Fixed
+
+- **A plain `postgresql://` or `postgres://` `DATABASE_URL` works.**
+  Railway, Render and most hosted databases hand out such an address, and the
+  server did not start with one: SQLAlchemy took it to mean the psycopg2
+  driver, which is not installed, and does not know `postgres://` at all. It
+  is now read as `postgresql+psycopg://`, with `?sslmode=require` and other
+  parameters kept, and the backups turn it back into an address `pg_dump`
+  reads. An address that names a driver is left as it is. Compose installs
+  are not affected: their address already names the driver.
+
 ## [0.1.50] — 2026-12-17
 
 ### Added

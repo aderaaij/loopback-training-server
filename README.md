@@ -49,6 +49,8 @@ Built with FastAPI, PostgreSQL, SQLAlchemy, and React. The MCP (Model Context Pr
 
 ## Quick Start
 
+No machine of your own to run it on? See [Hosting on Railway or Render](#hosting-on-railway-or-render) instead.
+
 ### Prerequisites
 
 - Docker with Docker Compose v2.24 or newer
@@ -188,7 +190,7 @@ The way you expose the server decides what has to be in place on the devices of 
 
 | The server's address is | Each of their devices needs | You arrange |
 |---|---|---|
-| Public: built-in HTTPS, a Cloudflare Tunnel, a reverse proxy of your own | Nothing | Nothing |
+| Public: built-in HTTPS, a Cloudflare Tunnel, a reverse proxy of your own, Railway or Render | Nothing | Nothing |
 | On Tailscale | Tailscale installed, signed in and switched on | A place on your tailnet, and access to the server's port: [Adding a person on Tailscale](#adding-a-person-on-tailscale) |
 | On another VPN (WireGuard, ZeroTier and the like) | That VPN set up and switched on | Their device as a peer, let through to the server's address and port |
 | On your home network and nowhere else | To be on that network | Nothing. Their phone syncs only at home |
@@ -207,6 +209,68 @@ The dashboard says what it can tell from the address when you invite someone (**
 If the server ends up publicly reachable: login is rate-limited (5/min per client address), there is no registration endpoint (the first-run setup endpoint closes permanently once the admin account exists), and the admin System screen shows an auth audit trail — but public exposure still means **strong passwords on every account**.
 
 [SECURITY.md](SECURITY.md) says what the server protects and from whom, what leaves it (your AI assistant, map tiles), where its protection stops, and how to report a problem.
+
+## Hosting on Railway or Render
+
+No machine of your own to run it on? Loopback Server also runs on [Render](https://render.com) or [Railway](https://railway.com): the same image as in the Quick Start, a Postgres database from the platform, and an `https://` address on the internet, so there is nothing to expose and no certificate to look after. It costs money every month, and your health data is then stored on that company's machines; a server at home keeps it in your house. This needs Loopback Server 0.1.51 or newer: older versions cannot read the database address these platforms give the server.
+
+Both set up the same things:
+
+- **The image of the 0.1 line**, `ghcr.io/aderaaij/loopback-training-server:0.1`, which follows every 0.1.x release and none of a 0.2 that may break things (see [Releases & upgrading](#releases--upgrading)).
+- **Postgres 16**, which the server's own `pg_dump` can back up. Both platforms default to a newer Postgres today, which it cannot.
+- **A disk at `/backups`** for the server's nightly and pre-upgrade dumps, so the **System** screen's backup check and **Back up now** work as they do at home. The dumps are kept by the same company as the database, so they protect you from a bad upgrade, not from losing the account.
+- **A generated admin password** (`BOOTSTRAP_ADMIN_PASSWORD`), so the setup screen, which lets whoever opens it first create the admin account, is never open on a public address.
+
+After the first deploy:
+
+1. Copy the admin password from the platform (each platform's section below says where).
+2. Open the service's address, sign in as `admin` with it, click your name at the bottom of the sidebar to open **Settings**, and choose **Change password**. The variable can stay: it is only used while the admin has no password.
+3. Carry on with [4. Add your household](#4-add-your-household). The service's `https://` address is the one for the phone app and for assistants; the coach is at `/mcp` on it.
+
+The settings under [Configuration](#configuration) work the same, set in the platform's variables instead of `.env`. Those that belong to Docker Compose (`IMAGE_TAG`, `API_PORT`, `POSTGRES_*`, `BACKUP_HOST_DIR`, `COMPOSE_FILE`, `DOMAIN`, `TS_*`) do nothing there. `PUBLIC_URL` is not needed: both platforms pass on the address and the `https` a request came in with, and the server reads its own address from each request, which keeps working when you add a domain of your own. Should an assistant fail to connect, open `https://<your address>/.well-known/oauth-protected-resource/mcp`: the `resource` in it should be your `https://` address followed by `/mcp`. If it starts with `http://`, set `PUBLIC_URL` to your `https://` address.
+
+### Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/aderaaij/loopback-training-server)
+
+The button reads [`render.yaml`](render.yaml) and, once you approve it in your Render account, creates:
+
+| What | Plan | Price (December 2026) |
+|---|---|---|
+| Web service `loopback`, running the image | `0.5c-512mb` (0.5 CPU, 512 MB) | $7 a month |
+| Disk `backups`, 5 GB at `/backups` | | $1.25 a month |
+| Postgres 16 `loopback-db`, not reachable from the internet | `0.1c-256mb`, 5 GB of storage | $6 + $1.50 a month |
+
+That is about $16 a month ([render.com/pricing](https://render.com/pricing)), in Render's Oregon region, its default. A region cannot be changed afterwards: for another one, fork this repository, add `region: frankfurt` (or `ohio`, `virginia`, `singapore`) to both entries in `render.yaml`, and deploy the fork.
+
+**The free plan does not fit**, going by Render's own page ([render.com/docs/free](https://render.com/docs/free), read on 18 December 2026):
+
+- A free web service goes to sleep after 15 minutes without a request and takes about a minute to wake up. The phone app gives up on several of its requests after 15 to 20 seconds, and the nightly backup does not happen while the server sleeps.
+- A free Postgres database expires 30 days after it was made, and Render deletes it 14 days later, with everything in it.
+- A free web service cannot have a disk, so the server has nowhere to keep its backups.
+
+**The admin password** is under the `loopback` service's **Environment**, as `BOOTSTRAP_ADMIN_PASSWORD`. Render made it up when it created the service.
+
+**Upgrading:** **Manual Deploy → Deploy latest reference** on the service pulls the newest 0.1.x. Render pulls the image again on every deploy and never on its own. With a disk attached the server is down for the moment the new one takes to start, and an upgrade that changes the database writes a dump to the disk first. Render can also keep a Blueprint in step with later changes to `render.yaml` in this repository (Auto Sync, on by default); turn Auto Sync off on the Blueprint's settings page to decide every change yourself.
+
+**Client addresses:** Render's proxy passes on an `X-Forwarded-For` header the client wrote itself instead of replacing it, and Render's own [FastAPI guide](https://render.com/articles/fastapi-production-best-practices) calls `*` there a way to let anyone spoof their address. So `render.yaml` leaves `FORWARDED_ALLOW_IPS` unset; with `*`, anyone could choose the address the login limit counts. The price is that every client looks like Render's proxy: the login limit (5 a minute) is one limit shared by everybody, and the **System** screen's activity feed shows Render's addresses rather than people's. Do not set it to `*` here.
+
+### Railway
+
+There is no Deploy on Railway button yet: a Railway template is created and published from a Railway account, and Loopback's has not been made. [`deploy/railway/README.md`](deploy/railway/README.md) is its recipe, which works just as well by hand in a Railway project of your own. Two services, both from an image:
+
+| Service | Image | Volume | Settings |
+|---|---|---|---|
+| `Postgres` | `ghcr.io/railwayapp-templates/postgres-ssl:16` | `/var/lib/postgresql/data` | Private only; its variables are in the recipe |
+| `loopback` | `ghcr.io/aderaaij/loopback-training-server:0.1` | `/backups` | Public HTTP on port 8001, healthcheck `/api/health`; `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `PORT=8001`, `ENVIRONMENT=PRODUCTION`, a generated `BOOTSTRAP_ADMIN_PASSWORD`, `FORWARDED_ALLOW_IPS=*` |
+
+**Plan:** Hobby, $5 a month with $5 of usage included; beyond that Railway charges by the minute, $10 per GB of memory and $20 per vCPU a month and $0.15 per GB of volume ([docs.railway.com/pricing](https://docs.railway.com/pricing)). The server took about 220 MB of memory when tried on a laptop, about $2 a month at that price, with the database on top. The Free plan does not fit: it allows one volume of 0.5 GB in all and this needs two, its services and databases sleep after 5 to 10 minutes without outgoing traffic, and everything stops once the month's $5 is used up ([docs.railway.com/pricing/free-plan](https://docs.railway.com/pricing/free-plan)).
+
+**The admin password** is under the `loopback` service's **Variables**, as `BOOTSTRAP_ADMIN_PASSWORD`.
+
+**Upgrading:** Railway watches the image and offers an update in the service's settings when there is a newer one; for a tag that names no version it redeploys the tag to fetch the newest image. Whether it counts `0.1` as a version, and what it then offers, has not been tried: a version outside 0.1.x deserves the changelog first.
+
+**Client addresses:** Railway's edge replaces any `X-Forwarded-For` header the client sent, which Railway's staff say in its forum (its documentation names only `X-Real-IP`). So here `FORWARDED_ALLOW_IPS=*` gives the server each client's real address. The recipe has a one-line check; if a made-up address ever shows up in the activity feed, remove that variable. Services you add to the same Railway project reach the server without passing the edge, and could send any address.
 
 ## Backups
 
