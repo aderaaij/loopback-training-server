@@ -1,0 +1,77 @@
+# Loopback Server on Render: a web service running the published image, a
+# Postgres database, and a disk for the server's own backups. The Deploy to
+# Render button reads this file from the repository root. README "Hosting on
+# Railway or Render" says what it costs, what to do after the first deploy,
+# and why the free plan does not fit. Spec: https://render.com/docs/blueprint-spec
+# Schema: https://render.com/schema/render.yaml.json
+#
+# A Blueprint made from this file may follow it on later syncs (Render's
+# Auto Sync), so a change here can reach servers that are already running:
+# see CLAUDE.md "Deployment" before editing.
+
+services:
+  - type: web
+    name: loopback
+    runtime: image
+    image:
+      # The 0.1 line: every 0.1.x release, which the README calls always
+      # safe, and nothing from a 0.2 that may break things. Not latest, which
+      # follows unreleased main. Render pulls the tag again on every deploy
+      # and never on its own, so "Manual Deploy > Deploy latest reference"
+      # is the upgrade. Needs 0.1.51 or newer, the first release that reads
+      # the database address Render hands out.
+      url: ghcr.io/aderaaij/loopback-training-server:0.1
+    # The cheapest paid instance (0.5 CPU, 512 MB). Free sleeps after 15
+    # minutes without a request and cannot have a disk.
+    plan: 0.5c-512mb
+    healthCheckPath: /api/health
+    # The server writes its nightly and pre-upgrade dumps here (BACKUP_DIR
+    # defaults to /backups). A disk takes zero-downtime deploys away: Render
+    # stops the old instance before it starts the new one.
+    disk:
+      name: backups
+      mountPath: /backups
+      sizeGB: 5
+    envVars:
+      # postgresql://…, which the server reads as postgresql+psycopg:// since
+      # 0.1.51 (app/config.py).
+      - key: DATABASE_URL
+        fromDatabase:
+          name: loopback-db
+          property: connectionString
+      # The server always listens on 8001 (backend/scripts/start.sh); PORT
+      # tells Render where to send requests.
+      - key: PORT
+        value: "8001"
+      # uvicorn starts as many processes as WEB_CONCURRENCY says, which
+      # Render sets by the plan: 1 on this one, more on bigger ones (2 on
+      # 2c-4g). The server keeps the coach's sessions, the rate limits and
+      # its nightly backup loop in one process's memory, so this stays 1 for
+      # whoever moves to a bigger plan.
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: ENVIRONMENT
+        value: PRODUCTION
+      # The admin's first password, so that the first-run setup screen is
+      # never open on a public address. Read it under the service's
+      # Environment, sign in as admin and change it (README).
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        generateValue: true
+      # No FORWARDED_ALLOW_IPS: Render is reported to keep an X-Forwarded-For
+      # the client sent, and with "*" anyone could then pick the address the
+      # login limit counts. No PUBLIC_URL: the server takes its address from
+      # the Host and X-Forwarded-Proto that Render passes on. Both in
+      # CLAUDE.md.
+
+databases:
+  - name: loopback-db
+    databaseName: loopback
+    user: loopback
+    # The cheapest paid database. Free ones expire after 30 days.
+    plan: 0.1c-256mb
+    # Not Render's default (18): the image's pg_dump is version 17, which
+    # cannot dump a newer server, and Compose installs run 16.
+    postgresMajorVersion: "16"
+    diskSizeGB: 5
+    # Reachable from the web service over Render's private network only.
+    ipAllowList: []
