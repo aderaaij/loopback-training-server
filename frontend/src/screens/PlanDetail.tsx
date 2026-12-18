@@ -13,6 +13,7 @@ import {
   fmtDowDayTime,
   fmtKm,
   fmtNumber,
+  fmtNumberUpTo,
   todayKey,
   weekdayName,
 } from '../lib/format'
@@ -46,7 +47,7 @@ function fmtGoal(g: unknown, units: Units): string {
       ? convertGoalTarget(o.target, o.unit, units)
       : null
   const target = converted
-    ? `${fmtNumber(converted.target, Number.isInteger(converted.target) ? 0 : 1)} ${converted.unit}`
+    ? `${fmtNumberUpTo(converted.target)} ${converted.unit}`
     : o.target !== undefined
       ? String(o.target) + (typeof o.unit === 'string' ? ` ${o.unit}` : '')
       : null
