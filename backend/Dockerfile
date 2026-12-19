@@ -43,11 +43,40 @@ COPY backend/ .
 
 FROM python:3.13-slim
 
-# postgresql-client provides pg_dump for server-managed backups (app/backup.py).
-# Trixie ships client 17, which dumps servers up to Postgres 17 — fine for the
-# compose default of postgres:16.
+# pg_dump for the server's own backups (app/backup.py). pg_dump refuses to dump
+# a server of a newer major version than its own, so this is client 18 from
+# PostgreSQL's own apt repository (PGDG, https://wiki.postgresql.org/wiki/Apt)
+# rather than Debian trixie's 17: it backs up Postgres 16 (the compose
+# default), 17 and 18 (the default on Render and Railway). A database on a
+# newer Postgres needs a newer client: raise PG_CLIENT_MAJOR.
+# - The repository key is the one Debian's postgresql-client-common ships, at
+#   the path the PGDG page uses, so nothing is fetched outside apt. The suite
+#   is the base image's codename from /etc/os-release (trixie today), so a new
+#   Debian under python:3.13-slim gets its own suite. No deb-src: no sources
+#   are built here.
+# - One client package and nothing else: not Debian's client, and not the
+#   postgresql-client metapackage, which follows PGDG's newest version. pg_dump
+#   on PATH is Debian's pg_wrapper, which runs the newest client installed;
+#   with one installed that is this one, and the build stops if pg_dump
+#   reports another major version.
+# - libpq5 and postgresql-client-common come from PGDG too. psycopg[binary]
+#   carries its own libpq and does not load the system one.
+ARG PG_CLIENT_MAJOR=18
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends libpq5 postgresql-client && \
+    apt-get install -y --no-install-recommends postgresql-client-common && \
+    . /etc/os-release && \
+    printf '%s\n' \
+        'Types: deb' \
+        'URIs: https://apt.postgresql.org/pub/repos/apt' \
+        "Suites: ${VERSION_CODENAME}-pgdg" \
+        "Architectures: $(dpkg --print-architecture)" \
+        'Components: main' \
+        'Signed-By: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc' \
+        > /etc/apt/sources.list.d/pgdg.sources && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends \
+        libpq5 postgresql-client-common "postgresql-client-${PG_CLIENT_MAJOR}" && \
+    pg_dump --version | grep -q "^pg_dump (PostgreSQL) ${PG_CLIENT_MAJOR}\." && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
