@@ -10,6 +10,19 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Added
+
+- **What a race aims for.** Each race on a plan read now carries its
+  distance (metres), its goal time (seconds) and its goal pace (seconds per
+  km), read from the race goal's optional `distance` ("half_marathon",
+  "10k", "15k"…), `target_time` ("1:55:00") and `target_pace` ("5:27/km");
+  without a pace of its own, the pace is worked out from the time and the
+  distance. Each is null when the race goal doesn't say. The coach's
+  `create_plan`, `get_plan` and playbook say how to write them; the phone
+  app shows them with the race countdown.
+
 ## [0.1.51] — 2026-12-21
 
 ### Added

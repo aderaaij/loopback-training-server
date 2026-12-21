@@ -173,7 +173,9 @@ An open setback comes before the plan.
    server *enforces mechanically*: write each race as a goal of the list,
    `{"type": "race", "name": …, "race_date": "YYYY-MM-DD", "priority": "A"}`
    ("A" for the race the plan builds to, "B" for a tune-up on the way), so
-   the validator can check your taper and the athlete's app finds the race;
+   the validator can check your taper and the athlete's app finds the race
+   (add `distance` and `target_time` as H:MM:SS, or `target_pace` as
+   M:SS/km, when there is one: the app shows them with the countdown);
    and use the keys `max_sessions_per_week` / `max_weekly_km` inside
    `guardrails` so it can enforce your own caps against every future edit.
    Keep `goals` a list: the app, the dashboard and the plan summary read
