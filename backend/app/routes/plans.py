@@ -125,7 +125,10 @@ def _plan_read(plan: Plan, progress: PlanProgress, today: date) -> PlanRead:
     out.progress = progress
     out.finishable = _is_finishable(plan, progress, today)
     out.races = [
-        PlanRaceRead(name=race.name, date=race.day, priority=race.priority)
+        PlanRaceRead(
+            name=race.name, date=race.day, priority=race.priority,
+            distance=race.distance, target_time=race.target_time, target_pace=race.target_pace,
+        )
         for race in plan_races.races(plan.metadata_)
     ]
     return out

@@ -59,7 +59,17 @@ async def test_create_plan_gives_a_race_goal(descriptions):
 async def test_get_plan_describes_the_races(descriptions):
     text = (await descriptions())["get_plan"]
     assert "races: every race the plan names" in text
-    assert "{name, date, priority}" in text
+    assert "{name, date, priority, distance, target_time, target_pace}" in text
+
+
+async def test_create_plan_says_how_to_write_what_a_race_aims_for(descriptions):
+    text = (await descriptions())["create_plan"]
+    start = text.index("{", text.index("A race is a goal of the list too"))
+    goal, _ = json.JSONDecoder().raw_decode(text[start:])
+    assert goal["distance"] == "half_marathon"
+    assert goal["target_time"].count(":") == 2
+    assert "target_time as H:MM:SS" in text
+    assert "target_pace as M:SS per km" in text
 
 
 async def test_update_plan_says_to_send_the_races_back(descriptions):

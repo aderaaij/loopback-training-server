@@ -37,11 +37,17 @@ class PlanProgress(BaseModel):
 class PlanRaceRead(BaseModel):
     """A race the plan names (app/plan_races.py): its day, its name when the
     coach gave one, and whether it is the race the plan builds to ("A") or
-    one on the way to it ("B")."""
+    one on the way to it ("B"). What it aims for, when the coach wrote it:
+    the distance in metres, the finish time in seconds, and the pace in
+    seconds per km (the coach's, or worked out from the time and the
+    distance)."""
 
     name: str | None
     date: Day
     priority: Literal["A", "B"]
+    distance: float | None = None
+    target_time: int | None = None
+    target_pace: float | None = None
 
 
 class PlanRead(BaseModel):

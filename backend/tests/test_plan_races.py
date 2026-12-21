@@ -28,7 +28,10 @@ def test_a_race_goal_of_the_list():
         _race_goal("2027-02-07", "Harbour Half", "A", distance="half_marathon", target_time="1:55:00"),
         {"type": "weekly_volume", "target": 40, "unit": "km", "by_week": 5},
     ]})
-    assert found == [Race(day=date(2027, 2, 7), name="Harbour Half", priority="A")]
+    assert found == [Race(
+        day=date(2027, 2, 7), name="Harbour Half", priority="A",
+        distance=21_097.5, target_time=6900, target_pace=327.1,
+    )]
 
 
 def test_a_tune_up_comes_first_and_stays_a_b_race():
@@ -121,6 +124,84 @@ def test_what_is_not_a_race_is_left_out():
     assert main_race([]) is None
 
 
+# ── what a race aims for ──
+
+
+def _aims(**goal):
+    (race,) = races({"goals": [_race_goal("2027-02-07", "Race", "A", **goal)]})
+    return race.distance, race.target_time, race.target_pace
+
+
+def test_distances_by_name_and_by_number():
+    assert _aims(distance="5k")[0] == 5_000
+    assert _aims(distance="10K")[0] == 10_000
+    assert _aims(distance="Half Marathon")[0] == 21_097.5
+    assert _aims(distance="half")[0] == 21_097.5
+    assert _aims(distance="marathon")[0] == 42_195
+    assert _aims(distance="15k")[0] == 15_000
+    assert _aims(distance="21,1 km")[0] == 21_100
+    assert _aims(distance="10 mi")[0] == 16_093.44
+    assert _aims(distance=15)[0] == 15_000
+    assert _aims(distance=21097.5)[0] == 21_097.5
+    assert _aims(distance_km=30)[0] == 30_000
+    assert _aims(distance="800 m")[0] == 800
+
+
+def test_finish_times():
+    assert _aims(target_time="1:55:00")[1] == 6900
+    assert _aims(target_time="0:24:30")[1] == 1470
+    assert _aims(target_time="24:30")[1] == 1470
+    assert _aims(target_time="sub-3:50:00")[1] == 13800
+    assert _aims(target_time="< 45:00")[1] == 2700
+
+
+def test_paces_per_km_and_per_mile():
+    assert _aims(target_pace="5:27/km")[2] == 327
+    assert _aims(target_pace="5:27")[2] == 327
+    assert _aims(target_pace="8:45 /mi")[2] == 326.2
+    assert _aims(target_pace="4:50 per km")[2] == 290
+
+
+def test_the_pace_is_worked_out_when_the_coach_gave_none():
+    assert _aims(distance="10k", target_time="0:50:00") == (10_000, 3000, 300)
+    # The coach's own pace wins over the worked-out one.
+    assert _aims(distance="10k", target_time="0:50:00", target_pace="4:55/km")[2] == 295
+    # Without a distance there is nothing to work it out from.
+    assert _aims(target_time="0:50:00")[2] is None
+
+
+def test_what_cannot_be_read_is_left_out():
+    assert _aims() == (None, None, None)
+    assert _aims(distance="a long way", target_time="fast", target_pace="quick") == (None, None, None)
+    assert _aims(distance=True, target_time=3000, target_pace=300) == (None, None, None)
+    assert _aims(distance="0k", target_time="1:75:00", target_pace="5:75")[:3] == (None, None, None)
+    assert _aims(distance="1000 km")[0] is None
+
+
+def test_an_older_plan_keeps_what_its_race_aimed_for():
+    found = races({"goals": {
+        "race_date": "2027-02-07", "race": "Harbour Half", "distance": "half_marathon", "target_time": "1:55:00",
+        "tune_up_races": [{"date": "2027-01-17", "name": "Bay 10K", "distance": "10k"}],
+    }})
+    assert [(r.name, r.distance, r.target_time) for r in found] == [
+        ("Bay 10K", 10_000, None),
+        ("Harbour Half", 21_097.5, 6900),
+    ]
+
+
+def test_one_day_in_two_places_keeps_what_either_says():
+    found = races({
+        "goals": {"race_date": "2027-02-07", "target_time": "1:55:00"},
+        "race_date": "2027-02-07",
+    })
+    assert found[0].target_time == 6900
+    found = races({"goals": [
+        _race_goal("2027-02-07", "Harbour Half", "A", distance="half_marathon"),
+        _race_goal("2027-02-07", "Harbour Half", target_time="1:50:00", distance="10k"),
+    ]})
+    assert (found[0].distance, found[0].target_time) == (21_097.5, 6600)
+
+
 def test_the_validator_tapers_to_the_a_race():
     metadata = {"goals": [_race_goal("2027-01-17", "Bay 10K", "B"), _race_goal("2027-02-07", "Harbour Half", "A")]}
     assert extract_race_date(metadata) == date(2027, 2, 7)
@@ -140,12 +221,14 @@ def _plan(client, metadata, name="Harbour Half build"):
 def test_plan_reads_list_the_races(client_a):
     created = _plan(client_a, {"goals": [
         {"type": "weekly_volume", "target": 40, "unit": "km", "by_week": 5},
-        _race_goal("2027-02-07", "Harbour Half", "A"),
+        _race_goal("2027-02-07", "Harbour Half", "A", distance="half_marathon", target_time="1:55:00"),
         _race_goal("2027-01-17", "Bay 10K", "B"),
     ]})
     expected = [
-        {"name": "Bay 10K", "date": "2027-01-17", "priority": "B"},
-        {"name": "Harbour Half", "date": "2027-02-07", "priority": "A"},
+        {"name": "Bay 10K", "date": "2027-01-17", "priority": "B",
+         "distance": None, "target_time": None, "target_pace": None},
+        {"name": "Harbour Half", "date": "2027-02-07", "priority": "A",
+         "distance": 21097.5, "target_time": 6900, "target_pace": 327.1},
     ]
     assert created["races"] == expected
     assert client_a.get(f"/api/plans/{created['id']}").json()["races"] == expected
@@ -158,7 +241,10 @@ def test_rewriting_the_metadata_rewrites_the_races(client_a):
     created = _plan(client_a, {"goals": [_race_goal("2027-02-07", "Harbour Half", "A")]})
     r = client_a.patch(f"/api/plans/{created['id']}", json={"metadata": {"goals": {"race_date": "2027-03-14"}}})
     assert r.status_code == 200
-    assert r.json()["races"] == [{"name": None, "date": "2027-03-14", "priority": "A"}]
+    assert r.json()["races"] == [{
+        "name": None, "date": "2027-03-14", "priority": "A",
+        "distance": None, "target_time": None, "target_pace": None,
+    }]
 
 
 def test_a_plan_without_a_race_has_none(client_a):
