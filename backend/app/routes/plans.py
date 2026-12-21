@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import and_, case, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from app import plan_summary
+from app import plan_races, plan_summary
 from app.auth import CurrentUser
 from app.data_consent import BODY, RECOVERY, CurrentConsent
 from app.database import DbSession
@@ -26,6 +26,7 @@ from app.schemas.plan import (
     PlanCompleteResponse,
     PlanCreate,
     PlanProgress,
+    PlanRaceRead,
     PlanRead,
     PlanSchedule,
     PlanScheduleResponse,
@@ -123,6 +124,10 @@ def _plan_read(plan: Plan, progress: PlanProgress, today: date) -> PlanRead:
     out = PlanRead.model_validate(plan)
     out.progress = progress
     out.finishable = _is_finishable(plan, progress, today)
+    out.races = [
+        PlanRaceRead(name=race.name, date=race.day, priority=race.priority)
+        for race in plan_races.races(plan.metadata_)
+    ]
     return out
 
 

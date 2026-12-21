@@ -170,10 +170,14 @@ An open setback comes before the plan.
    has the details, `update_plan` says what to do with an older plan that
    counts from 0). **Guardrails are read by future conversations — write
    them.** Two metadata contracts the
-   server *enforces mechanically*: put the race date at
-   `goals.race_date` (ISO date) so the validator can check your taper, and
-   use the keys `max_sessions_per_week` / `max_weekly_km` inside `guardrails`
-   so it can enforce your own caps against every future edit.
+   server *enforces mechanically*: write each race as a goal of the list,
+   `{"type": "race", "name": …, "race_date": "YYYY-MM-DD", "priority": "A"}`
+   ("A" for the race the plan builds to, "B" for a tune-up on the way), so
+   the validator can check your taper and the athlete's app finds the race;
+   and use the keys `max_sessions_per_week` / `max_weekly_km` inside
+   `guardrails` so it can enforce your own caps against every future edit.
+   Keep `goals` a list: the app, the dashboard and the plan summary read
+   nothing from `goals` written as an object.
 4. Queue workouts with `batch_create_workouts` + `plan_id`, but only **1–2
    weeks ahead**. Real coaching adjusts: check completions,
    `get_workout_feedback`, `get_missed_workouts`, and readiness (§7) before

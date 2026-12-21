@@ -1,4 +1,4 @@
-import { Check, Info, Warning } from '@phosphor-icons/react'
+import { Check, FlagCheckered, Info, Warning } from '@phosphor-icons/react'
 import { useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import { usePageHeader } from '../components/PageHeader'
@@ -18,6 +18,7 @@ import {
   weekdayName,
 } from '../lib/format'
 import { t, tn, tx } from '../lib/language'
+import { type RaceLine, splitRaceGoals } from '../lib/planGoals'
 import { usePlan, usePlanSchedule, usePlanValidation, usePlanWorkouts } from '../lib/queries'
 import type { Plan, PlanPhase, ValidationWarning } from '../lib/types'
 import { type Units, useUnits } from '../lib/units'
@@ -69,6 +70,23 @@ function fmtGoal(g: unknown, units: Units): string {
   if (title) return title
   if (bits.length > 0) return bits.join(' · ')
   return JSON.stringify(g)
+}
+
+/**
+ * "Harbour Half · 7 FEB 2027 · A race · target time: 1:55:00": a race on a
+ * line of its own, its other keys after it as the coach wrote them.
+ */
+function fmtRace({ race, details }: RaceLine): string {
+  const bits = [
+    race.name ?? t('Race'),
+    fmtDayYear(race.date),
+    race.priority === 'A' ? t('A race') : t('B race'),
+    ...details.map(
+      ([key, value]) =>
+        `${key.replace(/_/g, ' ')}: ${typeof value === 'string' || typeof value === 'number' ? value : JSON.stringify(value)}`,
+    ),
+  ]
+  return bits.join(' · ')
 }
 
 function phaseWeekLabel(phase: PlanPhase, index: number): string {
@@ -139,7 +157,7 @@ export function PlanDetail() {
 
   const md = plan.metadata ?? {}
   const phases = Array.isArray(md.phases) ? md.phases : []
-  const goals = Array.isArray(md.goals) ? md.goals : []
+  const { races, goals } = splitRaceGoals(Array.isArray(md.goals) ? md.goals : [], plan.races)
   // Guardrails come in two LLM-authored shapes: legacy array of goal-like
   // entries, or the validator-readable dict ({max_weekly_km: 30}).
   const guardrails: unknown[] = Array.isArray(md.guardrails)
@@ -194,13 +212,21 @@ export function PlanDetail() {
         </div>
       )}
 
-      {(goals.length > 0 || guardrails.length > 0) && (
+      {(races.length > 0 || goals.length > 0 || guardrails.length > 0) && (
         <div className="plan-two">
-          {goals.length > 0 && (
+          {(races.length > 0 || goals.length > 0) && (
             <div className="card" style={{ padding: 20 }}>
               <div style={{ marginBottom: 14 }}>
                 <SectionLabel>{t('Goals')}</SectionLabel>
               </div>
+              {races.map((line) => (
+                <div className="goal-row" key={line.race.date}>
+                  <span className="g-check">
+                    <FlagCheckered size={12} weight="bold" />
+                  </span>
+                  <span className="g-text">{fmtRace(line)}</span>
+                </div>
+              ))}
               {goals.map((g, i) => (
                 <div className="goal-row" key={i}>
                   <span className="g-check">
