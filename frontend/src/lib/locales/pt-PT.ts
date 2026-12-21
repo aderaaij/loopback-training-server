@@ -694,7 +694,7 @@ export const ptPT: Catalog = {
       'Tem sessão iniciada com a tua conta e aparece em Dispositivos e tokens, onde pode ser removido.',
     'Connect the phone app': 'Ligar a app do telemóvel',
     'Open Loopback on your iPhone, tap <b>Scan QR code</b> on the sign-in screen and point it at this code. It signs the phone in as <b>{name}</b>, with no address or password to type.':
-      'Abre o Loopback no iPhone, toca em <b>Scan QR code</b> no ecrã de início de sessão e aponta para este código. O telemóvel inicia sessão como <b>{name}</b>, sem endereço nem palavra-passe para escrever.',
+      'Abre o Loopback no iPhone, toca em <b>Ler código QR</b> no ecrã de início de sessão e aponta para este código. O telemóvel inicia sessão como <b>{name}</b>, sem endereço nem palavra-passe para escrever.',
     'Open in Loopback on this phone': 'Abrir no Loopback neste telemóvel',
     'Making a code…': 'A criar um código…',
     'This code has expired.': 'Este código expirou.',
