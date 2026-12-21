@@ -28,6 +28,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from statistics import median
 
+from app.plan_races import main_race, races
+
 RAMP_WARN_RATIO = 1.3
 RAMP_CRITICAL_RATIO = 1.5
 MIN_BASELINE_KM = 10.0  # below this, ratios are meaningless — use absolute checks
@@ -154,18 +156,10 @@ def session_from_composition(
 
 
 def extract_race_date(metadata: dict | None) -> date | None:
-    """Dig plan.metadata for a race date (LLM-written, so be lenient)."""
-    for container in (metadata or {}, (metadata or {}).get("goals") or {}):
-        if not isinstance(container, dict):
-            continue
-        for key in ("race_date", "raceDate"):
-            raw = container.get(key)
-            if isinstance(raw, str):
-                try:
-                    return date.fromisoformat(raw[:10])
-                except ValueError:
-                    pass
-    return None
+    """The day of the plan's A race, the one its taper leads to. Read where
+    a coach writes it, a race goal or an older place (app/plan_races.py)."""
+    main = main_race(races(metadata))
+    return main.day if main else None
 
 
 def extract_guardrails(metadata: dict | None) -> dict:

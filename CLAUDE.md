@@ -323,6 +323,12 @@ Models live in `backend/app/models/`. Key tables:
 - It runs after `POST /api/plans`, `PATCH /api/plans/{id}` and `POST /api/plans/{id}/complete` (so `next_plan` comes back already active), and once an hour for every athlete from a lifespan task (`start_plans_hourly`, first pass a minute after start-up). **Never on a GET**, for the read-only accounts' sake.
 - Setting "upcoming" on a block whose date has come does not hold it back; moving its start date does (`update_plan` takes `start_date` for that). Before this, a block stayed "upcoming" until the coach was asked to start it, and nothing asked: the app had no active plan to match runs to, its plan-complete screen called the block "Already underway", and the dashboard listed it under Past.
 
+### Plan races (unreleased, 2026-12-21)
+- **A race is a goal of `metadata.goals`**: `{"type": "race", "name", "race_date": "YYYY-MM-DD", "priority": "A"|"B", …}`, "A" the race the plan builds to, "B" one on the way. `backend/app/plan_races.py` (pure, its docstring has the reasoning) is the one reader: race goals, plus the places older plans wrote a date (`goals` as an object with `race_date`, `race_date` next to the goals, `goals.tune_up_races`); with nothing marked A, the plan's last race is the A race. Plan reads carry the computed `races` (`[{name, date, priority}]`, soonest first, past ones too) through `_plan_read`, and the validator's taper check reads the A race (`extract_race_date`).
+- **Why a goal and not `goals.race_date`**, which the playbook asked for until this change: that makes `goals` an object, and the app's plan screen, `PlanDetail.tsx` and the plan summary read `goals` only as a list, so a coach that followed it hid every goal of the plan. The validator in turn missed a race written as a goal of the list, as the demo seed writes it. The text the coach reads settles the shape (`create_plan`, `update_plan`, `get_plan`, playbook step 3; `mcp/tests/test_plan_races.py`).
+- The dashboard shows a race goal as it shows any goal, its other keys as `key: value`; not reworded yet.
+- Tests: `backend/tests/test_plan_races.py`, `mcp/tests/test_plan_races.py`.
+
 ### Plan summary and review (2026-12-12)
 - `GET /api/plans/{id}/summary` (snake_case, metres and seconds) says how a plan went. Pure and unit-tested in `backend/app/plan_summary.py`, whose docstring holds the reasoning; `_summary` in `routes/plans.py` only reads rows. Nothing is stored, so there is no migration for the figures and every old plan has a summary. The phone app shows it on a finished plan; the coach reads it with `get_plan_summary` before writing a review. The dashboard does not show it yet.
 - **A plan's weeks here are seven days from `start_date`**, week 1 first: the numbering of the plan's own phases and goals ("Plan week numbers" above), not the Monday-to-Sunday weeks of training load, the weekly summary and plan validation. For a plan that does not start on a Monday the two give different weekly totals; the tool's description says so.
@@ -339,7 +345,7 @@ Models live in `backend/app/models/`. Key tables:
   playbook's numeric invariants against queued compositions + real workout history:
   weekly ramp vs the 4-week baseline (warn >1.3×, critical >1.5×), volume with no
   history baseline, missing down weeks, long-run share >35%, back-to-back hard days,
-  no rest day, frequency jumps, taper shape before `metadata.goals.race_date`,
+  no rest day, frequency jumps, taper shape before the plan's A race (see "Plan races"),
   strength-day collisions (via plan schedules), and the plan's own
   `metadata.guardrails` (`max_sessions_per_week`, `max_weekly_km` — breaches are
   critical). Warn-don't-block throughout.

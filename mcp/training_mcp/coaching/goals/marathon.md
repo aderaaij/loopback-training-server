@@ -33,7 +33,7 @@ Pfitzinger-18/55 shape — 16–18 weeks, 5 run days, peak ~70–90 km/week:
 - Long run 24–32 km; 2–3 of them with MP segments (e.g. final 8–13 km at
   goal pace). Optionally two 32 km runs.
 - Phases: endurance → LT + endurance → race prep (5K-pace sharpening,
-  optional tune-up race) → taper.
+  optional tune-up race, a "B" race goal) → taper.
 
 ## Advanced
 

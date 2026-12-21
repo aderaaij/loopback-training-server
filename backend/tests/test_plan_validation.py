@@ -126,6 +126,8 @@ def test_extract_race_date_variants():
     assert extract_race_date({"race_date": "2026-10-04T09:00:00Z"}) == date(2026, 10, 4)
     assert extract_race_date({"goals": "sub-50 10k"}) is None
     assert extract_race_date(None) is None
+    # A race goal of the list, as the coach is told to write it.
+    assert extract_race_date({"goals": [{"type": "race", "race_date": "2026-10-11", "priority": "A"}]}) == date(2026, 10, 11)
 
 
 def test_extract_guardrails_variants():

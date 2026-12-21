@@ -1,10 +1,13 @@
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+# A field named `date` below would shadow the type in its own annotation.
+Day = date
 
 
 class PlanCreate(BaseModel):
@@ -31,6 +34,16 @@ class PlanProgress(BaseModel):
     runs_remaining: int = 0
 
 
+class PlanRaceRead(BaseModel):
+    """A race the plan names (app/plan_races.py): its day, its name when the
+    coach gave one, and whether it is the race the plan builds to ("A") or
+    one on the way to it ("B")."""
+
+    name: str | None
+    date: Day
+    priority: Literal["A", "B"]
+
+
 class PlanRead(BaseModel):
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
@@ -55,6 +68,11 @@ class PlanRead(BaseModel):
     # The coach's review of this plan has been saved; the text itself is read
     # with the plan's summary (GET /api/plans/{id}/summary).
     has_review: bool = False
+    # Every race the plan names, soonest first, past ones too, read from its
+    # race goals and the places older plans wrote a race date
+    # (app/plan_races.py), so a client reads one list instead of digging
+    # through free-form metadata.
+    races: list[PlanRaceRead] = Field(default_factory=list)
 
 
 class PlanCompleteRequest(BaseModel):
