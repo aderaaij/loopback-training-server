@@ -1,7 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app import session_dates
 from app.auth import CurrentUser
@@ -10,6 +10,7 @@ from app.local_day import athlete_zone
 from app.models.action import WorkoutAction
 from app.models.inventory import WorkoutInventory
 from app.models.queue import WorkoutQueue
+from app.models.workout import Workout
 from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id, with_readable_date
 from app.schemas.action import ActionCreate, ActionCreatedRead, ActionRead
 from app.tenancy import get_owned
@@ -135,6 +136,23 @@ def create_actions_batch(payload: list[ActionCreate], db: DbSession, user: Curre
     return [_created(db, user, action) for action in actions]
 
 
+def _ran_before(db, user, item: WorkoutQueue, action: WorkoutAction) -> bool:
+    """Whether the session was run before this edit of it was even queued, so
+    that the stored one is what was run. The phone can acknowledge an edit
+    long after the run, and the coach then compared the run with a session
+    nobody ran.
+
+    `completed` alone does not say it: an edit can reach the watch, be run,
+    and be acknowledged after that. Only the start of the runs that count for
+    the session does. With none, or one that started later, it is unknown
+    which version was run, and the edit is taken as it always was.
+    """
+    last_start = db.scalar(
+        select(func.max(Workout.start_date)).where(Workout.user_id == user.id, Workout.plan_workout_id == item.id)
+    )
+    return last_start is not None and last_start < action.created_at
+
+
 @router.delete("/{action_id}", status_code=status.HTTP_200_OK)
 def acknowledge_action(action_id: uuid.UUID, db: DbSession, user: CurrentUser):
     action = get_owned(db, WorkoutAction, action_id, user)
@@ -147,7 +165,7 @@ def acknowledge_action(action_id: uuid.UUID, db: DbSession, user: CurrentUser):
     # By the id the watch has it under, which is not always the queue
     # item's own (see _id_on_watch).
     item = queue_item_for_session_id(db, user.id, action.workout_id)
-    if item is not None:
+    if item is not None and not (action.action == "edit" and _ran_before(db, user, item, action)):
         if action.action == "edit" and action.composition is not None:
             # `title` is a column, `displayName` a key inside workout_data —
             # writing only the blob left the list title describing the *old*

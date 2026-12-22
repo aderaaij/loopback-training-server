@@ -7,7 +7,7 @@ The app reads dates with Swift's `.iso8601`. A single composition with
 
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -175,3 +175,82 @@ def test_another_athletes_workout_is_unknown(client_a, client_b):
     on_watch(client_b, on_theirs)
     nobodys = act(client_a, str(uuid.uuid4())).json()["warning"]
     assert act(client_a, theirs).json()["warning"] == act(client_a, on_theirs).json()["warning"] == nobodys
+
+
+# --- an edit acknowledged after the run --------------------------------------
+
+
+EDITED = {"displayName": "Edited", "scheduledDate": "2027-01-06T07:00:00Z"}
+
+
+def edit_of(client, sid):
+    r = client.post("/api/workouts/actions", json={"workoutId": sid, "action": "edit", "composition": EDITED})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def run(client, sid, start):
+    body = {
+        "id": str(uuid.uuid4()),
+        "activityType": "running",
+        "startDate": start.isoformat(),
+        "endDate": (start + timedelta(minutes=30)).isoformat(),
+        "planWorkoutId": sid,
+    }
+    assert client.post("/api/workouts", json=body).status_code == 201
+
+
+def complete(client, sid):
+    assert client.patch(f"/api/queue/{sid}/status", json={"status": "completed"}).status_code == 200
+
+
+def after_the_acknowledgement(client, sid, action):
+    assert client.delete(f"/api/workouts/actions/{action['id']}").status_code == 200
+    assert client.get("/api/workouts/actions").json() == []
+    [item] = [i for i in client.get("/api/queue").json() if i["id"] == sid]
+    return item
+
+
+@pytest.mark.parametrize("uploaded_first", [True, False])
+@pytest.mark.parametrize("completed", [True, False])
+def test_a_run_from_before_an_edit_keeps_the_session_it_was(client_a, uploaded_first, completed):
+    before = session(client_a)
+    sid = before["id"]
+    started = datetime.now(timezone.utc) - timedelta(hours=1)
+    if uploaded_first:
+        run(client_a, sid, started)
+    action = edit_of(client_a, sid)
+    if not uploaded_first:
+        run(client_a, sid, started)
+    if completed:
+        complete(client_a, sid)
+    after = after_the_acknowledgement(client_a, sid, action)
+    for key in ("title", "workout_data", "scheduled_date"):
+        assert after[key] == before[key]
+
+
+def test_a_run_of_the_edited_session_gets_the_edit(client_a):
+    """It was on the watch by then; only the acknowledgement came late."""
+    sid = session(client_a)["id"]
+    action = edit_of(client_a, sid)
+    run(client_a, sid, datetime.now(timezone.utc) + timedelta(minutes=5))
+    complete(client_a, sid)
+    after = after_the_acknowledgement(client_a, sid, action)
+    assert (after["title"], after["workout_data"]["displayName"]) == ("Edited", "Edited")
+
+
+@pytest.mark.parametrize("runs", [[], [-60, 5]], ids=["no run linked", "one before and one after"])
+def test_an_edit_is_taken_when_the_version_run_is_unknown(client_a, runs):
+    sid = session(client_a)["id"]
+    action = edit_of(client_a, sid)
+    for minutes in runs:
+        run(client_a, sid, datetime.now(timezone.utc) + timedelta(minutes=minutes))
+    complete(client_a, sid)
+    assert after_the_acknowledgement(client_a, sid, action)["title"] == "Edited"
+
+
+def test_another_athletes_run_does_not_decide(client_a, client_b):
+    sid = session(client_a)["id"]
+    run(client_b, sid, datetime.now(timezone.utc) - timedelta(hours=1))
+    action = edit_of(client_a, sid)
+    assert after_the_acknowledgement(client_a, sid, action)["title"] == "Edited"
