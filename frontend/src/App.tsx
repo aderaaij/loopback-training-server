@@ -1,26 +1,12 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
-import { Fragment } from 'react'
-import type { ReactNode } from 'react'
+import { Fragment, Suspense } from 'react'
+import type { ComponentType, ReactNode } from 'react'
+import { ChunkBoundary } from './components/ChunkBoundary'
 import { Layout } from './components/Layout'
 import { PageHeaderProvider } from './components/PageHeader'
 import { AuthProvider, useAuth } from './lib/auth'
 import { useLanguage } from './lib/language'
-import { Calendar } from './screens/Calendar'
-import { Health } from './screens/Health'
-import { Join } from './screens/Join'
-import { Login } from './screens/Login'
-import { Notes } from './screens/Notes'
-import { OAuthConsent } from './screens/OAuthConsent'
-import { Overview } from './screens/Overview'
-import { PlanDetail } from './screens/PlanDetail'
-import { Plans } from './screens/Plans'
-import { Queue } from './screens/Queue'
-import { Settings } from './screens/Settings'
-import { System } from './screens/System'
-import { Users } from './screens/Users'
-import { Welcome } from './screens/Welcome'
-import { WorkoutDetail } from './screens/WorkoutDetail'
-import { Workouts } from './screens/Workouts'
+import { ADMIN_SCREENS, ATHLETE_SCREENS, Join, Login, OAuthConsent, SHARED_SCREENS } from './lib/screens'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, tokenId } = useAuth()
@@ -43,6 +29,10 @@ function AthleteOnly() {
   return <Outlet />
 }
 
+function routesOf(screens: Record<string, { Screen: ComponentType }>) {
+  return Object.entries(screens).map(([path, { Screen }]) => <Route key={path} path={path} element={<Screen />} />)
+}
+
 export default function App() {
   // Keyed by the language, so every screen starts over when it changes: t() is
   // a plain function, and nothing else would re-render what was already drawn
@@ -52,43 +42,38 @@ export default function App() {
     <AuthProvider>
       <PageHeaderProvider>
         <BrowserRouter>
-          <Routes key={language}>
-            <Route path="/login" element={<Login />} />
-            {/* The page behind an invitation link: whoever opens it has no account yet. */}
-            <Route path="/join" element={<Join />} />
-            <Route
-              path="/oauth/consent"
-              element={
-                <RequireAuth>
-                  <OAuthConsent />
-                </RequireAuth>
-              }
-            />
-            <Route
-              element={
-                <RequireAuth>
-                  <Layout />
-                </RequireAuth>
-              }
-            >
-              <Route element={<AthleteOnly />}>
-                <Route path="/" element={<Overview />} />
-                <Route path="/calendar" element={<Calendar />} />
-                <Route path="/workouts" element={<Workouts />} />
-                <Route path="/workouts/:id" element={<WorkoutDetail />} />
-                <Route path="/plans" element={<Plans />} />
-                <Route path="/plans/:id" element={<PlanDetail />} />
-                <Route path="/notes" element={<Notes />} />
-                <Route path="/health" element={<Health />} />
-                <Route path="/queue" element={<Queue />} />
-                <Route path="/welcome" element={<Welcome />} />
-              </Route>
-              <Route path="/settings" element={<Settings />} />
-              <Route path="/users" element={<Users />} />
-              <Route path="/system" element={<System />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Route>
-          </Routes>
+          {/* For the pages outside the layout; the layout has its own around the screens. */}
+          <ChunkBoundary>
+            <Suspense fallback={null}>
+              <Routes key={language}>
+                <Route path="/login" element={<Login />} />
+                {/* The page behind an invitation link: whoever opens it has no account yet. */}
+                <Route path="/join" element={<Join />} />
+                <Route
+                  path="/oauth/consent"
+                  element={
+                    <RequireAuth>
+                      <OAuthConsent />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  element={
+                    <RequireAuth>
+                      <Layout />
+                    </RequireAuth>
+                  }
+                >
+                  <Route element={<AthleteOnly />}>
+                    {routesOf(ATHLETE_SCREENS)}
+                  </Route>
+                  {routesOf(SHARED_SCREENS)}
+                  {routesOf(ADMIN_SCREENS)}
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Route>
+              </Routes>
+            </Suspense>
+          </ChunkBoundary>
         </BrowserRouter>
       </PageHeaderProvider>
     </AuthProvider>

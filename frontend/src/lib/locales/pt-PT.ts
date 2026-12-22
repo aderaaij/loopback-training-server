@@ -267,6 +267,11 @@ export const ptPT: Catalog = {
     Effort: 'Esforço',
     'Has an analysis from your coach': 'Tem uma análise do treinador',
     'Loading…': 'A carregar…',
+
+    // components/ChunkBoundary.tsx
+    'This part of the dashboard could not be loaded': 'Não foi possível carregar esta parte do painel',
+    'The server may be out of reach for a moment.': 'O servidor pode estar indisponível de momento.',
+    'Reload the page': 'Recarregar a página',
     'Load more': 'Carregar mais',
 
     // components/BestEfforts.tsx

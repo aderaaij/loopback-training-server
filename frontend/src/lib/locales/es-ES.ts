@@ -423,6 +423,11 @@ export const esES: Catalog = {
     Date: 'Fecha',
     Source: 'Origen',
     'Loading…': 'Cargando…',
+
+    // components/ChunkBoundary.tsx
+    'This part of the dashboard could not be loaded': 'No se pudo cargar esta parte del panel',
+    'The server may be out of reach for a moment.': 'Puede que el servidor no esté disponible en este momento.',
+    'Reload the page': 'Recargar la página',
     'Load more': 'Cargar más',
 
     // screens/Plans.tsx
