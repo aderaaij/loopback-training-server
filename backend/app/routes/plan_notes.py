@@ -169,7 +169,7 @@ def get_context(
         today=today_for(user),
         timezone_hint=_timezone_hint(user),
         setbacks=setbacks,
-        setback_hint=setback_hint(setbacks),
+        setback_hint=setback_hint(db, user, setbacks),
         review_hint=_review_hint(db, user, today_for(user)),
         strength_app=strength.key if strength is not None else None,
         strength_hint=strength_hint(user.strength_app),

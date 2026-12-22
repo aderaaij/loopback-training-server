@@ -4,13 +4,14 @@ has the rules and the arithmetic)."""
 import uuid
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app import plan_races
 from app.local_day import athlete_zone, day_in, instants_around
 from app.models.action import WorkoutAction
-from app.models.plan import Plan
+from app.models.fuel import FuelEntry
+from app.models.plan import SCHEDULED_STATUSES, Plan
 from app.models.queue import WorkoutQueue
 from app.models.setback import Setback
 from app.plan_return import (
@@ -55,19 +56,21 @@ def has_moved(setback: Setback) -> bool:
     return bool((setback.plan_return or {}).get("weeksMoved"))
 
 
-def _lost_from(db: Session, user, setback: Setback, plan: Plan) -> date:
-    """The first day of the setback the plan has not been moved for yet. An
-    injury that ran alongside an illness, or a relapse, shares its days with
-    a setback the plan was already moved for, and those count once."""
+def _lost_from(db: Session, user, setback: Setback, plan: Plan) -> tuple[date, date | None]:
+    """The first day of the setback the plan has not been moved for yet, and
+    the day the plan goes on after the last time it was. An injury that ran
+    alongside an illness, or a relapse, shares its days with a setback the
+    plan was already moved for, and those count once."""
     made = db.scalars(
         select(Setback.plan_return).where(
             Setback.user_id == user.id, Setback.id != setback.id, Setback.plan_return.is_not(None)
         )
     ).all()
-    days = [
-        date.fromisoformat(r["decidedOn"]) for r in made if r.get("weeksMoved") and r.get("planId") == str(plan.id)
-    ]
-    return max([setback.start_date, *days])
+    moves = [r for r in made if r.get("weeksMoved") and r.get("planId") == str(plan.id)]
+    return (
+        max([setback.start_date, *(date.fromisoformat(r["decidedOn"]) for r in moves)]),
+        max((date.fromisoformat(r["resumesOn"]) for r in moves), default=None),
+    )
 
 
 def _option(plan: Plan, shift: Shift, fixed: bool) -> PlanReturnOption:
@@ -84,10 +87,10 @@ def _option(plan: Plan, shift: Shift, fixed: bool) -> PlanReturnOption:
 
 
 def _shifts_for(db: Session, user, plan: Plan, setback: Setback, today: date) -> list[Shift]:
-    lost_from = _lost_from(db, user, setback, plan)
+    lost_from, goes_on = _lost_from(db, user, setback, plan)
     if lost_from > setback.end_date:
         return []
-    return shifts(plan.start_date, lost_from, setback.end_date, today)
+    return shifts(plan.start_date, lost_from, setback.end_date, today, goes_on)
 
 
 def options_for(db: Session, user, setback: Setback, today: date) -> PlanReturnOptions:
@@ -103,7 +106,7 @@ def options_for(db: Session, user, setback: Setback, today: date) -> PlanReturnO
     return PlanReturnOptions(
         plan_id=plan.id,
         plan_name=plan.name,
-        suggested=suggested((setback.end_date - _lost_from(db, user, setback, plan)).days + 1),
+        suggested=suggested((setback.end_date - _lost_from(db, user, setback, plan)[0]).days + 1),
         race=race,
         options=[_option(plan, s, race is not None) for s in ways],
     )
@@ -124,6 +127,31 @@ def _dated(composition: dict | None, when: datetime) -> dict | None:
     return {**composition, "scheduledDate": when.strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
+def _title(item: WorkoutQueue, composition: dict | None) -> str:
+    """The item's title with an edit the phone has not picked up applied: it
+    follows the name in the composition as long as it did before, as when
+    the phone reports the edit done (routes/actions.py)."""
+    named = (composition or {}).get("displayName")
+    return named if isinstance(named, str) and named and item.title == (item.workout_data or {}).get("displayName") else item.title
+
+
+def _copy_fuel_plan(db: Session, source: uuid.UUID, target: uuid.UUID) -> None:
+    """The fuelling plan of a lost session, on the one that takes its place."""
+    for entry in db.scalars(select(FuelEntry).where(FuelEntry.queue_item_id == source)).all():
+        db.add(FuelEntry(
+            user_id=entry.user_id,
+            queue_item_id=target,
+            product_id=entry.product_id,
+            name=entry.name,
+            kind=entry.kind,
+            volume_ml=entry.volume_ml,
+            carbs_g=entry.carbs_g,
+            caffeine_mg=entry.caffeine_mg,
+            at_distance=entry.at_distance,
+            position=entry.position,
+        ))
+
+
 def _move_sessions(db: Session, user, plan: Plan, shift: Shift, resume: date) -> tuple[int, int]:
     """Move what is still ahead, and plan the weeks that were lost again.
 
@@ -134,15 +162,6 @@ def _move_sessions(db: Session, user, plan: Plan, shift: Shift, resume: date) ->
     tz = athlete_zone(user)
     first = week_start(plan.start_date, shift.pivot)
     lo, _ = instants_around(first, first)
-    items = db.scalars(
-        select(WorkoutQueue)
-        .where(
-            WorkoutQueue.user_id == user.id,
-            WorkoutQueue.plan_id == plan.id,
-            WorkoutQueue.scheduled_date >= lo,
-        )
-        .order_by(WorkoutQueue.scheduled_date)
-    ).all()
     # An edit or a delete the phone has not picked up yet is newer than the row.
     waiting = {
         a.workout_id: a
@@ -150,6 +169,16 @@ def _move_sessions(db: Session, user, plan: Plan, shift: Shift, resume: date) ->
             select(WorkoutAction).where(WorkoutAction.user_id == user.id).order_by(WorkoutAction.created_at)
         )
     }
+    planned = select(WorkoutQueue).where(
+        WorkoutQueue.user_id == user.id,
+        WorkoutQueue.plan_id == plan.id,
+        WorkoutQueue.scheduled_date.is_not(None),
+    )
+    if not waiting:
+        # With an edit waiting the row's own date is not the last word: the
+        # edit can bring an earlier session into the weeks that move.
+        planned = planned.where(WorkoutQueue.scheduled_date >= lo)
+    items = db.scalars(planned.order_by(WorkoutQueue.scheduled_date)).all()
 
     moved = repeated = 0
     for item in items:
@@ -170,10 +199,13 @@ def _move_sessions(db: Session, user, plan: Plan, shift: Shift, resume: date) ->
         if day < first:
             continue
         later = _later(when, shift.weeks, tz)
+        title = _title(item, composition)
 
-        if day >= resume:
+        # A run done today is behind them, like the ones before it.
+        if day > resume or (day == resume and item.status != "completed"):
             if item.status in ("completed", "skipped"):
                 continue
+            item.title = title
             item.workout_data = _dated(composition, later)
             item.scheduled_date = later
             if item.status != "pending" and item.workout_data is not None:
@@ -192,19 +224,24 @@ def _move_sessions(db: Session, user, plan: Plan, shift: Shift, resume: date) ->
             user_id=user.id,
             plan_id=plan.id,
             activity_type=item.activity_type,
-            title=item.title,
+            title=title,
             description=item.description,
             workout_data=None if again is None else {**again, "id": str(new_id)},
             scheduled_date=later,
             planned_shoe_id=item.planned_shoe_id,
         ))
+        db.flush()
+        _copy_fuel_plan(db, item.id, new_id)
         if item.status != "completed":
             item.status = "skipped"
         repeated += 1
     return moved, repeated
 
 
-def _overlapped(db: Session, user, plan: Plan) -> str | None:
+def _overlapped(db: Session, user, plan: Plan, today: date) -> str | None:
+    """The next block this plan now runs into. It may have begun already: a
+    plan that ended during the setback does not hold its successor back
+    (app/plan_start.py)."""
     if plan.end_date is None:
         return None
     return db.scalars(
@@ -212,9 +249,11 @@ def _overlapped(db: Session, user, plan: Plan) -> str | None:
         .where(
             Plan.user_id == user.id,
             Plan.id != plan.id,
-            Plan.status == "upcoming",
+            Plan.status.in_(SCHEDULED_STATUSES),
             Plan.activity_type == plan.activity_type,
+            Plan.start_date >= plan.start_date,
             Plan.start_date <= plan.end_date,
+            or_(Plan.end_date.is_(None), Plan.end_date >= today),
         )
         .order_by(Plan.start_date)
     ).first()
@@ -247,7 +286,7 @@ def apply_choice(db: Session, user, setback: Setback, choice: str, today: date) 
         previous_end_date=before,
         sessions_moved=moved,
         sessions_repeated=repeated,
-        overlaps_plan=_overlapped(db, user, plan) if option.weeks_moved else None,
+        overlaps_plan=_overlapped(db, user, plan, today) if option.weeks_moved else None,
         decided_on=today,
     )
     setback.plan_return = out.model_dump(mode="json", by_alias=True)

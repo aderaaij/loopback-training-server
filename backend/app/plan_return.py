@@ -68,40 +68,70 @@ def resume_day(setback_end: date, today: date) -> date:
     return max(setback_end + timedelta(days=1), today)
 
 
-def shifts(plan_start: date, setback_start: date, setback_end: date, today: date) -> list[Shift]:
+def shifts(
+    plan_start: date, setback_start: date, setback_end: date, today: date, goes_on: date | None = None
+) -> list[Shift]:
     """What each choice does to a plan when it is made today. Days already
-    spent back on their feet come off the easy weeks."""
+    spent back on their feet come off the easy weeks.
+
+    `goes_on` is the day the plan goes on after an earlier setback it was
+    already moved for. A relapse before that day finds the weeks up to it
+    empty: their sessions are planned again from that day, and taking those
+    weeks once more would plan them twice. So the week that comes again is
+    never one before it. Nothing to choose when the relapse is over in time.
+    """
     days_out = (setback_end - setback_start).days + 1
     resume = resume_day(setback_end, today)
     back_for = (resume - setback_end).days - 1
     fell_ill = max((setback_start - plan_start).days, 0) // WEEK
+    earliest = 0 if goes_on is None else max((goes_on - plan_start).days, 0) // WEEK
+    pivot = max(fell_ill, earliest)
     easy = max(easy_weeks(days_out) - back_for // WEEK, 0)
     # The first plan week that begins on or after the day they are back.
     whole = -(-max((resume - plan_start).days, 0) // WEEK)
-    weeks = max(whole + easy - fell_ill, 0)
+    weeks = max(whole + easy - pivot, 0)
+    if weeks == 0:
+        return []
 
-    out = [Shift("continue", fell_ill, weeks, easy)]
-    if fell_ill > 0:
-        out.append(Shift("step_back", fell_ill - 1, weeks + 1, easy))
-    out.append(Shift("keep", fell_ill, 0, 0))
+    out = [Shift("continue", pivot, weeks, easy)]
+    if pivot > earliest:
+        out.append(Shift("step_back", pivot - 1, weeks + 1, easy))
+    out.append(Shift("keep", pivot, 0, 0))
     return out
+
+
+def _week(raw: Any) -> int | None:
+    """One week number: 7, 7.0 or "7"."""
+    if isinstance(raw, bool):
+        return None
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, float) and raw.is_integer():
+        return int(raw)
+    if isinstance(raw, str) and re.fullmatch(r"\s*\d{1,4}\s*", raw):
+        return int(raw)
+    return None
 
 
 def _week_list(raw: Any) -> list[int] | None:
     """A phase's weeks in the shapes plans are written in: a list, one
-    number, or a range as text ("1-3"). None for anything else."""
-    if isinstance(raw, bool):
-        return None
-    if isinstance(raw, int):
-        return [raw]
-    if isinstance(raw, list) and all(isinstance(w, int) and not isinstance(w, bool) for w in raw):
-        return list(raw)
+    number, or text ("1-3", "Weeks 1-3", "4, 5"). None for anything else."""
+    if (single := _week(raw)) is not None:
+        return [single]
+    if isinstance(raw, list):
+        weeks = [_week(w) for w in raw]
+        return None if None in weeks else weeks
     if isinstance(raw, str):
-        found = re.fullmatch(r"\s*(\d+)\s*(?:[-–]\s*(\d+)\s*)?", raw)
-        if found:
+        weeks = []
+        for part in re.sub(r"^\s*weeks?\b", "", raw, flags=re.IGNORECASE).split(","):
+            found = re.fullmatch(r"\s*(\d{1,4})\s*(?:[-–]\s*(\d{1,4})\s*)?", part)
+            if not found:
+                return None
             first, last = int(found[1]), int(found[2] or found[1])
-            if first <= last <= first + 520:
-                return list(range(first, last + 1))
+            if not first <= last <= first + 520:
+                return None
+            weeks.extend(range(first, last + 1))
+        return weeks
     return None
 
 
@@ -137,11 +167,8 @@ def shifted_metadata(metadata: dict | None, pivot: int, weeks: int) -> dict:
     goals = out.get("goals")
     if isinstance(goals, list):
         out["goals"] = [
-            {**g, "by_week": g["by_week"] + weeks}
-            if isinstance(g, dict)
-            and isinstance(g.get("by_week"), int)
-            and not isinstance(g["by_week"], bool)
-            and g["by_week"] >= at
+            {**g, "by_week": due + weeks}
+            if isinstance(g, dict) and (due := _week(g.get("by_week"))) is not None and due >= at
             else g
             for g in goals
         ]
