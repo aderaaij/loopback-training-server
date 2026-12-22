@@ -21,3 +21,10 @@ class ActionRead(BaseModel):
     action: str
     composition: dict | None
     created_at: datetime
+
+
+class ActionCreatedRead(ActionRead):
+    """The answer to a new action: the action, and a warning when nothing is
+    known about the workout it names."""
+
+    warning: str | None = None

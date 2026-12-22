@@ -3,13 +3,15 @@ import uuid
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 
+from app import session_dates
 from app.auth import CurrentUser
 from app.database import DbSession
+from app.local_day import athlete_zone
 from app.models.action import WorkoutAction
 from app.models.inventory import WorkoutInventory
 from app.models.queue import WorkoutQueue
-from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id
-from app.schemas.action import ActionCreate, ActionRead
+from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id, with_readable_date
+from app.schemas.action import ActionCreate, ActionCreatedRead, ActionRead
 from app.tenancy import get_owned
 
 router = APIRouter()
@@ -61,26 +63,66 @@ def _new_action(db, user, payload: ActionCreate) -> WorkoutAction:
     replacement under that same id: the app schedules a composition under
     the composition's own, so the two must not differ."""
     target = _id_on_watch(db, user, payload.workout_id)
-    composition = None if payload.composition is None else {**payload.composition, "id": str(target)}
+    composition = None
+    if payload.composition is not None:
+        composition = {**with_readable_date(payload.composition, user), "id": str(target)}
+        composition = _readable_edit(db, user, target, composition)
     return WorkoutAction(user_id=user.id, workout_id=target, action=payload.action, composition=composition)
+
+
+def _readable_edit(db, user, workout_id: uuid.UUID, composition: dict) -> dict:
+    """An edit's composition with a date the phone can read. One it cannot
+    fails the whole list of edits and deletes. A time without an offset is the
+    athlete's own, as in a new edit; an edit without a date keeps the
+    session's."""
+    raw = composition.get("scheduledDate")
+    if session_dates.readable(raw):
+        return composition
+    when = session_dates.read(raw, athlete_zone(user))
+    if when is None:
+        item = queue_item_for_session_id(db, user.id, workout_id)
+        when = item.scheduled_date if item is not None else None
+    return session_dates.repaired(composition, when)
+
+
+def _created(db, user, action: WorkoutAction) -> ActionCreatedRead:
+    """The action, saying so when its workout is neither in the athlete's
+    queue nor on the watch as the phone last reported it. Not refused: a
+    session can be on the watch before the phone has reported it, and deleting
+    one that is not there is harmless. But the coach took the plain answer to
+    mean that the change was made."""
+    out = ActionCreatedRead.model_validate(action)
+    if queue_item_for_session_id(db, user.id, action.workout_id) is None:
+        reported = db.get(WorkoutInventory, action.workout_id)
+        if reported is None or reported.user_id != user.id:
+            out.warning = (
+                "No queued workout has this id, and the watch has not reported one. "
+                "The action is stored, but it probably changes nothing: check the id "
+                "against the queue and the watch inventory."
+            )
+    return out
 
 
 @router.get("", response_model=list[ActionRead])
 def get_pending_actions(db: DbSession, user: CurrentUser):
     q = select(WorkoutAction).where(WorkoutAction.user_id == user.id).order_by(WorkoutAction.created_at)
-    return db.scalars(q).all()
+    actions = [ActionRead.model_validate(a) for a in db.scalars(q).all()]
+    for a in actions:
+        if a.composition is not None:
+            a.composition = _readable_edit(db, user, a.workout_id, a.composition)
+    return actions
 
 
-@router.post("", response_model=ActionRead, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=ActionCreatedRead, status_code=status.HTTP_201_CREATED)
 def create_action(payload: ActionCreate, db: DbSession, user: CurrentUser):
     action = _new_action(db, user, payload)
     db.add(action)
     db.commit()
     db.refresh(action)
-    return action
+    return _created(db, user, action)
 
 
-@router.post("/batch", response_model=list[ActionRead], status_code=status.HTTP_201_CREATED)
+@router.post("/batch", response_model=list[ActionCreatedRead], status_code=status.HTTP_201_CREATED)
 def create_actions_batch(payload: list[ActionCreate], db: DbSession, user: CurrentUser):
     actions = []
     for item in payload:
@@ -90,12 +132,15 @@ def create_actions_batch(payload: list[ActionCreate], db: DbSession, user: Curre
     db.commit()
     for action in actions:
         db.refresh(action)
-    return actions
+    return [_created(db, user, action) for action in actions]
 
 
 @router.delete("/{action_id}", status_code=status.HTTP_200_OK)
 def acknowledge_action(action_id: uuid.UUID, db: DbSession, user: CurrentUser):
     action = get_owned(db, WorkoutAction, action_id, user)
+    if action.composition is not None:
+        # As the phone was handed it, which is what it applied.
+        action.composition = _readable_edit(db, user, action.workout_id, action.composition)
     # The app acks an action only after applying it on the watch — mirror the
     # confirmed change onto the queue item so validation, /context, and future
     # edits don't keep reading pre-action state.
