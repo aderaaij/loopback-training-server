@@ -16,6 +16,7 @@ from typing import Annotated, Any, Literal
 from fastmcp import FastMCP
 from pydantic import BaseModel, Field
 
+from training_mcp.annotations import adds, reads, replaces
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
 
@@ -64,7 +65,7 @@ class FuelEntry(BaseModel):
         return {wire: getattr(self, field) for field, wire in keys.items() if getattr(self, field) is not None}
 
 
-@fuel_router.tool
+@fuel_router.tool(**reads("Saved gels and drinks"))
 @text_result
 async def get_fuel_products() -> dict | list:
     """
@@ -88,7 +89,7 @@ async def get_fuel_products() -> dict | list:
         return {"error": str(e)}
 
 
-@fuel_router.tool
+@fuel_router.tool(**adds("Save a gel or drink"))
 @text_result
 async def add_fuel_product(
     name: str,
@@ -131,7 +132,7 @@ async def add_fuel_product(
         return {"error": str(e)}
 
 
-@fuel_router.tool
+@fuel_router.tool(**reads("Recent fuelling"))
 @text_result
 async def get_fuel_history(limit: Annotated[int, Field(ge=1, le=50)] = 10) -> dict | list:
     """
@@ -163,7 +164,7 @@ async def get_fuel_history(limit: Annotated[int, Field(ge=1, le=50)] = 10) -> di
         return {"error": str(e)}
 
 
-@fuel_router.tool
+@fuel_router.tool(**reads("Fuelling on a workout"))
 @text_result
 async def get_workout_fuel(workout_id: str) -> dict | list:
     """
@@ -203,7 +204,7 @@ async def get_workout_fuel(workout_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@fuel_router.tool
+@fuel_router.tool(**replaces("Log fuelling on a workout"))
 @text_result
 async def log_workout_fuel(
     workout_id: str,
@@ -244,7 +245,7 @@ async def log_workout_fuel(
         return {"error": str(e)}
 
 
-@fuel_router.tool
+@fuel_router.tool(**reads("Fuelling plan of a session"))
 @text_result
 async def get_fuel_plan(session_id: str) -> dict | list:
     """
@@ -267,7 +268,7 @@ async def get_fuel_plan(session_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@fuel_router.tool
+@fuel_router.tool(**replaces("Set the fuelling plan of a session", repeatable=True))
 @text_result
 async def set_fuel_plan(
     session_id: str,

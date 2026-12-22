@@ -4,6 +4,7 @@ import logging
 
 from fastmcp import FastMCP
 
+from training_mcp.annotations import reads
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
 
@@ -12,7 +13,7 @@ logger = logging.getLogger(__name__)
 nutrition_router = FastMCP("nutrition")
 
 
-@nutrition_router.tool()
+@nutrition_router.tool(**reads("Daily nutrition"))
 @text_result
 async def get_nutrition(
     start_date: str,
@@ -59,7 +60,7 @@ async def get_nutrition(
         return {"error": str(e)}
 
 
-@nutrition_router.tool()
+@nutrition_router.tool(**reads("Nutrition, weight and training"))
 @text_result
 async def get_nutrition_summary(
     start_date: str,

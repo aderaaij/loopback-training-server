@@ -5,6 +5,7 @@ import uuid
 
 from fastmcp import FastMCP
 
+from training_mcp.annotations import adds, reads, replaces, sets
 from training_mcp.schemas import (
     ActivityType,
     BatchWorkoutItem,
@@ -24,7 +25,7 @@ logger = logging.getLogger(__name__)
 queue_router = FastMCP(name="Queue Tools")
 
 
-@queue_router.tool
+@queue_router.tool(**reads("Workouts waiting for the phone"))
 @text_result
 async def get_pending_workouts() -> dict | list:
     """
@@ -44,7 +45,7 @@ async def get_pending_workouts() -> dict | list:
         return {"error": str(e)}
 
 
-@queue_router.tool
+@queue_router.tool(**reads("Queued workouts"))
 @text_result
 async def list_queued_workouts(
     status: QueueStatus | None = None,
@@ -77,7 +78,7 @@ async def list_queued_workouts(
         return {"error": str(e)}
 
 
-@queue_router.tool
+@queue_router.tool(**adds("Queue a workout"))
 @text_result
 async def create_workout(
     activity_type: ActivityType,
@@ -190,7 +191,7 @@ async def create_workout(
         return {"error": str(e)}
 
 
-@queue_router.tool
+@queue_router.tool(**replaces("Change a queued workout", repeatable=True))
 @text_result
 async def update_queued_workout(
     item_id: str,
@@ -293,7 +294,7 @@ async def update_queued_workout(
         return {"error": str(e)}
 
 
-@queue_router.tool
+@queue_router.tool(**sets("Set a queued workout's status"))
 @text_result
 async def update_workout_status(item_id: str, status: QueueStatus) -> dict | list:
     """
@@ -319,7 +320,7 @@ async def update_workout_status(item_id: str, status: QueueStatus) -> dict | lis
         return {"error": str(e)}
 
 
-@queue_router.tool
+@queue_router.tool(**adds("Queue several workouts"))
 @text_result
 async def batch_create_workouts(workouts: list[BatchWorkoutItem]) -> dict | list:
     """

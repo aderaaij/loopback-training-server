@@ -6,6 +6,7 @@ from typing import Annotated
 from fastmcp import FastMCP
 from pydantic import Field
 
+from training_mcp.annotations import reads, replaces
 from training_mcp.schemas import SummaryPeriod
 from training_mcp.services.api_client import client
 from training_mcp.tools.pace import METERS_PER_MILE, clock
@@ -16,7 +17,7 @@ logger = logging.getLogger(__name__)
 workouts_router = FastMCP(name="Workout Tools")
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Recent workouts"))
 @text_result
 async def get_recent_runs(
     activity_type: str | None = None,
@@ -154,7 +155,7 @@ async def get_recent_runs(
         return {"error": str(e)}
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Workout details"))
 @text_result
 async def get_workout_detail(workout_id: str) -> dict | list:
     """
@@ -214,7 +215,7 @@ async def get_workout_detail(workout_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Planned session behind a workout"))
 @text_result
 async def get_workout_context(workout_id: str) -> dict | list:
     """
@@ -297,7 +298,7 @@ async def get_workout_context(workout_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@workouts_router.tool
+@workouts_router.tool(**replaces("Save a workout analysis", repeatable=True))
 @text_result
 async def save_workout_analysis(
     workout_id: str,
@@ -379,7 +380,7 @@ async def save_workout_analysis(
         return {"error": str(e)}
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Workout splits"))
 @text_result
 async def get_workout_splits(workout_id: str) -> dict | list:
     """
@@ -430,7 +431,7 @@ def _readable(effort: dict | None) -> None:
         effort["pace_per_mile"] = clock(pace * METERS_PER_MILE / 1000.0)
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Best efforts"))
 @text_result
 async def get_best_efforts(
     days: int = 90,
@@ -523,7 +524,7 @@ async def get_best_efforts(
         return {"error": str(e)}
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Workout heart rate"))
 @text_result
 async def get_workout_heartrate(
     workout_id: str,
@@ -549,7 +550,7 @@ async def get_workout_heartrate(
         return {"error": str(e)}
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Workout intervals"))
 @text_result
 async def get_workout_activities(workout_id: str) -> dict | list:
     """
@@ -585,7 +586,7 @@ async def get_workout_activities(workout_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@workouts_router.tool
+@workouts_router.tool(**replaces("Delete a workout", repeatable=True))
 @text_result
 async def delete_workout(workout_id: str) -> dict | list:
     """Delete a recorded workout by ID.
@@ -606,7 +607,7 @@ async def delete_workout(workout_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Training summary"))
 @text_result
 async def get_training_summary(
     activity_type: str | None = None,
@@ -648,7 +649,7 @@ async def get_training_summary(
         return {"error": str(e)}
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Training load"))
 @text_result
 async def get_training_load(
     weeks: int = 8,

@@ -4,6 +4,7 @@ import logging
 
 from fastmcp import FastMCP
 
+from training_mcp.annotations import reads
 from training_mcp.schemas import FeedbackAction
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
@@ -13,7 +14,7 @@ logger = logging.getLogger(__name__)
 feedback_router = FastMCP(name="Feedback Tools")
 
 
-@feedback_router.tool
+@feedback_router.tool(**reads("Check-ins on missed workouts"))
 @text_result
 async def get_workout_feedback(
     since: str | None = None,
@@ -48,7 +49,7 @@ async def get_workout_feedback(
         return {"error": str(e)}
 
 
-@feedback_router.tool
+@feedback_router.tool(**reads("Missed workouts"))
 @text_result
 async def get_missed_workouts() -> dict | list:
     """

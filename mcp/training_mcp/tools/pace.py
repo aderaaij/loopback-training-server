@@ -14,6 +14,7 @@ from typing import Annotated, Literal
 from fastmcp import FastMCP
 from pydantic import Field
 
+from training_mcp.annotations import reads
 from training_mcp.wire import text_result
 
 logger = logging.getLogger(__name__)
@@ -134,7 +135,7 @@ def split_table(meters: float, seconds: float, unit_meters: float, unit: str, ev
     return rows
 
 
-@pace_router.tool
+@pace_router.tool(**reads("Pace calculator"))
 @text_result
 def calculate_pace(
     race: Annotated[
