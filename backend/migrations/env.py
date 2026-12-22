@@ -8,7 +8,11 @@ from app.database import Base
 from app.models import Workout, WorkoutAction, WorkoutFeedback, WorkoutInventory, WorkoutQueue  # noqa: F401
 
 config = context.config
-config.set_main_option("sqlalchemy.url", get_settings().db_uri)
+# Alembic's config runs ConfigParser interpolation, which reads a % as the
+# start of one: a password written percent-encoded in the address (p%40ss
+# for p@ss, as hosted databases hand them out) would fail to load. Doubled,
+# it reads back as the address itself.
+config.set_main_option("sqlalchemy.url", get_settings().db_uri.replace("%", "%%"))
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)

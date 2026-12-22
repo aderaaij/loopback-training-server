@@ -45,7 +45,11 @@ class BackupError(Exception):
 
 
 def _pg_uri(url: str) -> str:
-    """SQLAlchemy URL → libpq URI (postgresql+psycopg:// → postgresql://)."""
+    """SQLAlchemy URL → libpq URI (postgresql+psycopg:// → postgresql://).
+
+    Query parameters (?sslmode=require from a hosted database) pass through
+    untouched: libpq reads them as connection parameters, as psycopg does.
+    """
     return re.sub(r"^postgresql\+[^:]+", "postgresql", url)
 
 
