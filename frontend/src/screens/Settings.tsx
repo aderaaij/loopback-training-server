@@ -1,7 +1,8 @@
-import { Brain, Check, Copy, Desktop, DeviceMobile, Key, Plus, SignOut } from '@phosphor-icons/react'
+import { Brain, Desktop, DeviceMobile, Key, Plus, SignOut } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { CoachCard, PhoneAppCard } from '../components/ConnectCards'
+import { CopyButton } from '../components/CopyButton'
 import { usePageHeader } from '../components/PageHeader'
 import { ConfirmDialog, ErrorNote, Loading, Modal, SectionLabel } from '../components/ui'
 import { useAuth } from '../lib/auth'
@@ -247,7 +248,6 @@ function NewTokenModal({ onClose }: { onClose: () => void }) {
   const mint = useMintToken()
   const [name, setName] = useState('')
   const [expiryDays, setExpiryDays] = useState<number | null>(null)
-  const [copied, setCopied] = useState(false)
 
   const submit = () => {
     const expiresAt =
@@ -277,17 +277,7 @@ function NewTokenModal({ onClose }: { onClose: () => void }) {
           <button className="btn-ghost" style={{ flex: 1 }} onClick={onClose}>
             {t('Done')}
           </button>
-          <button
-            className="btn-accent"
-            style={{ flex: 1 }}
-            onClick={() => {
-              void navigator.clipboard?.writeText(mint.data.token)
-              setCopied(true)
-            }}
-          >
-            {copied ? <Check size={15} weight="bold" /> : <Copy size={15} />}
-            {copied ? t('Copied') : t('Copy token')}
-          </button>
+          <CopyButton text={mint.data.token} label={t('Copy token')} />
         </div>
       </Modal>
     )
@@ -544,7 +534,11 @@ export function Settings() {
           )}
           confirmLabel={t('Revoke')}
           busy={revoke.isPending}
-          onCancel={() => setRevoking(null)}
+          error={revoke.error}
+          onCancel={() => {
+            revoke.reset()
+            setRevoking(null)
+          }}
           onConfirm={() =>
             revoke.mutate(revoking.id, {
               onSuccess: () => setRevoking(null),

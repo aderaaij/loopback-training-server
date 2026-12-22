@@ -23,7 +23,7 @@ import {
   Modal,
 } from '../components/ui'
 import { NOTE_KINDS, noteKindLabel, noteKindPlural, statusLabel } from '../lib/activity'
-import { fmtDay, fmtDayYear } from '../lib/format'
+import { dayKeyOf, fmtDay, fmtDayYear } from '../lib/format'
 import { t, tn } from '../lib/language'
 import { useDeleteNote, useNoteContext, usePlanNotes, useUpdateNote } from '../lib/queries'
 import type { NoteKind, PlanNote } from '../lib/types'
@@ -48,7 +48,7 @@ function NoteEditModal({ note, onClose }: { note: PlanNote; onClose: () => void 
   const [importance, setImportance] = useState(note.importance)
   const [summary, setSummary] = useState(note.summary)
   const [body, setBody] = useState(note.body ?? '')
-  const [expiresAt, setExpiresAt] = useState(note.expiresAt ? note.expiresAt.slice(0, 10) : '')
+  const [expiresAt, setExpiresAt] = useState(note.expiresAt ? dayKeyOf(note.expiresAt) : '')
 
   const save = () => {
     update.mutate(
@@ -157,11 +157,11 @@ function NoteEditModal({ note, onClose }: { note: PlanNote; onClose: () => void 
 }
 
 function CoachPanel() {
-  const { data, isLoading } = useNoteContext()
-  if (isLoading || !data) {
+  const { data, error } = useNoteContext()
+  if (!data) {
     return (
       <div className="coach-panel">
-        <Loading label={t('Loading context…')} />
+        {error ? <ErrorNote error={error} /> : <Loading label={t('Loading context…')} />}
       </div>
     )
   }
@@ -366,7 +366,11 @@ export function Notes() {
           }
           confirmLabel={t('Delete')}
           busy={deleteNote.isPending}
-          onCancel={() => setDeleting(null)}
+          error={deleteNote.error}
+          onCancel={() => {
+            deleteNote.reset()
+            setDeleting(null)
+          }}
           onConfirm={() =>
             deleteNote.mutate(deleting.id, {
               onSuccess: () => setDeleting(null),

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, api } from './api'
 import { toDateKey, addDays } from './format'
 import { canAsk, canReach } from './reach'
@@ -78,9 +78,12 @@ export function useRevokeToken() {
 }
 
 export function useChangePassword() {
+  const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: { currentPassword: string; newPassword: string }) =>
       api.post<ChangePasswordResponse>('/api/auth/password', body),
+    // The other sessions are signed out; Settings lists them.
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['me'] }),
   })
 }
 
@@ -215,19 +218,34 @@ export function useAdminUsers(enabled: boolean) {
   })
 }
 
+/**
+ * What the admin's screens show of an account, after anything was done to one.
+ * A new password and a deactivation revoke its tokens, an admin's waiting
+ * invitations go with either and with a deletion, and each is an event.
+ */
+function accountsChanged(qc: QueryClient) {
+  return Promise.all(
+    ['admin-users', 'admin-user-tokens', 'admin-invites', 'auth-events'].map((key) =>
+      qc.invalidateQueries({ queryKey: [key] }),
+    ),
+  )
+}
+
 export function useCreateUser() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: { username: string; password: string; displayName?: string; role?: string }) =>
       api.post<AdminUserRow>('/api/admin/users', body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-users'] }),
+    onSuccess: () => accountsChanged(qc),
   })
 }
 
 export function useResetUserPassword() {
+  const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, password }: { id: string; password: string }) =>
       api.post(`/api/admin/users/${id}/password`, { password }),
+    onSuccess: () => accountsChanged(qc),
   })
 }
 
@@ -236,7 +254,7 @@ export function useSetUserActive() {
   return useMutation({
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
       api.patch<AdminUserRow>(`/api/admin/users/${id}`, { isActive }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-users'] }),
+    onSuccess: () => accountsChanged(qc),
   })
 }
 
@@ -247,11 +265,7 @@ export function useDeleteUser() {
     mutationFn: (id: string) => api.delete(`/api/admin/users/${id}`),
     onSuccess: (_data, id) => {
       qc.removeQueries({ queryKey: ['admin-user-tokens', id] })
-      // A deleted admin's invitations went with them.
-      return Promise.all([
-        qc.invalidateQueries({ queryKey: ['admin-users'] }),
-        qc.invalidateQueries({ queryKey: ['admin-invites'] }),
-      ])
+      return accountsChanged(qc)
     },
   })
 }
@@ -459,7 +473,13 @@ export function useDeleteWorkout() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => api.delete(`/api/workouts/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['workouts'] }),
+    onSuccess: () => {
+      // The list, its totals, and what a workout counts for elsewhere: a
+      // session on the calendar, a plan's progress, a week of training.
+      for (const key of ['workouts', 'workouts-infinite', 'workout-summary', 'calendar', 'plans', 'plan', 'nutrition-summary']) {
+        qc.invalidateQueries({ queryKey: [key] })
+      }
+    },
   })
 }
 
@@ -635,6 +655,9 @@ export function useDeleteQueueItem() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['queue'] })
       qc.invalidateQueries({ queryKey: ['calendar'] })
+      // Its plan lists it, counts it and checks the schedule with it.
+      qc.invalidateQueries({ queryKey: ['plan'] })
+      qc.invalidateQueries({ queryKey: ['plans'] })
     },
   })
 }

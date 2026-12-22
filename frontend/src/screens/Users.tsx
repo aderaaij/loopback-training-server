@@ -224,7 +224,11 @@ function UserTokensPanel({ user }: { user: AdminUserRow }) {
           )}
           confirmLabel={t('Revoke')}
           busy={revoke.isPending}
-          onCancel={() => setRevoking(null)}
+          error={revoke.error}
+          onCancel={() => {
+            revoke.reset()
+            setRevoking(null)
+          }}
           onConfirm={() =>
             revoke.mutate(
               { userId: user.id, tokenId: revoking.id },
@@ -314,7 +318,11 @@ function WaitingInvites({ invites }: { invites: Invite[] }) {
           body={t('Its link stops working at once. Whoever still opens it is told the invitation is no longer valid.')}
           confirmLabel={t('Withdraw')}
           busy={withdraw.isPending}
-          onCancel={() => setWithdrawing(null)}
+          error={withdraw.error}
+          onCancel={() => {
+            withdraw.reset()
+            setWithdrawing(null)
+          }}
           onConfirm={() => withdraw.mutate(withdrawing.id, { onSuccess: () => setWithdrawing(null) })}
         />
       )}
@@ -377,6 +385,8 @@ export function Users() {
       </div>
 
       {adminUsers.error != null && <ErrorNote error={adminUsers.error} />}
+      {/* Reactivating has no dialog to say it in. */}
+      {setActive.error != null && !deactivating && <ErrorNote error={setActive.error} />}
       {adminUsers.isLoading && <Loading label={t('Loading members…')} />}
 
       {adminUsers.data && (
@@ -478,7 +488,10 @@ export function Users() {
                   </button>
                   {!isSelf &&
                     (u.isActive ? (
-                      <button className="t-action" style={{ color: 'var(--red)' }} onClick={() => setDeactivating(u)}>
+                      <button className="t-action" style={{ color: 'var(--red)' }} onClick={() => {
+                          setActive.reset()
+                          setDeactivating(u)
+                        }}>
                         {t('Deactivate')}
                       </button>
                     ) : (
@@ -578,7 +591,11 @@ export function Users() {
           )}
           confirmLabel={t('Deactivate')}
           busy={setActive.isPending}
-          onCancel={() => setDeactivating(null)}
+          error={setActive.error}
+          onCancel={() => {
+            setActive.reset()
+            setDeactivating(null)
+          }}
           onConfirm={() =>
             setActive.mutate(
               { id: deactivating.id, isActive: false },

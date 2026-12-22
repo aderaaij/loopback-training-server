@@ -5,21 +5,22 @@ import { BestEffortsCard } from '../components/BestEfforts'
 import { usePageHeader } from '../components/PageHeader'
 import { EmptyState, ErrorNote, Loading } from '../components/ui'
 import { ACTIVITY_FILTERS, activityMeta, effortColor, sourceMeta } from '../lib/activity'
-import { fmtDay, fmtDistance, fmtDuration, fmtKcal, fmtPaceWithUnit } from '../lib/format'
+import { fmtDay, fmtDistance, fmtDuration, fmtKcal, fmtPaceWithUnit, todayKey } from '../lib/format'
 import { t, tn } from '../lib/language'
 import { useInfiniteWorkouts, useWorkoutSummary } from '../lib/queries'
 import { useUnits } from '../lib/units'
+import { monthRows } from '../lib/workoutTotals'
 import '../styles/workouts.css'
 
 function SummaryStrip() {
   const units = useUnits()
   const { data } = useWorkoutSummary('month')
+  const today = todayKey()
 
   const tiles = useMemo(() => {
     if (!data || data.length === 0) return null
-    // Rows are grouped by (period, activity_type); the newest period is "this month".
-    const latestPeriod = data.reduce((max, r) => (r.period > max ? r.period : max), data[0].period)
-    const rows = data.filter((r) => r.period === latestPeriod)
+    // Rows are grouped by (period, activity_type).
+    const rows = monthRows(data, today)
     const count = rows.reduce((n, r) => n + r.count, 0)
     const energy = rows.reduce((n, r) => n + (r.total_energy_burned ?? 0), 0)
     const run = rows.find((r) => r.activity_type === 'running')
@@ -33,7 +34,7 @@ function SummaryStrip() {
       { label: t('Avg run pace'), value: pace ? fmtPaceWithUnit(pace, units) : '—' },
       { label: t('Energy'), value: energy > 0 ? fmtKcal(energy) : '—' },
     ]
-  }, [data, units])
+  }, [data, units, today])
 
   if (!tiles) return null
   return (
@@ -88,7 +89,13 @@ export function Workouts() {
       {query.error && <ErrorNote error={query.error} />}
       {query.isLoading && <Loading label={t('Loading workouts…')} />}
 
-      {!query.isLoading && workouts.length === 0 && !query.error && (
+      {typeFilter && query.data && workouts.length === 0 && (
+        <div className="card">
+          <EmptyState icon={PersonSimpleRun} title={t('No workouts of this type')} />
+        </div>
+      )}
+
+      {!typeFilter && query.data && workouts.length === 0 && (
         <div className="card">
           <EmptyState icon={PersonSimpleRun} title={t('No workouts yet')}>
             {t(

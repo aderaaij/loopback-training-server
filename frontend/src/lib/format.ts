@@ -307,6 +307,11 @@ export function toDateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+/** The day a moment falls on here, as YYYY-MM-DD: what a date input wants. */
+export function dayKeyOf(iso: string): string {
+  return toDateKey(parseDate(iso))
+}
+
 export function todayKey(): string {
   return toDateKey(new Date())
 }

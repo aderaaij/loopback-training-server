@@ -19,7 +19,7 @@ import {
   zoneBands,
 } from '../components/charts'
 import { ConfirmDialog, ErrorNote, Loading, SectionLabel, StatusPill } from '../components/ui'
-import { activityMeta, sourceMeta, statusLabel } from '../lib/activity'
+import { activityMeta, missedReasonLabel, sourceMeta, statusLabel } from '../lib/activity'
 import {
   distanceUnit,
   distanceValue,
@@ -45,6 +45,7 @@ import {
   useWorkoutHeartRate,
   useWorkoutSplits,
 } from '../lib/queries'
+import { averageSplitPace, fastestSplitPace, isPartialSplit, splitPace } from '../lib/workoutTotals'
 import type {
   CompositionStep,
   PlanDeviation,
@@ -414,7 +415,7 @@ function PlanLinkCard({ context, units }: { context: WorkoutContext; units: Unit
       )}
       {fb && !fb.dismissed && (
         <div style={{ fontSize: 13, color: 'var(--amber)', marginTop: qi ? 10 : 4, lineHeight: 1.5 }}>
-          {feedbackActionLabel(fb.action)} — {fb.reason}
+          {feedbackActionLabel(fb.action)} — {missedReasonLabel(fb.reason)}
           {fb.reason_note ? ` · ${fb.reason_note}` : ''}
           {fb.new_date ? ` → ${fmtDayYear(fb.new_date)}` : ''}
         </div>
@@ -495,27 +496,25 @@ function AnalysisCard({ analysis, onRemove }: { analysis: WorkoutAnalysis; onRem
 }
 
 function Splits({ splits, units }: { splits: WorkoutSplit[]; units: Units }) {
-  const usable = splits.filter((s) => s.pace != null || (s.duration != null && s.distance != null))
-  if (usable.length === 0) return null
-  const paceOfSplit = (s: WorkoutSplit) =>
-    s.pace ?? (s.duration! / (s.distance! / 1000))
-  const paces = usable.map(paceOfSplit)
-  const fast = Math.min(...paces)
+  const usable = splits.filter((s) => splitPace(s) != null)
+  const fast = fastestSplitPace(usable)
+  if (fast == null) return null
+  const paces = usable.map((s) => splitPace(s)!)
   const slow = Math.max(...paces)
-  const avg = paces.reduce((a, b) => a + b, 0) / paces.length
 
   return (
     <div className="chart-card" style={{ background: 'var(--card)', paddingBottom: 10 }}>
       <div className="chart-head">
         {/* The server cuts splits per km. Rows stay km-indexed; only the pace converts. */}
         <SectionLabel>{t('1 km splits')}</SectionLabel>
-        <span className="mono-meta">{t('avg {pace}', { pace: fmtPaceWithUnit(avg, units) })}</span>
+        <span className="mono-meta">{t('avg {pace}', { pace: fmtPaceWithUnit(averageSplitPace(usable), units) })}</span>
       </div>
       {usable.map((s, i) => {
-        const pace = paceOfSplit(s)
+        const pace = splitPace(s)!
+        const partial = isPartialSplit(s)
         const isFast = pace === fast
-        const pct = slow === fast ? 100 : Math.round(45 + ((slow - pace) / (slow - fast)) * 55)
-        const partial = s.distance != null && s.distance < 950
+        // A short last piece can be faster than the fastest kilometre.
+        const pct = slow <= fast ? 100 : Math.min(100, Math.round(45 + ((slow - pace) / (slow - fast)) * 55))
         const label = partial ? fmtNumber(s.distance! / 1000, 2) : String(s.index ?? i + 1)
         return (
           <div className="split-row" key={i}>
@@ -799,7 +798,11 @@ export function WorkoutDetail() {
           )}
           confirmLabel={t('Delete')}
           busy={deleteWorkout.isPending}
-          onCancel={() => setConfirmDelete(false)}
+          error={deleteWorkout.error}
+          onCancel={() => {
+            deleteWorkout.reset()
+            setConfirmDelete(false)
+          }}
           onConfirm={() => {
             deleteWorkout.mutate(workout.id, {
               onSuccess: () => navigate('/workouts'),

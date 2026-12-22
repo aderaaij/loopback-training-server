@@ -164,6 +164,8 @@ export const ptPT: Catalog = {
     planned: 'planeado',
     active: 'ativo',
     archived: 'arquivado',
+    upcoming: 'por começar',
+    abandoned: 'abandonado',
 
     // screens/Overview.tsx
     'Hey {name}': 'Olá, {name}',
@@ -254,6 +256,7 @@ export const ptPT: Catalog = {
     'Avg run pace': 'Ritmo médio de corrida',
     Energy: 'Energia',
     'all activity types': 'todos os tipos de atividade',
+    'No workouts of this type': 'Não há treinos deste tipo',
     All: 'Todos',
     'Loading workouts…': 'A carregar os treinos…',
     'No workouts yet': 'Ainda não há treinos',
@@ -396,6 +399,8 @@ export const ptPT: Catalog = {
     'When a scheduled session is missed, the iOS app records why — those show up here for review.':
       'Quando uma sessão agendada é falhada, a app de iOS regista o motivo — esses registos aparecem aqui para revisão.',
     'Too busy': 'Falta de tempo',
+    Sick: 'Doença',
+    Injured: 'Lesão',
     Soreness: 'Dores musculares',
     Motivation: 'Motivação',
     'Rescheduled → {date}': 'Reagendado → {date}',
