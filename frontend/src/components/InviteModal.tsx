@@ -28,7 +28,7 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
 
   if (!invite) {
     return (
-      <Modal onClose={onClose} width={440}>
+      <Modal label={t('Invite someone')} onClose={onClose} width={440}>
         <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
           {t('Invite someone')}
         </div>
@@ -38,8 +38,9 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
           )}
         </div>
 
-        <div className="field-label">{t('Who is it for? (optional)')}</div>
+        <label className="field-label" htmlFor="who-is-it-for">{t('Who is it for? (optional)')}</label>
         <input
+          id="who-is-it-for"
           className="field-input"
           placeholder="Sam Rivera"
           autoFocus
@@ -91,7 +92,7 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
   const note = link && needs.length > 0 ? inviteNote(reach, fmtDay(invite.expiresAt)) : null
 
   return (
-    <Modal onClose={onClose} width={460}>
+    <Modal label={invite.displayName ? t('Invitation for {name}', { name: invite.displayName }) : t('Invitation link')} onClose={onClose} width={460}>
       <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
         {invite.displayName ? t('Invitation for {name}', { name: invite.displayName }) : t('Invitation link')}
       </div>

@@ -90,9 +90,10 @@ def test_every_request_the_client_makes_can_be_read_from_its_source():
     source = CLIENT.read_text()
     assert len(_REQUEST.findall(source)) == source.count("self._request(")
     assert len(_DELETE.findall(source)) == source.count("self._delete(")
-    # Those two helpers are the only places a request leaves the client. A
-    # third one that sends its own would be a call nothing here reads.
-    assert source.count("httpx.AsyncClient(") == 2
+    # Both send through `_send`, the only place a request leaves the client.
+    # A call that sends its own would be one nothing here reads.
+    assert source.count("httpx.AsyncClient(") == 1
+    assert source.count("self._send(") == 2
     # And nothing else in the package talks to the API, on its own or by
     # reaching into the client's helpers from another file.
     package = CLIENT.parents[1]

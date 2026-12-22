@@ -7,7 +7,7 @@ from fastapi.responses import StreamingResponse
 
 from app.auth import CurrentUser
 from app.data_export import export_zip
-from app.database import DbSession
+from app.database import DbSession, done_with
 from app.local_day import athlete_zone, today_for
 from app.rate_limit import limiter
 from app.version import __version__
@@ -48,9 +48,9 @@ def export_my_data(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=READ_ONLY_REFUSED)
     made_on = today_for(user)
     chunks = export_zip(db.get_bind(), user.id, athlete_zone(user), made_on, __version__)
-    # FastAPI closes the request's session only after the last byte was sent,
-    # and until then it would keep a connection from everyone else.
-    db.close()
+    # A download can take minutes on a slow line, and until its last byte was
+    # sent this request would keep a place from everyone else.
+    done_with(db)
     return StreamingResponse(
         chunks,
         media_type="application/zip",

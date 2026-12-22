@@ -6,6 +6,7 @@ from typing import Annotated, Any
 from fastmcp import FastMCP
 from pydantic import Field
 
+from training_mcp.annotations import adds, reads, replaces, sets
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
 
@@ -14,7 +15,7 @@ logger = logging.getLogger(__name__)
 shoes_router = FastMCP(name="Shoe Tools")
 
 
-@shoes_router.tool
+@shoes_router.tool(**reads("Running shoes"))
 @text_result
 async def get_shoes(include_retired: bool = True) -> dict | list:
     """
@@ -74,7 +75,7 @@ async def get_shoes(include_retired: bool = True) -> dict | list:
         return {"error": str(e)}
 
 
-@shoes_router.tool
+@shoes_router.tool(**adds("Add a pair of shoes"))
 @text_result
 async def add_shoe(
     name: Annotated[str, Field(min_length=1, max_length=120)],
@@ -117,7 +118,7 @@ async def add_shoe(
         return {"error": str(e)}
 
 
-@shoes_router.tool
+@shoes_router.tool(**replaces("Change a pair of shoes", repeatable=True))
 @text_result
 async def update_shoe(
     shoe_id: str,
@@ -178,7 +179,7 @@ async def update_shoe(
         return {"error": str(e)}
 
 
-@shoes_router.tool
+@shoes_router.tool(**sets("Set the shoes of a workout"))
 @text_result
 async def assign_shoe(workout_id: str, shoe_id: str | None = None) -> dict | list:
     """
@@ -205,7 +206,7 @@ async def assign_shoe(workout_id: str, shoe_id: str | None = None) -> dict | lis
         return {"error": str(e)}
 
 
-@shoes_router.tool
+@shoes_router.tool(**sets("Plan the shoes for a session"))
 @text_result
 async def plan_shoe(session_id: str, shoe_id: str | None = None) -> dict | list:
     """

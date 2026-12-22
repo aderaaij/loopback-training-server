@@ -11,6 +11,7 @@ from typing import Literal
 
 from fastmcp import FastMCP
 
+from training_mcp.annotations import reads
 from training_mcp.coaching import load_playbook
 from training_mcp.wire import text_result
 
@@ -29,7 +30,7 @@ Goal = Literal[
 Experience = Literal["beginner", "intermediate", "advanced"]
 
 
-@coaching_router.tool
+@coaching_router.tool(**reads("Coaching playbook"))
 @text_result
 def get_coaching_playbook(
     goal: Goal | None = None,

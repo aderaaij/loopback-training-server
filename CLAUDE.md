@@ -194,6 +194,15 @@ uses its own short-lived session. The events endpoint opportunistically prunes r
 >365d on read (no timer). A login endpoint that may be publicly exposed (Funnel, Caddy) made this the
 genuinely monitoring-shaped addition — failed-login/rate-limit visibility.
 
+**What a stranger can do to the server (since 0.1.55, 2026-12-22):** the reasoning is in the docstrings of `app/hashing.py`, `app/body_limit.py`, `app/rate_limit.py` and `app/account_lock.py`; the tests are in `backend/tests/test_auth_limits.py`. Things worth not re-deriving:
+- **No route hashes a password by itself.** `hash_for_member` and `verify_for_member` (`app/hashing.py`) do, after ending the transaction, so call them before anything is staged or locked, and check again afterwards what was checked before. `security.hash_password` is for the CLI and tests. The login runs whole on threads of its own (two at a time, eight waiting, then a 503 with `Retry-After`): merely making logins wait for each other on the shared threads held up a signed-in request for 40 seconds.
+- **An address where a full token was used in the last week signs in through the other lane** (`vouch`), so a flood does not keep the owner out at home. From a new address, signing in during a flood mostly gets the 503. A phone can still be connected with a QR code, which checks no password. Neither client shows the 503's own text at sign-in: the dashboard has a sentence of its own, the app says it could not reach the server.
+- **Anything that makes a session, a code or an account calls `hold_session` or `hold_account` first** (`app/account_lock.py`), or it can outlive a password change made at the same moment. Build the answer before the commit, not from a `refresh` after it: the row may be gone by then.
+- **Bodies:** 1 MB for everyone; beyond it the token is looked at before the rest is read. A dead token gets 401 at any size, because the app signs out on that and on nothing else; a read-only account 403; a coach token 413. A full token stops at 16 MB, with a line in the log. The phone's largest upload is about 1.5 MB; a 24-hour ride was modelled at 5.2 MB. A route that needs more has to raise `CEILING`.
+- **Limits:** IPv6 counts per /64. The login has a second limit per /48, which only counts what the /64 limit let through: slowapi checks the decorator nearest the function first, so **the order of the two is what makes it work**. There is no limit per username on purpose, since anyone who knows a name could lock its owner out. The current password is limited per account.
+- All of this state is per process, like the rate limits.
+- **Left open:** guessing from many networks at once is only slowed by the queue, and someone with a stolen session can use up the ten password changes a minute of its account.
+
 **Read-only accounts (since 0.1.35, 2026-11-29):** `users.read_only`, for the public demo's account,
 whose password is published. `app/read_only.py` has the reasoning; the check is two lines
 in `get_current_user` (`app/auth.py`): any request from such an account that is not a GET,

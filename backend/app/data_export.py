@@ -20,8 +20,9 @@ How it is made, and why:
   out (`data::text`); only the route is read, for the GPX file.
 - **No database connection is held while anything is sent.** Every read has a
   session of its own that is closed before the next chunk leaves. A phone on
-  a slow line can take many minutes over a big export, and the pool is
-  fifteen connections for everybody. So the export is not one snapshot: a
+  a slow line can take many minutes over a big export, and there are twenty
+  connections for everybody. The request's turn (app/database.py) is given
+  back before the first byte too. So the export is not one snapshot: a
   workout that arrives halfway may be missing from it.
 - **Columns come from the models**, so a column added later is exported
   without anyone thinking of it. `HIDDEN` holds the exceptions, and the test

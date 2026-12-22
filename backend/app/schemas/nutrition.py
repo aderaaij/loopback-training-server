@@ -3,6 +3,7 @@ from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.nutrition import CLEARABLE_COLUMNS
+from app.schemas.health_metrics import MAX_INTEGER
 
 
 class NutritionCreate(BaseModel):
@@ -14,7 +15,7 @@ class NutritionCreate(BaseModel):
     "no opinion", `clear` means "known absent". A client that stops reporting
     a field has no other way to say so."""
 
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, allow_inf_nan=False)
 
     date: date
     energy_kcal: float | None = Field(default=None, alias="energyKcal")
@@ -30,7 +31,7 @@ class NutritionCreate(BaseModel):
     water_ml: float | None = Field(default=None, alias="waterMl")
     caffeine_mg: float | None = Field(default=None, alias="caffeineMg")
     micros: dict[str, float] | None = None
-    entry_count: int | None = Field(default=None, alias="entryCount")
+    entry_count: int | None = Field(default=None, alias="entryCount", le=MAX_INTEGER, ge=-MAX_INTEGER)
     sources: list[str] | None = None
     partial: bool | None = None
     clear: list[str] | None = None

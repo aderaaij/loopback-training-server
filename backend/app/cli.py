@@ -18,6 +18,7 @@ import sys
 from sqlalchemy import select
 
 from app import invites, pairing
+from app.account_lock import hold_account
 from app.config import get_settings
 from app.database import SessionLocal
 from app.models.api_token import ApiToken
@@ -117,11 +118,18 @@ def cmd_set_password(args: argparse.Namespace) -> None:
         user = db.scalar(select(User).where(User.username == username))
         if user is None:
             sys.exit(f"No such user '{username}'.")
-        user.password_hash = hash_password(_prompt_password())
+        # Here and not at the top: it brings the whole coach with it, which
+        # the bootstrap on every start has no use for.
+        from app import oauth
+
+        password_hash = hash_password(_prompt_password())
+        hold_account(db, user.id)
+        user.password_hash = password_hash
         # As the dashboard's reset does: a QR code made before the change
         # must not sign a phone in after it, nor an invitation made before
-        # it make an account.
+        # it make an account, nor an assistant approved before it get in.
         pairing.forget(db, user.id)
+        oauth.forget(db, user.id)
         invites.forget(db, user.id)
         db.commit()
         print(f"Password updated for '{username}'.")

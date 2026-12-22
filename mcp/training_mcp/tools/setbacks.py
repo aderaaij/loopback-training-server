@@ -11,6 +11,7 @@ from typing import Annotated, Any, Literal
 from fastmcp import FastMCP
 from pydantic import Field
 
+from training_mcp.annotations import adds, reads, replaces
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
 
@@ -24,7 +25,7 @@ SetbackStatus = Literal["worse", "same", "better", "fine"]
 PlanReturn = Literal["continue", "step_back", "keep"]
 
 
-@setbacks_router.tool
+@setbacks_router.tool(**reads("Illnesses and injuries"))
 @text_result
 async def get_setbacks(active_only: bool = False, since: str | None = None) -> dict | list:
     """
@@ -90,7 +91,7 @@ async def get_setbacks(active_only: bool = False, since: str | None = None) -> d
         return {"error": str(e)}
 
 
-@setbacks_router.tool
+@setbacks_router.tool(**adds("Log an illness or injury"))
 @text_result
 async def log_setback(
     kind: SetbackKind,
@@ -143,7 +144,7 @@ async def log_setback(
         return {"error": str(e)}
 
 
-@setbacks_router.tool
+@setbacks_router.tool(**replaces("Change an illness or injury", repeatable=True))
 @text_result
 async def update_setback(
     setback_id: str,
@@ -205,7 +206,7 @@ async def update_setback(
         return {"error": str(e)}
 
 
-@setbacks_router.tool
+@setbacks_router.tool(**replaces("Log how a setback feels", repeatable=True))
 @text_result
 async def log_setback_status(
     setback_id: str,
@@ -248,7 +249,7 @@ async def log_setback_status(
         return {"error": str(e)}
 
 
-@setbacks_router.tool
+@setbacks_router.tool(**reads("Ways back into the plan"))
 @text_result
 async def get_plan_return_options(setback_id: str) -> dict | list:
     """
@@ -284,7 +285,7 @@ async def get_plan_return_options(setback_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@setbacks_router.tool
+@setbacks_router.tool(**replaces("Go on with the plan after a setback", repeatable=True))
 @text_result
 async def return_to_plan(setback_id: str, choice: PlanReturn) -> dict | list:
     """

@@ -48,6 +48,11 @@ MAX_ZONE_NAME = 64
 
 PERIODS = ("week", "month", "year")
 
+# A window around a day reaches up to a month past it, and Python's dates end
+# at the years 1 and 9999. A day outside these is a mistyped one.
+FIRST_YEAR = 2
+LAST_YEAR = 9998
+
 
 @lru_cache(maxsize=1024)
 def _load(name: str) -> ZoneInfo | None:
@@ -67,6 +72,12 @@ def zone(name: object) -> ZoneInfo | None:
     if not isinstance(name, str) or not name or len(name) > MAX_ZONE_NAME:
         return None
     return _load(name)
+
+
+def has_room(day: date) -> bool:
+    """Whether the days around this one can be worked out. Also takes an
+    instant (a `datetime` is a `date`)."""
+    return FIRST_YEAR <= day.year <= LAST_YEAR
 
 
 def athlete_zone(user) -> tzinfo:

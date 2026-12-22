@@ -10,6 +10,52 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [0.1.55] — 2026-12-22
+
+A security release. Upgrade soon if anyone you do not know can reach your
+server: an address on the internet, or the coach made public through
+Tailscale Funnel. On a private network or tailnet only the people on it could
+have used what is fixed here. There is no migration, and nobody has to sign
+in again.
+
+### Security
+
+- **Requests of any size were read before the server looked at who sent
+  them.** Someone without an account could make a server run out of memory.
+  This also holds for servers that publish only the coach. A request without a
+  token, or with a coach's or read-only account's token, now stops at 1 MB,
+  and an athlete's or admin's own at 16 MB, several times the largest workout
+  the phone app sends. A refusal at that ceiling is written to the server's
+  log.
+- **Changing a password now closes every other session, whatever they are
+  doing at that moment.** A session that was open elsewhere could, with the
+  right timing, leave itself a way back in. This matters if you changed your
+  password because someone else was in your account. If you did, look through
+  Settings → Devices & tokens, and as an admin through the list of users, for
+  anything you do not recognise.
+- **The limit on sign-in attempts could be avoided over IPv6,** which made
+  guessing passwords easier. It now counts by network. Trying to guess the
+  current password from a session that is already signed in is limited too,
+  per account.
+- **How long a refused sign-in took told whether the username exists.** It now
+  takes the same time either way.
+- **Many sign-ins at once no longer weigh on the server.** Only a few
+  passwords are checked at a time. When too many are waiting, a sign-in is
+  told to try again in a moment, and everyone already signed in goes on as
+  usual.
+- **The coach could read VO2 max from some older workouts without being shared
+  Body data.** This affects workouts uploaded before the server had a field of
+  its own for it, for athletes who have Body switched off.
+
+### Fixed
+
+- A password with a character that cannot be stored is refused with a message
+  instead of a server error.
+- Making a QR code for the phone while the password was being changed could
+  end in a server error.
+- The dashboard's sign-in page no longer calls a password wrong when the
+  server was too busy to check it.
+
 ## [0.1.54] — 2026-12-22
 
 ### Added

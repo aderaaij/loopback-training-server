@@ -25,7 +25,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import event
 
 import app.routes.export as export_route
-from app import data_export
+from app import data_export, database
 from app.data_export import LEFT_OUT, TABLES, csv_cell, export_zip, exported_columns, gpx
 from app.database import Base
 from app.local_day import UTC
@@ -400,6 +400,23 @@ def test_no_connection_is_held_while_a_chunk_is_sent(engine, client_a, user_a, s
     assert client_a.get("/api/me/export").status_code == 200
     assert len(held) > 10
     assert set(held) == {before}
+
+
+def test_no_turn_is_held_while_it_is_sent(client_a, monkeypatch):
+    """Fifteen requests at once have a turn (app/database.py), so fifteen slow
+    downloads that kept theirs would stop the server for everybody."""
+    free = []
+
+    def watched(*args):
+        for chunk in export_zip(*args):
+            free.append(database._turns._value)
+            yield chunk
+
+    monkeypatch.setattr(export_route, "export_zip", watched)
+    assert client_a.get("/api/me/export").status_code == 200
+    assert set(free) == {database.REQUESTS_AT_ONCE}
+    # And it is given back once, not again at the end of the request.
+    assert database._turns._value == database.REQUESTS_AT_ONCE
 
 
 def test_samples_are_read_one_workout_at_a_time(engine, client_a, user_a, session_factory):

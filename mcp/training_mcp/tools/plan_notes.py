@@ -17,6 +17,7 @@ from fastmcp import FastMCP
 
 from pydantic import Field
 
+from training_mcp.annotations import adds, reads, replaces
 from training_mcp.schemas import NoteKind
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
@@ -26,12 +27,12 @@ logger = logging.getLogger(__name__)
 plan_notes_router = FastMCP(name="Plan Notes Tools")
 
 
-@plan_notes_router.tool
+@plan_notes_router.tool(**reads("Plan and notes"))
 @text_result
 async def get_plan_context(
     plan_id: str | None = None,
-    since_days: int = 60,
-    limit: int = 40,
+    since_days: Annotated[int, Field(ge=1, le=365)] = 60,
+    limit: Annotated[int, Field(ge=1, le=200)] = 40,
 ) -> dict | list:
     """Load continuity context for the active training plan.
 
@@ -99,13 +100,13 @@ async def get_plan_context(
         return {"error": str(e)}
 
 
-@plan_notes_router.tool
+@plan_notes_router.tool(**adds("Save a note"))
 @text_result
 async def append_plan_note(
     kind: NoteKind,
     summary: Annotated[str, Field(max_length=280)],
     body: str | None = None,
-    importance: int = 2,
+    importance: Annotated[int, Field(ge=1, le=3)] = 2,
     expires_at: str | None = None,
     plan_id: str | None = None,
     conversation_id: str | None = None,
@@ -182,15 +183,15 @@ async def append_plan_note(
         return {"error": str(e)}
 
 
-@plan_notes_router.tool
+@plan_notes_router.tool(**reads("Saved notes"))
 @text_result
 async def list_plan_notes(
     plan_id: str | None = None,
     kind: NoteKind | None = None,
     conversation_id: str | None = None,
-    since_days: int | None = None,
+    since_days: Annotated[int | None, Field(ge=1)] = None,
     include_expired: bool = False,
-    limit: int = 50,
+    limit: Annotated[int, Field(ge=1, le=200)] = 50,
 ) -> dict | list:
     """List plan notes with filters. Use this for targeted retrieval (e.g.
     only "decision" notes, or all notes from a specific conversation_id).
@@ -224,14 +225,14 @@ async def list_plan_notes(
         return {"error": str(e)}
 
 
-@plan_notes_router.tool
+@plan_notes_router.tool(**replaces("Change a note", repeatable=True))
 @text_result
 async def update_plan_note(
     note_id: str,
     kind: NoteKind | None = None,
     summary: Annotated[str | None, Field(max_length=280)] = None,
     body: str | None = None,
-    importance: int | None = None,
+    importance: Annotated[int | None, Field(ge=1, le=3)] = None,
     expires_at: str | None = None,
 ) -> dict | list:
     """Update a plan note. Use when a previous note was wrong, became
@@ -268,7 +269,7 @@ async def update_plan_note(
         return {"error": str(e)}
 
 
-@plan_notes_router.tool
+@plan_notes_router.tool(**replaces("Delete a note", repeatable=True))
 @text_result
 async def delete_plan_note(note_id: str) -> dict | list:
     """Delete a plan note. Use only when the note was incorrect or

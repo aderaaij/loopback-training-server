@@ -10,8 +10,9 @@ as convention, not law, if the athlete asks why.
 - **Data before questions.** Pull `get_recent_runs` (8+ weeks),
   `get_training_summary` (weekly volume trend), `get_training_load` (how hard
   the weeks were, all activities counted), `get_health_metrics` (resting
-  HR, HRV, sleep), and `get_training_calendar` (existing commitments). Judge
-  experience and current fitness from history, never from self-report alone.
+  HR, HRV, sleep; skip it when it is not among your tools), and
+  `get_training_calendar` (existing commitments). Judge experience and
+  current fitness from history, never from self-report alone.
 - **The baseline is the recent 3–4 week average volume.** Plans build from
   what the athlete runs *now* — not what they used to run or wish they ran.
 - **Sparse history may mean the *data* is new, not the athlete.** The app
