@@ -548,6 +548,17 @@ export const ptPT: Catalog = {
       'As métricas diárias (sono, FC em repouso, VFC, peso, passos) são sincronizadas do HealthKit através da app de iOS. Convém alargar o intervalo ou confirmar que a app tem sessão iniciada.',
     'week of {date}': 'semana de {date}',
 
+    // components/UsualCharts.tsx and lib/usualRange.ts
+    'Not enough readings yet for your usual range': 'Ainda não há medições suficientes para o teu intervalo habitual',
+    'Usual {low}–{high} {unit}': 'Habitual {low}–{high} {unit}',
+    'Last 7 days {recent} · usual {low}–{high} {unit}': 'Últimos 7 dias {recent} · habitual {low}–{high} {unit}',
+    'The shaded band is your own usual range: where most of your days lay in the four weeks before the last seven days. Ordinary days fall outside it too. It is a description, not a health check.':
+      'A faixa sombreada é o teu próprio intervalo habitual: onde ficou a maioria dos teus dias nas quatro semanas anteriores aos últimos sete dias. Também há dias normais fora dela. É uma descrição, não um exame de saúde.',
+    'Breathing rate': 'Frequência respiratória',
+    'breaths/min': 'resp./min',
+    'Blood oxygen': 'Oxigénio no sangue',
+    'Wrist temperature': 'Temperatura do pulso',
+
     // components/NutritionCards.tsx
     Carbs: 'Hidratos',
     Protein: 'Proteína',

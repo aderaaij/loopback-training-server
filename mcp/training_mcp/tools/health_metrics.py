@@ -59,3 +59,45 @@ async def get_health_metrics(
     except Exception as e:
         logger.error(f"Failed to get health metrics: {e}")
         return {"error": str(e)}
+
+
+@health_metrics_router.tool()
+@text_result
+async def get_metrics_vs_usual() -> list | dict:
+    """The athlete's last 7 days of each daily metric against their own usual.
+
+    Use this instead of averaging rows from get_health_metrics yourself when
+    you want to know how the athlete's week compares with their norm.
+
+    Under `metrics`, per metric:
+    - `recent.mean`: the mean of the last 7 complete days (today is left out)
+    - `usual.median` and `usual.spread`: the median and standard deviation of
+      the 28 days before those. `low` and `high` are the median minus and plus
+      the spread. About a day in three falls outside that range in an ordinary
+      month, so being outside it is not a finding by itself.
+    - `difference`: `recent.mean` minus `usual.median`
+    - `readings`: how many days are behind each figure. Say so when it is low.
+    - `status`: "not_enough_readings" means a figure is null because too few
+      days have that metric. Then there is no comparison to make; do not work
+      one out from the raw rows, and do not ask the athlete to record more.
+    Units are in `unit` (sleep is in seconds). A metric that is not in the
+    answer is not a gap, and not something to bring up.
+
+    This is a description, not a readiness score, and must not become one:
+    do not add the metrics up, grade the week, or name a cause. Say what
+    changed and by how much ("resting heart rate averaged 3 bpm above your
+    usual"), ask how the athlete feels, and decide together. It is not medical
+    information either: never read an illness or a condition into breathing
+    rate, blood oxygen or wrist temperature. If the athlete is worried about a
+    figure, that is a question for a doctor.
+
+    HRV (`hrv_sdnn`) comes from a few short readings the watch takes when it
+    chooses to, so a single day says very little. It is only good for change
+    within this one athlete over several days: never compare it with another
+    person, with a published norm, or with HRV from another device or app.
+    """
+    try:
+        return await client.get_metrics_vs_usual()
+    except Exception as e:
+        logger.error(f"Failed to compare metrics with the usual: {e}")
+        return {"error": str(e)}

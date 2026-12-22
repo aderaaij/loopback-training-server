@@ -565,6 +565,10 @@ class TrainingClient:
             params["end_date"] = end_date
         return await self._request("GET", "/api/health/metrics", params=params)
 
+    async def get_metrics_vs_usual(self) -> list | dict:
+        """The last week of the daily metrics against the four weeks before."""
+        return await self._request("GET", "/api/health/metrics/usual")
+
     async def get_nutrition(
         self,
         start_date: str,

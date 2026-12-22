@@ -186,6 +186,19 @@ export function fmtWeight(kg: number | null | undefined, units: Units, digits = 
   return `${fmtNumber(weightValue(kg, units), digits)} ${weightUnit(units)}`
 }
 
+/** A temperature sent in °C, as "36.2 °C" or "97.2 °F". */
+export function fmtTemperature(celsius: number | null | undefined, units: Units, digits = 1): string {
+  if (celsius == null || !Number.isFinite(celsius)) return '—'
+  return `${fmtNumber(temperatureValue(celsius, units), digits)} ${temperatureUnit(units)}`
+}
+
+export const temperatureUnit = (units: Units) => (units === 'imperial' ? '°F' : '°C')
+
+/** °C → °C or °F, as a number. */
+export function temperatureValue(celsius: number, units: Units): number {
+  return units === 'imperial' ? celsius * 1.8 + 32 : celsius
+}
+
 /** Pace from seconds-per-km → "6:29" per km, or per mile when imperial. */
 export function fmtPace(secPerKm: number | null | undefined, units: Units): string {
   if (secPerKm == null || !Number.isFinite(secPerKm) || secPerKm <= 0) return '—'

@@ -9,15 +9,19 @@ import {
   areaFromLine,
   groupByWeek,
   linePath,
+  nearestReading,
   useChartHover,
+  yFor,
 } from '../components/charts'
 import { NutritionSection } from '../components/NutritionCards'
+import { NightlyCharts, UsualArea, UsualExplained, UsualLine } from '../components/UsualCharts'
 import { EmptyState, ErrorNote, Loading, SectionLabel } from '../components/ui'
 import { addDays, fmtDay, fmtHoursMinutes, fmtNumber, fmtWeight, toDateKey } from '../lib/format'
 import { t, tn } from '../lib/language'
-import { useHealthMetrics, useNutrition, useNutritionSummary } from '../lib/queries'
+import { useHealthMetrics, useMetricsUsual, useNutrition, useNutritionSummary } from '../lib/queries'
 import { useUnits } from '../lib/units'
-import type { HealthMetricsDay } from '../lib/types'
+import { chartDomain, inHalf, usualBand } from '../lib/usualRange'
+import type { HealthMetricsDay, MetricsUsual } from '../lib/types'
 import '../styles/workouts.css'
 import '../styles/health.css'
 
@@ -49,13 +53,18 @@ const SLEEP_COLORS = { deep: '#3A4A6E', core: '#6E91FF', rem: '#48C7C7' }
 const mean = (values: number[]): number | null =>
   values.length ? values.reduce((a, b) => a + b, 0) / values.length : null
 
-function RecoveryChart({ days }: { days: HealthMetricsDay[] }) {
+function RecoveryChart({ days, usual }: { days: HealthMetricsDay[]; usual?: MetricsUsual }) {
   const W = 1080
   const H = 180
   const rhr = days.map((d) => d.resting_heart_rate)
   const hrv = days.map((d) => d.hrv_sdnn)
-  const rhrLine = useMemo(() => linePath(rhr, { w: W, h: H, connectGaps: true }), [days]) // eslint-disable-line react-hooks/exhaustive-deps
-  const hrvLine = useMemo(() => linePath(hrv, { w: W, h: H, connectGaps: true }), [days]) // eslint-disable-line react-hooks/exhaustive-deps
+  const rhrBand = usualBand(days, usual, 'resting_heart_rate')
+  const hrvBand = usualBand(days, usual, 'hrv_sdnn')
+  const rhrDomain = chartDomain(rhr, rhrBand)
+  const hrvDomain = chartDomain(hrv, hrvBand)
+  const apart = rhrBand != null && hrvBand != null
+  const rhrLine = linePath(rhr, { w: W, h: H, connectGaps: true, ...(apart ? inHalf(rhrDomain, 'lower') : rhrDomain) })
+  const hrvLine = linePath(hrv, { w: W, h: H, connectGaps: true, ...(apart ? inHalf(hrvDomain, 'upper') : hrvDomain) })
 
   const lastOf = (vals: (number | null)[]) => {
     for (let i = vals.length - 1; i >= 0; i--) if (vals[i] != null) return vals[i]
@@ -91,6 +100,8 @@ function RecoveryChart({ days }: { days: HealthMetricsDay[] }) {
       </div>
       <div className="chart-hover" {...hover.bind}>
         <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+          <UsualArea band={hrvBand} line={hrvLine} w={W} h={H} count={days.length} color="var(--green)" />
+          <UsualArea band={rhrBand} line={rhrLine} w={W} h={H} count={days.length} color="var(--orange)" />
           <GridLines w={W} h={H} rows={3} />
           {hover.index != null && <Crosshair x={px(hover.index)} h={H} />}
           {hrvLine.path && (
@@ -122,13 +133,12 @@ function RecoveryChart({ days }: { days: HealthMetricsDay[] }) {
           )}
         </ChartTooltip>
       </div>
+      <div className="usual-lines">
+        <UsualLine metric={usual?.metrics.resting_heart_rate} label={t('Resting HR')} color="var(--orange)" unit="bpm" />
+        <UsualLine metric={usual?.metrics.hrv_sdnn} label={t('HRV')} color="var(--green)" unit="ms" />
+      </div>
     </div>
   )
-}
-
-/** Invert linePath's scaling for one value, so a marker lands on the line. */
-function yFor(value: number, line: { min: number; max: number }, h: number): number {
-  return h - ((value - line.min) / (line.max - line.min)) * h
 }
 
 /** Index of the day nearest `from` that carries a weight, searching outwards. */
@@ -136,15 +146,6 @@ function nearestWeighIn(days: HealthMetricsDay[], from: number): number | null {
   for (let r = 0; r < days.length; r++) {
     if (from - r >= 0 && days[from - r].weight != null) return from - r
     if (from + r < days.length && days[from + r].weight != null) return from + r
-  }
-  return null
-}
-
-/** Index of the day nearest `from` that has a reading, searching outwards. */
-function nearestReading(days: HealthMetricsDay[], from: number, has: (d: HealthMetricsDay) => boolean): number | null {
-  for (let r = 0; r < days.length; r++) {
-    if (from - r >= 0 && has(days[from - r])) return from - r
-    if (from + r < days.length && has(days[from + r])) return from + r
   }
   return null
 }
@@ -472,6 +473,7 @@ export function Health() {
   const [range, setRange] = useState<Range>(RANGES[0])
   const start = toDateKey(addDays(new Date(), -range.days))
   const { data, isLoading, error } = useHealthMetrics(start)
+  const usual = useMetricsUsual().data
   const nutrition = useNutrition(start)
   const nutritionSummary = useNutritionSummary(start, 'week')
 
@@ -511,11 +513,13 @@ export function Health() {
 
       {days.length > 0 && (
         <div className="health-grid">
-          <RecoveryChart days={days} />
+          <RecoveryChart days={days} usual={usual} />
           <SleepChart days={days} range={range} />
           <WeightChart days={days} />
           <StepsChart days={days} range={range} />
           <Vo2Chart days={days} />
+          <NightlyCharts days={days} usual={usual} />
+          <UsualExplained usual={usual} />
         </div>
       )}
 

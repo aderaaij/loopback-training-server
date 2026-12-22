@@ -193,6 +193,17 @@ export const nl: Catalog = {
       'Dagelijkse metingen (slaap, rusthartslag, HRV, gewicht, stappen) komen via de iOS-app uit HealthKit. Kies een langere periode of controleer of de app is ingelogd.',
     'week of {date}': 'week van {date}',
 
+    // components/UsualCharts.tsx and lib/usualRange.ts
+    'Not enough readings yet for your usual range': 'Nog te weinig metingen voor je gebruikelijke bereik',
+    'Usual {low}–{high} {unit}': 'Gebruikelijk {low}–{high} {unit}',
+    'Last 7 days {recent} · usual {low}–{high} {unit}': 'Laatste 7 dagen {recent} · gebruikelijk {low}–{high} {unit}',
+    'The shaded band is your own usual range: where most of your days lay in the four weeks before the last seven days. Ordinary days fall outside it too. It is a description, not a health check.':
+      'De gekleurde band is je eigen gebruikelijke bereik: waar de meeste dagen lagen in de vier weken vóór de laatste zeven dagen. Ook gewone dagen vallen er weleens buiten. Het is een beschrijving, geen gezondheidscheck.',
+    'Breathing rate': 'Ademhaling',
+    'breaths/min': 'ademh./min',
+    'Blood oxygen': 'Zuurstof in het bloed',
+    'Wrist temperature': 'Polstemperatuur',
+
     // components/NutritionCards.tsx
     Carbs: 'Koolh.',
     Protein: 'Eiwit',
