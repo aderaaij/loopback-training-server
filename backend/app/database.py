@@ -51,6 +51,7 @@ REQUESTS_AT_ONCE = 15
 _SPARE_CONNECTIONS = 5
 _POOL_SIZE = 5
 _TURN_TIMEOUT_S = 30
+_TURN = "turn"  # where a session keeps its request's turn
 
 # pool_pre_ping: after a restart of the database the pool still holds the old
 # connections, and without it each one costs a request a 500.
@@ -81,6 +82,23 @@ def _get_db():
 _turns = asyncio.Semaphore(REQUESTS_AT_ONCE)
 
 
+class _Turn:
+    """One request's turn, given back once: at its end, or before."""
+
+    def __init__(self) -> None:
+        self._loop = asyncio.get_running_loop()
+        self._over = False
+
+    def give_back(self) -> None:
+        if not self._over:
+            self._over = True
+            _turns.release()
+
+    def give_back_early(self) -> None:
+        # From a route's worker thread, and the turns belong to the loop.
+        self._loop.call_soon_threadsafe(self.give_back)
+
+
 async def _turn():
     try:
         async with asyncio.timeout(_TURN_TIMEOUT_S):
@@ -89,16 +107,27 @@ async def _turn():
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, detail="The server is busy. Try again in a moment."
         ) from None
+    turn = _Turn()
     try:
-        yield
+        yield turn
     finally:
-        _turns.release()
+        turn.give_back()
 
 
 # The turn comes first, so it is also given back last, after the session has
 # returned its connection.
-def _get_db_in_turn(_: Annotated[None, Depends(_turn)], db: Annotated[Session, Depends(_get_db)]) -> Session:
+def _get_db_in_turn(turn: Annotated[_Turn, Depends(_turn)], db: Annotated[Session, Depends(_get_db)]) -> Session:
+    db.info[_TURN] = turn
     return db
+
+
+def done_with(db: Session) -> None:
+    """Give the connection and the turn back before the answer is sent, for a
+    route whose answer takes as long as the client takes to read it. The end
+    of a request comes after the last byte, and a few slow downloads would
+    keep everyone else out until then."""
+    db.close()
+    db.info[_TURN].give_back_early()
 
 
 DbSession = Annotated[Session, Depends(_get_db_in_turn)]

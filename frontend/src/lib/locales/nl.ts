@@ -976,6 +976,21 @@ export const nl: Catalog = {
     "This revokes the web dashboard's token on the server and clears it from this browser.":
       'Hiermee trek je de token van het webdashboard in op de server en wis je hem uit deze browser.',
 
+    // components/DataExportCard.tsx, and its line on screens/System.tsx
+    'Your data': 'Jouw gegevens',
+    'Download my data': 'Mijn gegevens downloaden',
+    'a zip with your workouts, routes, health data, plans and notes, in formats other programs can read':
+      "een zip met je trainingen, routes, gezondheidsgegevens, schema's en notities, in formaten die andere programma's kunnen lezen",
+    '{size} received · keep this page open until it is done': '{size} ontvangen · houd deze pagina open tot het klaar is',
+    'Done: {size}, with your other downloads.': 'Klaar: {size}, bij je andere downloads.',
+    'The file shows where you live: your GPS routes are in it, next to your health history, and it is not encrypted. Keep it somewhere private.':
+      'Het bestand laat zien waar je woont: je gps-routes staan erin, naast je gezondheidsgeschiedenis, en het is niet versleuteld. Bewaar het op een plek waar alleen jij bij kunt.',
+    'That was a lot of downloads in a short time. Try again in ten minutes.':
+      'Dat waren veel downloads in korte tijd. Probeer het over tien minuten opnieuw.',
+    'The download broke off and nothing was saved. Try again.':
+      'De download is afgebroken en er is niets opgeslagen. Probeer het opnieuw.',
+    'Data download rate limit tripped': 'Limiet voor het downloaden van gegevens bereikt',
+
     // components/BestEfforts.tsx
     'Best efforts': 'Beste prestaties',
     Distance: 'Afstand',

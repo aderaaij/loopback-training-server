@@ -78,6 +78,22 @@ export const esES: Catalog = {
     'Use {zone}': 'Usar {zone}',
     'Not set (UTC)': 'Sin definir (UTC)',
 
+    // components/DataExportCard.tsx, and its line on screens/System.tsx
+    'Your data': 'Tus datos',
+    'Download my data': 'Descargar mis datos',
+    'a zip with your workouts, routes, health data, plans and notes, in formats other programs can read':
+      'un zip con tus entrenamientos, rutas, datos de salud, planes y notas, en formatos que otros programas pueden leer',
+    '{size} received · keep this page open until it is done':
+      '{size} recibidos · deja esta página abierta hasta que termine',
+    'Done: {size}, with your other downloads.': 'Listo: {size}, junto a tus otras descargas.',
+    'The file shows where you live: your GPS routes are in it, next to your health history, and it is not encrypted. Keep it somewhere private.':
+      'El archivo muestra dónde vives: contiene tus rutas GPS, junto a tu historial de salud, y no está cifrado. Guárdalo en un lugar privado.',
+    'That was a lot of downloads in a short time. Try again in ten minutes.':
+      'Han sido muchas descargas en poco tiempo. Inténtalo de nuevo en diez minutos.',
+    'The download broke off and nothing was saved. Try again.':
+      'La descarga se interrumpió y no se guardó nada. Inténtalo de nuevo.',
+    'Data download rate limit tripped': 'Se alcanzó el límite de descargas de datos',
+
     // components/BestEfforts.tsx
     'Best efforts': 'Mejores marcas',
     Distance: 'Distancia',

@@ -22,7 +22,7 @@ from app.mcp_mount import MCPDispatch, mcp_app
 from app.plan_start import start_plans_hourly
 from app.rate_limit import client_key, limiter
 from app.request_errors import request_invalid, unencodable, unstorable
-from app.routes import actions, admin, auth, coach, config, feedback, fuel, health, health_metrics, inventory, me, nutrition, oauth, plan_notes, plans, queue, schedule, setbacks, shoes, sleep, workouts
+from app.routes import actions, admin, auth, coach, config, export, feedback, fuel, health, health_metrics, inventory, me, nutrition, oauth, plan_notes, plans, queue, schedule, setbacks, shoes, sleep, workouts
 from app.version import __version__
 
 
@@ -171,6 +171,7 @@ api_router.include_router(queue.router, prefix="/queue", tags=["queue"])
 api_router.include_router(config.router, prefix="/config", tags=["config"])
 api_router.include_router(coach.router, prefix="/coach", tags=["coach"])
 api_router.include_router(me.router, prefix="/me", tags=["me"])
+api_router.include_router(export.router, prefix="/me", tags=["me"])
 api_router.include_router(health_metrics.router, prefix="/health/metrics", tags=["health-metrics"])
 api_router.include_router(sleep.router, prefix="/health/sleep", tags=["sleep"])
 api_router.include_router(nutrition.router, prefix="/nutrition", tags=["nutrition"])

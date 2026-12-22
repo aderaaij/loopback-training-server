@@ -144,6 +144,22 @@ export const ptPT: Catalog = {
     'Use {zone}': 'Usar {zone}',
     'Not set (UTC)': 'Não definido (UTC)',
 
+    // components/DataExportCard.tsx, and its line on screens/System.tsx
+    'Your data': 'Os teus dados',
+    'Download my data': 'Descarregar os meus dados',
+    'a zip with your workouts, routes, health data, plans and notes, in formats other programs can read':
+      'um zip com os treinos, percursos, dados de saúde, planos e notas, em formatos que outros programas conseguem ler',
+    '{size} received · keep this page open until it is done':
+      '{size} recebidos · esta página tem de ficar aberta até terminar',
+    'Done: {size}, with your other downloads.': 'Concluído: {size}, junto das outras transferências.',
+    'The file shows where you live: your GPS routes are in it, next to your health history, and it is not encrypted. Keep it somewhere private.':
+      'O ficheiro mostra onde vives: contém os percursos de GPS, ao lado do historial de saúde, e não está cifrado. Deve ser guardado num sítio privado.',
+    'That was a lot of downloads in a short time. Try again in ten minutes.':
+      'Foram muitas transferências em pouco tempo. Tenta de novo daqui a dez minutos.',
+    'The download broke off and nothing was saved. Try again.':
+      'A transferência foi interrompida e nada foi guardado. Tenta de novo.',
+    'Data download rate limit tripped': 'Limite de transferências de dados atingido',
+
     // lib/activity.ts
     Running: 'Corrida',
     Walking: 'Caminhada',
