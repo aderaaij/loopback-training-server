@@ -3,7 +3,16 @@ from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict, Field
 
 
+# What the `integer` column holds. More than that is not a step count, and
+# Postgres refusing it was a 500.
+MAX_INTEGER = 2**31 - 1
+
+
 class SleepStagesSchema(BaseModel):
+    # JSON has no NaN or infinity, but the parser takes them (and 1e999), and
+    # the `jsonb` column does not.
+    model_config = ConfigDict(allow_inf_nan=False)
+
     awake: float | None = None
     rem: float | None = None
     core: float | None = None
@@ -11,7 +20,8 @@ class SleepStagesSchema(BaseModel):
 
 
 class HealthMetricsCreate(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
+    # A NaN stored for one day would take the averages it is part of with it.
+    model_config = ConfigDict(populate_by_name=True, allow_inf_nan=False)
 
     date: date
     sleep_duration: float | None = Field(default=None, alias="sleepDuration")
@@ -20,7 +30,7 @@ class HealthMetricsCreate(BaseModel):
     hrv_sdnn: float | None = Field(default=None, alias="hrvSdnn")
     weight: float | None = None
     vo2_max: float | None = Field(default=None, alias="vo2Max")
-    steps: int | None = None
+    steps: int | None = Field(default=None, le=MAX_INTEGER, ge=-MAX_INTEGER)
     active_energy_burned: float | None = Field(default=None, alias="activeEnergyBurned")
     basal_energy_burned: float | None = Field(default=None, alias="basalEnergyBurned")
     body_fat_percentage: float | None = Field(default=None, alias="bodyFatPercentage")
