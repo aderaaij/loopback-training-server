@@ -10,9 +10,33 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
-## [Unreleased]
+## [0.1.52] — 2026-12-21
 
 ### Added
+
+- **What a race aims for.** Each race on a plan read now carries its
+  distance (metres), its goal time (seconds) and its goal pace (seconds per
+  km), read from the race goal's optional `distance` ("half_marathon",
+  "10k", "15k"…), `target_time` ("1:55:00") and `target_pace` ("5:27/km");
+  without a pace of its own, the pace is worked out from the time and the
+  distance. Each is null when the race goal doesn't say. The coach's
+  `create_plan`, `get_plan` and playbook say how to write them; the phone
+  app shows them with the race countdown.
+
+## [0.1.51] — 2026-12-21
+
+### Added
+
+- **A plan's races.** A race is a goal of the plan:
+  `{"type": "race", "name", "race_date", "priority": "A"|"B"}`, "A" the race
+  the plan builds to, "B" a race on the way. Plan reads list the plan's races
+  (`races`: name, date and priority, soonest first, past ones too), read from
+  race goals and from the places older plans wrote a date (`goals.race_date`,
+  `race_date` next to the goals, `goals.tune_up_races`); with nothing marked
+  "A", the plan's last race is the one it builds to. The dashboard shows each
+  race on a line of its own among a plan's goals, with its date and whether it
+  is the A or a B race, also for a plan that wrote its race the older way,
+  whose goals it did not show at all before.
 
 - **The rest of the dashboard in Portuguese.** After the everyday screens,
   the others go through the translation layer and are translated: Plans and
@@ -40,6 +64,15 @@ System screen.
   sign-in screen is named as the app shows it ("Scan QR-code", "Escanear
   código QR"). The buttons and pages of Claude and of Tailscale's admin
   console keep their English names, as those products show them.
+
+### Changed
+
+- **The coach writes a race as a goal.** Its playbook asked for
+  `goals.race_date`, which made `goals` an object, while the phone app, the
+  dashboard and the plan summary read goals only as a list, so every goal of
+  such a plan went unseen. The coach's tool texts now ask for a race goal, and
+  the schedule check's taper rule reads the plan's A race, which it missed
+  when the race was written as a goal of the list.
 
 ## [0.1.50] — 2026-12-17
 

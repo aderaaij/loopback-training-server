@@ -61,6 +61,22 @@ async def create_plan(
             Wednesday. For plan weeks that are calendar weeks, put
             start_date on the first day of the athlete's week (the first
             session may come later in that week).
+            A race is a goal of the list too, one entry per race:
+            {"type": "race", "name": "Harbour Half", "race_date": "2027-02-07",
+             "distance": "half_marathon", "target_time": "1:55:00", "priority": "A"}
+            priority "A" is the race the plan builds to, one per plan; "B"
+            is a race on the way to it, such as a tune-up 10K, written the
+            same way. race_date is the day of the race (YYYY-MM-DD). What
+            the race aims for is optional, and the athlete's app shows it
+            beside the count of days to the race: distance ("5k", "10k",
+            "half_marathon", "marathon", or kilometres such as "15k"),
+            target_time as H:MM:SS ("1:55:00"), and target_pace as M:SS per
+            km ("5:27/km", or "/mi" for per mile) when the athlete aims for
+            a pace rather than a time; with a distance and a target_time the
+            pace is worked out. The validator checks the taper before the A
+            race, and get_plan returns the plan's races as `races`. Keep `goals` a list: the
+            app, the dashboard and the plan summary read nothing from goals
+            written as an object.
         status: Defaults to "active" — the block being run right now. Pass
             "upcoming" for a plan built ahead of its start date: it stays out
             of "which plan am I on" answers, while its sessions still appear
@@ -105,7 +121,7 @@ async def get_plan(plan_id: str) -> dict | list:
 
     Returns:
         Plan object with name, activity_type, status, dates, description,
-        metadata, plus two computed fields:
+        metadata, plus these computed fields:
         - progress: session counts (total/completed/skipped/remaining) —
           queued Apple Watch runs, plus scheduled strength sessions for plans
           with a recurring schedule. A strength session counts as completed
@@ -123,6 +139,17 @@ async def get_plan(plan_id: str) -> dict | list:
         - has_review: true when your review of this plan has been saved
           (save_plan_review). The text is not here: get_plan_summary
           returns it, with the plan's figures.
+        - races: every race the plan names, soonest first, past ones too,
+          each as {name, date, priority, distance, target_time,
+          target_pace}: distance in metres, target_time in seconds and
+          target_pace in seconds per km, each null when the race goal
+          doesn't say (the pace is worked out from the time and the
+          distance when the coach gave no pace). Read from the race goals in
+          metadata.goals (see create_plan) and from the places older plans
+          wrote a race date. priority "A" is the race the plan builds to
+          (when none is marked, the plan's last race), "B" a race on the
+          way. name is null when the race has none. Empty when the plan
+          names no race.
 
         Week numbers in metadata (a phase's `weeks`, a goal's `by_week`)
         are 1-based: week 1 is the seven days that begin on start_date
@@ -166,9 +193,9 @@ async def list_plans(
         and no paging (an athlete has a handful of plans); an empty list
         means none match. Each is the object get_plan returns: id, name,
         activity_type, status, start_date, end_date, description, metadata,
-        and the computed `progress` and `finishable` — see get_plan for their
-        semantics (progress counts queued runs and scheduled strength
-        sessions alike; finishable=true means offer a wrap-up).
+        and the computed `progress`, `finishable` and `races` — see get_plan
+        for their semantics (progress counts queued runs and scheduled
+        strength sessions alike; finishable=true means offer a wrap-up).
     """
     try:
         return await client.list_plans(status=status, activity_type=activity_type)
@@ -212,6 +239,8 @@ async def update_plan(
             app shows such a plan correctly, so keep the numbering the
             plan already has when you send its metadata back: do not
             renumber it unasked, and never mix the two in one plan.
+            Send the plan's race goals back too (see create_plan); a race
+            left out of the metadata is gone from the plan.
         start_date: New start date (YYYY-MM-DD). Week numbers in the
             metadata count from it, so moving it moves the weeks.
         end_date: New end date (YYYY-MM-DD).
@@ -492,8 +521,8 @@ async def validate_plan(plan_id: str) -> dict | list:
     queue + the athlete's real workout history — no LLM judgment — checking
     the coaching playbook's numeric invariants: weekly ramp vs the actual
     4-week baseline, missing down weeks, long-run share, back-to-back hard
-    days, taper shape before `race_date`, and the plan's own declared
-    guardrails.
+    days, taper shape before the plan's A race (its race goal, see
+    create_plan), and the plan's own declared guardrails.
 
     Interpreting results: `critical` warnings should be resolved (adjust the
     schedule and re-queue) or explicitly signed off by the athlete; `warn`
