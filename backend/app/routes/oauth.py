@@ -21,7 +21,7 @@ from pydantic.alias_generators import to_camel
 from app import oauth
 from app.account_lock import hold_session
 from app.auth import CurrentUser
-from app.database import DbSession
+from app.database import DbSession, UnqueuedDbSession
 from app.mcp_mount import MCP_ENABLED
 from app.rate_limit import limiter
 
@@ -54,16 +54,18 @@ def authorization_server(request: Request) -> JSONResponse:
 
 
 # Both of these make the server fetch the client's metadata document, and
-# authorize also writes a row, for anyone who asks.
+# authorize also writes a row, for anyone who asks. That fetch takes as long
+# as the other side likes, up to its timeout, so neither takes one of the turns
+# the athlete's own requests wait for (app/database.py).
 @public.api_route(oauth.AUTHORIZE_PATH, methods=["GET", "POST"])
 @limiter.limit("30/minute")
-async def authorize(request: Request, db: DbSession) -> Response:
+async def authorize(request: Request, db: UnqueuedDbSession) -> Response:
     return await AuthorizationHandler(oauth.CoachOAuthProvider(db, request)).handle(request)
 
 
 @public.post(oauth.TOKEN_PATH)
 @limiter.limit("30/minute")
-async def token(request: Request, db: DbSession) -> Response:
+async def token(request: Request, db: UnqueuedDbSession) -> Response:
     provider = oauth.CoachOAuthProvider(db, request)
     return await TokenHandler(provider, ClientAuthenticator(provider)).handle(request)
 

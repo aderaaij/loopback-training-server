@@ -18,7 +18,7 @@ import app.hashing as hashing
 import app.main as main_module
 import app.routes.auth as auth_routes
 from app.config import get_settings
-from app.database import Base, _get_db
+from app.database import Base, _get_db, use_utc
 from app.main import app
 from app.models.api_token import ApiToken
 from app.models.user import User
@@ -40,7 +40,7 @@ def engine():
         c.execute(text(f"CREATE DATABASE {TEST_DB_NAME}"))
     maint.dispose()
 
-    eng = create_engine(_swap_db(base_uri, TEST_DB_NAME))
+    eng = use_utc(create_engine(_swap_db(base_uri, TEST_DB_NAME)))
     Base.metadata.create_all(eng)
     yield eng
     eng.dispose()
