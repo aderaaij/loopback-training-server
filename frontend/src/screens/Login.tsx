@@ -61,6 +61,9 @@ export function Login() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
         setError(t('Too many attempts — wait a minute and try again'))
+      } else if (err instanceof ApiError && err.status === 503) {
+        // The password was not looked at, so it must not be called wrong.
+        setError(t('The server is busy — wait a moment and try again'))
       } else {
         // The backend deliberately returns one indistinguishable message.
         setError(t('Invalid username or password'))

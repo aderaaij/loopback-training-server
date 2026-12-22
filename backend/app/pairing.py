@@ -44,9 +44,10 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from sqlalchemy import delete, or_, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
+from app.account_lock import hold_account
 from app.models.api_token import ApiToken
 from app.models.pairing import PairingCode
 from app.models.user import User
@@ -71,7 +72,11 @@ def _now() -> datetime:
 
 
 def create(db: Session, user: User) -> tuple[PairingCode, str]:
-    """A fresh code for `user`. Returns the row and the code itself, once."""
+    """A fresh code for `user`. Returns the row and the code itself, once.
+
+    Staged, not committed: once it is, a password change may take the row away
+    again before the caller has read it.
+    """
     now = _now()
     # The athlete's earlier codes, used or not, and everyone's that have run
     # out: nothing reads those any more, and this is the only tidying the
@@ -80,8 +85,7 @@ def create(db: Session, user: User) -> tuple[PairingCode, str]:
     code = secrets.token_urlsafe(32)
     row = PairingCode(user_id=user.id, code_hash=hash_token(code), expires_at=now + CODE_TTL)
     db.add(row)
-    db.commit()
-    db.refresh(row)
+    db.flush()
     return row, code
 
 
@@ -106,6 +110,12 @@ def redeem(db: Session, code: str, device_name: str | None) -> tuple[User, ApiTo
     if not _CODE_SHAPE.fullmatch(code):
         return None
     name = (device_name or "").strip()[:100] or DEFAULT_DEVICE_NAME
+    owner = db.scalar(select(PairingCode.user_id).where(PairingCode.code_hash == hash_token(code)))
+    if owner is None:
+        return None
+    # Held before the code is spent, so that a password change either comes
+    # first and takes the code along, or after and finds the token.
+    user = hold_account(db, owner)
     now = _now()
     row = db.execute(
         update(PairingCode)
@@ -119,7 +129,6 @@ def redeem(db: Session, code: str, device_name: str | None) -> tuple[User, ApiTo
     ).first()
     if row is None:
         return None
-    user = db.get(User, row.user_id)
     if user is None or not user.is_active:
         # Deactivated since the code was made. Put the code back as it was,
         # so the refusal leaves nothing behind.
