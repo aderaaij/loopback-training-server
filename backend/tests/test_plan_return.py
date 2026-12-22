@@ -4,6 +4,7 @@
 import uuid
 from datetime import date, datetime, timedelta, timezone
 
+from app import local_day
 from app.plan_return import shifted_metadata, shifts, suggested
 
 SETBACKS = "/api/setbacks"
@@ -311,3 +312,159 @@ def test_an_injury_alongside_the_illness_does_not_move_the_plan_again(client_a):
     assert options(client_a, injury)["options"] == []
     assert choose(client_a, injury, "continue").status_code == 409
     assert client_a.get(f"/api/plans/{plan['id']}").json()["end_date"] == day(55).isoformat()
+
+
+# --- What the first version got wrong ---
+
+
+def at(monkeypatch, offset):
+    """The athlete's today, this many days from the real one."""
+    monkeypatch.setattr(local_day, "now", lambda: datetime.now(timezone.utc) + timedelta(days=offset))
+
+
+def test_an_edit_the_phone_has_not_seen_brings_its_name_along(client_a):
+    plan = make_plan(client_a)
+    ahead = queue(client_a, plan, 1, "Old name", "synced")
+    lost = queue(client_a, plan, -13, "Old tempo", "synced")
+    for item, name in ((ahead, "New name"), (lost, "New tempo")):
+        client_a.post("/api/workouts/actions", json={
+            "workoutId": item["id"], "action": "edit",
+            "composition": {**item["workout_data"], "displayName": name},
+        })
+    choose(client_a, ill(client_a), "continue")
+    # The phone applies what is waiting, in order.
+    for action in client_a.get("/api/workouts/actions").json():
+        assert client_a.delete(f"/api/workouts/actions/{action['id']}").status_code == 200
+    now = sessions(client_a)
+    assert now[ahead["id"]]["title"] == "New name"
+    assert now[ahead["id"]]["scheduled_date"][:10] == day(29).isoformat()
+    (again,) = [i for i in now.values() if i["id"] not in (ahead["id"], lost["id"])]
+    assert (again["title"], again["workout_data"]["displayName"]) == ("New tempo", "New tempo")
+
+
+def test_a_label_of_its_own_survives_the_move(client_a):
+    plan = make_plan(client_a)
+    item = queue(client_a, plan, 1, "Easy", "synced")
+    client_a.patch(f"/api/queue/{item['id']}", json={"title": "Easy (optional)"})
+    client_a.post("/api/workouts/actions", json={
+        "workoutId": item["id"], "action": "edit",
+        "composition": {**item["workout_data"], "displayName": "Easy 30"},
+    })
+    choose(client_a, ill(client_a), "continue")
+    assert sessions(client_a)[item["id"]]["title"] == "Easy (optional)"
+
+
+def test_a_session_an_edit_is_bringing_into_the_lost_weeks_moves_too(client_a):
+    # Planned in week 1, moved to week 5, and the phone has not picked that up.
+    plan = make_plan(client_a)
+    item = queue(client_a, plan, -27, "Long run", "synced")
+    client_a.post("/api/workouts/actions", json={
+        "workoutId": item["id"], "action": "edit",
+        "composition": {**item["workout_data"], "scheduledDate": f"{day(1).isoformat()}T07:00:00Z"},
+    })
+    made = choose(client_a, ill(client_a), "continue").json()["planReturn"]
+    assert made["sessionsMoved"] == 1
+    assert sessions(client_a)[item["id"]]["scheduled_date"][:10] == day(29).isoformat()
+    last = client_a.get("/api/workouts/actions").json()[-1]
+    assert last["composition"]["scheduledDate"][:10] == day(29).isoformat()
+
+
+def test_a_session_planned_again_keeps_its_fuelling_plan(client_a):
+    plan = make_plan(client_a)
+    lost = queue(client_a, plan, -13, "Long run", "synced")
+    entries = [
+        {"name": "Gel", "kind": "gel", "carbsG": 25, "atDistance": 8000},
+        {"name": "Drink", "kind": "drink", "volumeMl": 500, "carbsG": 30},
+    ]
+    r = client_a.put(f"/api/workouts/queue/{lost['id']}/fuel", json={"entries": entries})
+    assert r.status_code == 200, r.text
+    choose(client_a, ill(client_a), "continue")
+    (again,) = [i for i in sessions(client_a) if i != lost["id"]]
+
+    def planned(session_id):
+        found = client_a.get(f"/api/workouts/queue/{session_id}/fuel").json()
+        return [{k: v for k, v in e.items() if k != "id"} for e in found["entries"]]
+
+    assert planned(again) == planned(lost["id"])
+    assert len(planned(again)) == 2
+
+
+def test_a_run_done_this_morning_is_planned_again_with_the_rest(client_a):
+    # Back today, in the week they fell ill in: the whole week comes again.
+    plan = make_plan(client_a, start=-10, end=31)
+    done = queue(client_a, plan, 0, "Easy", "completed")
+    ahead = queue(client_a, plan, 1, "Long", "synced")
+    made = choose(client_a, ill(client_a, start=-3, end=-1), "continue").json()["planReturn"]
+    assert (made["weeksMoved"], made["sessionsMoved"], made["sessionsRepeated"]) == (1, 1, 1)
+    now = sessions(client_a)
+    assert now.pop(done["id"])["status"] == "completed"
+    assert now.pop(ahead["id"])["scheduled_date"][:10] == day(8).isoformat()
+    (again,) = now.values()
+    assert (again["title"], again["scheduled_date"][:10]) == ("Easy", day(7).isoformat())
+
+
+def test_a_relapse_does_not_plan_the_same_week_twice(client_a, monkeypatch):
+    # Ill on the first two days of week 3; the plan goes on in week 4. Ill
+    # again for the rest of week 3: week 4 is still where the plan goes on.
+    plan = make_plan(client_a, start=-21, end=34)
+    monday = queue(client_a, plan, -7, "Intervals", "synced")
+    saturday = queue(client_a, plan, -2, "Long", "synced")
+    at(monkeypatch, -5)
+    assert choose(client_a, ill(client_a, start=-7, end=-6), "continue").json()["planReturn"]["weeksMoved"] == 1
+    at(monkeypatch, 0)
+    relapse = ill(client_a, start=-5, end=-1)
+    assert options(client_a, relapse)["options"] == []
+    assert choose(client_a, relapse, "continue").status_code == 409
+    now = sessions(client_a)
+    due = sorted((i["scheduled_date"][:10], i["title"]) for i in now.values() if i["status"] != "skipped")
+    assert due == [(day(0).isoformat(), "Intervals"), (day(5).isoformat(), "Long")]
+    assert now[monday["id"]]["status"] == "skipped" and now[saturday["id"]]["status"] == "synced"
+
+
+def test_a_relapse_that_outlasts_the_easy_week_moves_on_from_where_the_plan_was(client_a, monkeypatch):
+    # Ill in week 3 (plan goes on in week 5), and again until the middle of week 5.
+    plan = make_plan(client_a, start=-31, end=24)
+    queue(client_a, plan, -16, "Intervals", "synced")
+    at(monkeypatch, -10)
+    first = choose(client_a, ill(client_a, start=-17, end=-11), "continue").json()["planReturn"]
+    assert (first["resumesOn"], first["weeksMoved"]) == (day(-3).isoformat(), 2)
+    at(monkeypatch, 0)
+    relapse = ill(client_a, start=-6, end=-1)
+    found = options(client_a, relapse)
+    # Not back into the weeks that were already planned again.
+    assert [(o["choice"], o["fromWeek"], o["weeksMoved"]) for o in found["options"]] == [
+        ("continue", 5, 1), ("keep", None, 0),
+    ]
+    assert choose(client_a, relapse, "continue").status_code == 200
+    due = [i["scheduled_date"][:10] for i in sessions(client_a).values() if i["status"] != "skipped"]
+    assert due == [day(5).isoformat()]
+
+
+def test_a_next_block_that_has_started_meanwhile_is_named(client_a):
+    # The plan ended while they were ill, and the next block began on its day.
+    make_plan(client_a, start=-28, end=-4)
+    make_plan(client_a, start=-3, end=40, name="Next Block", status="upcoming")
+    made = choose(client_a, ill(client_a), "continue").json()["planReturn"]
+    assert made["planName"] == "Spring Base"
+    assert made["overlapsPlan"] == "Next Block"
+
+
+def test_the_coach_is_not_sent_to_a_plan_that_is_not_there(client_a):
+    ill(client_a)
+    hint = client_a.get(CONTEXT).json()["setback_hint"]
+    assert "Recovered from" in hint
+    assert "return_to_plan" not in hint
+
+
+def test_weeks_in_other_spellings_move():
+    out = shifted_metadata({
+        "phases": [
+            {"name": "Base", "weeks": ["1", "2", "3"]},
+            {"name": "Build", "weeks": "Weeks 4-5"},
+            {"name": "Peak", "weeks": "week 6, 7"},
+            {"name": "Taper", "weeks": [8.0]},
+        ],
+        "goals": [{"type": "long_run", "by_week": "7"}, {"type": "long_run", "by_week": 7.0}, {"by_week": "spring"}],
+    }, pivot=3, weeks=2)
+    assert [p["weeks"] for p in out["phases"]] == [["1", "2", "3"], [4, 5, 6, 7], [8, 9], [10]]
+    assert [g["by_week"] for g in out["goals"]] == [9, 9, "spring"]

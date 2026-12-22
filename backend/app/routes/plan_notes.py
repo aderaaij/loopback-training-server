@@ -12,7 +12,7 @@ from app.local_day import athlete_zone, day_in, today_for
 from app.models.plan import Plan
 from app.models.plan_note import PlanNote
 from app.models.user import User
-from app.routes.setbacks import context_setbacks, setback_hint
+from app.routes.setbacks import context_setbacks, setback_hint, undecided_returns
 from app.schemas.plan_note import PlanContext, PlanNoteCreate, PlanNoteRead, PlanNoteUpdate
 from app.strength_apps import strength_app, strength_hint
 from app.tenancy import get_owned
@@ -157,7 +157,7 @@ def get_context(
         today=today_for(user),
         timezone_hint=_timezone_hint(user),
         setbacks=setbacks,
-        setback_hint=setback_hint(setbacks),
+        setback_hint=setback_hint(setbacks, undecided_returns(db, user, setbacks)),
         review_hint=_review_hint(db, user, today_for(user)),
         strength_app=strength.key if strength is not None else None,
         strength_hint=strength_hint(user.strength_app),

@@ -250,12 +250,22 @@ def _describe(s: SetbackOut) -> str:
     return f"{s.severity} {what}"
 
 
-def _return_hint(s: SetbackOut, moved: date | None) -> str:
+def undecided_returns(db: Session, user, setbacks: list[SetbackOut], today: date | None = None) -> set[uuid.UUID]:
+    """Which of these setbacks interrupted a plan nobody has said yet how to
+    go on with. None of them when no plan was running, or when it was
+    already moved for the same days."""
+    today = today or today_for(user)
+    ids = [s.id for s in setbacks if not s.active and s.plan_return is None]
+    rows = db.scalars(select(Setback).where(Setback.id.in_(ids))).all() if ids else []
+    return {s.id for s in rows if options_for(db, user, s, today).options}
+
+
+def _return_hint(s: SetbackOut, undecided: set[uuid.UUID]) -> str:
     """How the plan was picked up again, or that nobody has chosen yet."""
     r = s.plan_return
     if r is None:
-        # Too short to matter, or over before the plan was moved for another.
-        if s.days < 4 or (moved is not None and s.end_date < moved):
+        # Too short to matter, or nothing to choose.
+        if s.days < 4 or s.id not in undecided:
             return ""
         return (
             "Nobody has decided how the plan goes on. Its weeks kept counting while the athlete was "
@@ -284,15 +294,12 @@ def _return_hint(s: SetbackOut, moved: date | None) -> str:
     return text
 
 
-def setback_hint(setbacks: list[SetbackOut]) -> str:
-    """One paragraph telling the coach what to do about the setbacks above."""
+def setback_hint(setbacks: list[SetbackOut], undecided: set[uuid.UUID]) -> str:
+    """One paragraph telling the coach what to do about the setbacks above.
+    `undecided` is `undecided_returns` for them."""
     open_ones = [s for s in setbacks if s.active]
     recent = [s for s in setbacks if not s.active]
     parts: list[str] = []
-    moved = max(
-        (s.plan_return.decided_on for s in setbacks if s.plan_return and s.plan_return.weeks_moved),
-        default=None,
-    )
 
     for s in open_ones:
         line = f"The athlete has an open {_describe(s)} since {s.start_date.isoformat()} (day {s.days})."
@@ -323,7 +330,7 @@ def setback_hint(setbacks: list[SetbackOut]) -> str:
             f"Recovered from a {_describe(s)}: {s.start_date.isoformat()} to "
             f"{s.end_date.isoformat()} ({s.days} days)."
         )
-        if not open_ones and (hint := _return_hint(s, moved)):
+        if not open_ones and (hint := _return_hint(s, undecided)):
             parts.append(hint)
     if recent and not open_ones:
         parts.append(
