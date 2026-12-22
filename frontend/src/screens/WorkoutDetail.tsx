@@ -2,6 +2,7 @@ import { BracketsCurly, Brain, CaretDown, CaretUp, Trash } from '@phosphor-icons
 import { Fragment, Suspense, lazy, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { usePageHeader } from '../components/PageHeader'
+import { WorkoutExtras } from '../components/WorkoutExtras'
 
 // Leaflet is ~150 kB — only fetched when a workout actually has a route.
 const RouteMap = lazy(() => import('../components/RouteMap').then((m) => ({ default: m.RouteMap })))
@@ -732,6 +733,8 @@ export function WorkoutDetail() {
           />
         </div>
       )}
+
+      <WorkoutExtras workout={workout} units={units} />
 
       {context && <PlanLinkCard context={context} units={units} />}
 

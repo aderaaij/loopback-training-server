@@ -379,6 +379,19 @@ export const ptPT: Catalog = {
     strength: 'força',
     'watch queue': 'fila do relógio',
 
+    // components/WorkoutExtras.tsx and lib/workoutExtras.ts
+    'At the end': 'No fim',
+    'After 1 minute': 'Após 1 minuto',
+    'After 2 minutes': 'Após 2 minutos',
+    'Heart rate after the workout': 'Frequência cardíaca após o treino',
+    'Apple Health’s estimate for this workout': 'Estimativa do Apple Health para este treino',
+    Shoes: 'Sapatilhas',
+    '{distance} in total': '{distance} no total',
+    'Taken during the workout': 'Consumido durante o treino',
+    '{n} g carbs': '{n} g de hidratos',
+    '{n} mg caffeine': '{n} mg de cafeína',
+    'at {distance}': 'aos {distance}',
+
     // screens/Queue.tsx
     'Watch queue': 'Fila do relógio',
     '{n} feedback': '{n} de feedback',

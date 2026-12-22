@@ -743,6 +743,19 @@ export const nl: Catalog = {
     strength: 'kracht',
     'watch queue': 'wachtrij voor het horloge',
 
+    // components/WorkoutExtras.tsx and lib/workoutExtras.ts
+    'At the end': 'Aan het eind',
+    'After 1 minute': 'Na 1 minuut',
+    'After 2 minutes': 'Na 2 minuten',
+    'Heart rate after the workout': 'Hartslag na de training',
+    'Apple Health’s estimate for this workout': 'Schatting van Apple Health bij deze training',
+    Shoes: 'Schoenen',
+    '{distance} in total': '{distance} in totaal',
+    'Taken during the workout': 'Genomen tijdens de training',
+    '{n} g carbs': '{n} g koolhydraten',
+    '{n} mg caffeine': '{n} mg cafeïne',
+    'at {distance}': 'op {distance}',
+
     // screens/Queue.tsx
     'Too busy': 'Te druk',
     Tired: 'Moe',

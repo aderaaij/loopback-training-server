@@ -313,6 +313,19 @@ export const esES: Catalog = {
     strength: 'fuerza',
     'watch queue': 'cola del reloj',
 
+    // components/WorkoutExtras.tsx and lib/workoutExtras.ts
+    'At the end': 'Al terminar',
+    'After 1 minute': 'Tras 1 minuto',
+    'After 2 minutes': 'Tras 2 minutos',
+    'Heart rate after the workout': 'Frecuencia cardiaca tras el entrenamiento',
+    'Apple Health’s estimate for this workout': 'Estimación de Apple Health para este entrenamiento',
+    Shoes: 'Zapatillas',
+    '{distance} in total': '{distance} en total',
+    'Taken during the workout': 'Tomado durante el entrenamiento',
+    '{n} g carbs': '{n} g de carbohidratos',
+    '{n} mg caffeine': '{n} mg de cafeína',
+    'at {distance}': 'a los {distance}',
+
     // screens/Queue.tsx
     'Too busy': 'Demasiado ocupado',
     Tired: 'Cansado',
