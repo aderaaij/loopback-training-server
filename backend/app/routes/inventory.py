@@ -9,6 +9,7 @@ from app.database import DbSession
 from app.models.inventory import WorkoutInventory
 from app.models.queue import WorkoutQueue
 from app.schemas.inventory import InventoryItem, InventoryItemRead
+from app.tenancy import one_at_a_time
 
 router = APIRouter()
 
@@ -16,6 +17,9 @@ router = APIRouter()
 @router.put("")
 def sync_inventory(items: list[InventoryItem], db: DbSession, user: CurrentUser):
     """Replace this user's stored inventory with their full on-device snapshot."""
+    # The app sends its snapshot from several places, and two can overlap. Each
+    # replaces the whole, so they take turns and the last one stands.
+    one_at_a_time(db, user)
     incoming_ids = {item.id for item in items}
     # One timestamp for the whole snapshot: synced_at means "last time the
     # device reported this item", so it must move on update too — an in-place
