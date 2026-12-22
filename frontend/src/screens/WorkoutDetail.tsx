@@ -152,17 +152,17 @@ function EffortCard({
     actual != null && estimated != null && Math.round(actual) !== Math.round(estimated)
       ? actual > estimated
         ? tn(
-            'Harder than the coach predicted ({n} point) — logged for plan calibration.',
-            'Harder than the coach predicted ({n} points) — logged for plan calibration.',
+            'Harder than the watch estimated ({n} point).',
+            'Harder than the watch estimated ({n} points).',
             points,
           )
         : tn(
-            'Easier than the coach predicted ({n} point) — logged for plan calibration.',
-            'Easier than the coach predicted ({n} points) — logged for plan calibration.',
+            'Easier than the watch estimated ({n} point).',
+            'Easier than the watch estimated ({n} points).',
             points,
           )
       : actual != null && estimated != null
-        ? t('Matched the coach’s estimate.')
+        ? t('Matched the watch’s estimate.')
         : null
 
   return (
@@ -191,7 +191,7 @@ function EffortCard({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {actual != null && estimated != null && (
             <div>
-              <div className="mono-label">{t('LLM estimated')}</div>
+              <div className="mono-label">{t('Watch estimate')}</div>
               <div className="display" style={{ fontSize: 24, fontWeight: 600, color: 'var(--blue)' }}>
                 {Math.round(estimated)}
                 <span style={{ fontSize: 12, color: 'var(--faint)' }}>/10</span>

@@ -796,11 +796,11 @@ export const nl: Catalog = {
     '{time} in': 'na {time}',
     Zone: 'Zone',
     'Averaged over ~{n} samples': 'Gemiddelde van ~{n} metingen',
-    'Matched the coach’s estimate.': 'Gelijk aan de inschatting van je coach.',
+    'Matched the watch’s estimate.': 'Gelijk aan de schatting van je horloge.',
     Effort: 'Inspanning',
     'ACTUAL /10': 'WERKELIJK /10',
     'ESTIMATED /10': 'GESCHAT /10',
-    'LLM estimated': 'Geschat door AI',
+    'Watch estimate': 'Schatting van je horloge',
     Duration: 'Duur',
     'on tgt': 'op doel',
     'Planned session': 'Geplande sessie',
@@ -1024,13 +1024,13 @@ export const nl: Catalog = {
     },
     '{n} active token': { one: '{n} actieve token', other: '{n} actieve tokens' },
     // screens/WorkoutDetail.tsx
-    'Harder than the coach predicted ({n} point) — logged for plan calibration.': {
-      one: 'Zwaarder dan je coach voorspelde ({n} punt) — vastgelegd om het schema bij te stellen.',
-      other: 'Zwaarder dan je coach voorspelde ({n} punten) — vastgelegd om het schema bij te stellen.',
+    'Harder than the watch estimated ({n} point).': {
+      one: 'Zwaarder dan je horloge schatte ({n} punt).',
+      other: 'Zwaarder dan je horloge schatte ({n} punten).',
     },
-    'Easier than the coach predicted ({n} point) — logged for plan calibration.': {
-      one: 'Lichter dan je coach voorspelde ({n} punt) — vastgelegd om het schema bij te stellen.',
-      other: 'Lichter dan je coach voorspelde ({n} punten) — vastgelegd om het schema bij te stellen.',
+    'Easier than the watch estimated ({n} point).': {
+      one: 'Lichter dan je horloge schatte ({n} punt).',
+      other: 'Lichter dan je horloge schatte ({n} punten).',
     },
     // screens/Workouts.tsx
     '{n} workout': { one: '{n} training', other: '{n} trainingen' },

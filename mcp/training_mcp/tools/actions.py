@@ -72,7 +72,11 @@ async def delete_scheduled_workout(workout_id: str) -> dict | list:
             original queue item that was synced to the watch.
 
     Returns:
-        The created action object.
+        The created action object. A `warning` in it means the workout is
+        neither in the queue nor on the watch as last reported, so the action
+        will most likely change nothing: check the id with
+        list_queued_workouts and get_device_workouts, and do not tell the
+        athlete it was done.
     """
     try:
         return await client.create_action(
@@ -117,7 +121,11 @@ async def edit_scheduled_workout(
         cooldown: Optional updated cooldown step.
 
     Returns:
-        The created action object.
+        The created action object. A `warning` in it means the workout is
+        neither in the queue nor on the watch as last reported, so the action
+        will most likely change nothing: check the id with
+        list_queued_workouts and get_device_workouts, and do not tell the
+        athlete it was done.
     """
     try:
         composition = {
@@ -169,7 +177,10 @@ async def batch_actions(actions: list[WorkoutActionItem]) -> dict | list:
         ]
 
     Returns:
-        List of created action objects.
+        List of created action objects. One with a `warning` names a workout
+        that is neither in the queue nor on the watch as last reported: that
+        action will most likely change nothing. Check its id with
+        list_queued_workouts and get_device_workouts.
     """
     try:
         payload: list[dict] = []

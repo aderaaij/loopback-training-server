@@ -299,10 +299,10 @@ export const ptPT: Catalog = {
     Zone: 'Zona',
     'Averaged over ~{n} samples': 'Média de ~{n} amostras',
     'No heart-rate samples recorded for this session.': 'Não há amostras de frequência cardíaca gravadas nesta sessão.',
-    'Matched the coach’s estimate.': 'Igual à estimativa do treinador.',
+    'Matched the watch’s estimate.': 'Igual à estimativa do relógio.',
     'ACTUAL /10': 'REAL /10',
     'ESTIMATED /10': 'ESTIMADO /10',
-    'LLM estimated': 'Estimado pela IA',
+    'Watch estimate': 'Estimado pelo relógio',
     'on tgt': 'no alvo',
     'Planned session': 'Sessão planeada',
     Planned: 'Planeado',
@@ -1025,13 +1025,13 @@ export const ptPT: Catalog = {
       one: 'A {n} sessão está feita.',
       other: 'As {n} sessões estão todas feitas.',
     },
-    'Harder than the coach predicted ({n} point) — logged for plan calibration.': {
-      one: 'Mais difícil do que o treinador previu ({n} ponto) — registado para calibrar o plano.',
-      other: 'Mais difícil do que o treinador previu ({n} pontos) — registado para calibrar o plano.',
+    'Harder than the watch estimated ({n} point).': {
+      one: 'Mais difícil do que o relógio estimou ({n} ponto).',
+      other: 'Mais difícil do que o relógio estimou ({n} pontos).',
     },
-    'Easier than the coach predicted ({n} point) — logged for plan calibration.': {
-      one: 'Mais fácil do que o treinador previu ({n} ponto) — registado para calibrar o plano.',
-      other: 'Mais fácil do que o treinador previu ({n} pontos) — registado para calibrar o plano.',
+    'Easier than the watch estimated ({n} point).': {
+      one: 'Mais fácil do que o relógio estimou ({n} ponto).',
+      other: 'Mais fácil do que o relógio estimou ({n} pontos).',
     },
     '{n} run without GPS splits is not counted.': {
       one: 'Não é contada {n} corrida sem parciais de GPS.',
