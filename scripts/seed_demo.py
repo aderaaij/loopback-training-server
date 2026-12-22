@@ -456,7 +456,9 @@ def run_analysis(kind: str, title: str, run: dict) -> dict:
 # ── health metrics ───────────────────────────────────────────────────────────
 
 
-def health_days(first: date, today: date, rng: random.Random) -> list[dict]:
+def health_days(first: date, today: date, rng: random.Random, night_rng: random.Random) -> list[dict]:
+    """`night_rng` draws what was added after the story was fixed: one more
+    draw from `rng` would change everything seeded after it."""
     n = (today - first).days + 1
     out = []
     for i in range(n):
@@ -479,8 +481,12 @@ def health_days(first: date, today: date, rng: random.Random) -> list[dict]:
             "steps": round(rng.uniform(9000, 15000) if d.weekday() >= 5 else rng.uniform(6000, 11000)),
             "activeEnergyBurned": round(rng.uniform(320, 900), 1),
             "respiratoryRate": round(rng.uniform(13.4, 15.4), 1),
-            "spo2": round(rng.uniform(0.955, 0.99), 3),
+            # Percent, as the app sends it.
+            "spo2": round(100 * rng.uniform(0.955, 0.99), 1),
         }
+        # The watch needs a few nights before it gives a wrist temperature.
+        if i >= 5:
+            entry["wristTemperature"] = round(35.6 + night_rng.gauss(0, 0.14), 2)
         if i % 3 == 0:
             entry["vo2Max"] = round(44.0 + 2.6 * f + rng.uniform(-0.2, 0.2), 1)
         out.append(entry)
@@ -632,7 +638,7 @@ def main() -> None:
     history_start = plan_start - timedelta(weeks=12)
 
     # Health metrics (one bulk call)
-    metrics = health_days(history_start, today, rng)
+    metrics = health_days(history_start, today, rng, random.Random(args.seed + 1))
     api.req("POST", "/api/health/metrics", {"metrics": metrics})
     print(f"health metrics: {len(metrics)} days")
 

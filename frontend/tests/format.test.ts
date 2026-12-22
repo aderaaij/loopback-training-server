@@ -22,6 +22,7 @@ import {
   fmtNumberUpTo,
   fmtPace,
   fmtPaceWithUnit,
+  fmtTemperature,
   fmtWeight,
   goalMeters,
   kmDisplay,
@@ -346,4 +347,10 @@ test('a token that was never used names no client', () => {
   assert.equal(clientLabel(null), null)
   assert.equal(clientLabel(undefined), null)
   assert.equal(clientLabel(''), null)
+})
+
+test('a temperature is in Fahrenheit for somebody on miles', () => {
+  assert.equal(fmtTemperature(36.24, 'metric'), '36.2 °C')
+  assert.equal(fmtTemperature(36.24, 'imperial'), '97.2 °F')
+  assert.equal(fmtTemperature(null, 'metric'), '—')
 })

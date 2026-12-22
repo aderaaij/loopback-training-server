@@ -591,6 +591,37 @@ export interface HealthMetricsDay {
   updated_at: string
 }
 
+/** GET /api/health/metrics/usual: the last 7 complete days of a metric next to
+ *  the 28 before them. Null where too few days have a reading. */
+export interface MetricUsual {
+  unit: string
+  status: 'ok' | 'not_enough_readings'
+  recent: { mean: number | null; readings: number }
+  usual: {
+    median: number | null
+    spread: number | null
+    low: number | null
+    high: number | null
+    readings: number
+  }
+  difference: number | null
+}
+
+export interface UsualWindow {
+  start_date: string
+  end_date: string
+  days: number
+  min_readings: number
+}
+
+export interface MetricsUsual {
+  timezone: string
+  recent: UsualWindow
+  usual: UsualWindow
+  /** Keyed by the metric's name in `HealthMetricsDay`. */
+  metrics: Partial<Record<string, MetricUsual>>
+}
+
 // ── nutrition (snake_case, like health metrics) ──
 
 export interface NutritionDay {

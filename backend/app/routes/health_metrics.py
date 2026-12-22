@@ -1,13 +1,14 @@
 from datetime import date
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
+from app import local_day, metrics_usual
 from app.auth import CurrentUser
 from app.daily_writes import one_at_a_time
-from app.data_consent import METRIC_DOMAINS, CurrentConsent, metric_fields_for
+from app.data_consent import ACTIVITY, METRIC_DOMAINS, RECOVERY, CurrentConsent, metric_fields_for
 from app.database import DbSession
 from app.models.health_metrics import DailyHealthMetrics
 from app.schemas.health_metrics import (
@@ -15,6 +16,7 @@ from app.schemas.health_metrics import (
     HealthMetricsBulkResponse,
     HealthMetricsRead,
 )
+from app.schemas.metrics_usual import MetricsUsualRead
 from app.sleep_service import user_has_sleep_samples
 
 router = APIRouter()
@@ -109,3 +111,45 @@ def list_metrics(
             for r in rows
         ]
     )
+
+
+@router.get("/usual", response_model=MetricsUsualRead)
+def metrics_against_usual(
+    db: DbSession,
+    user: CurrentUser,
+    consent: CurrentConsent,
+    timezone_name: str | None = Query(
+        default=None,
+        alias="timezone",
+        description="IANA zone that decides what today is (default: the athlete's zone, or UTC when none is set).",
+    ),
+):
+    """Each daily metric's last 7 complete days next to the 28 days before.
+
+    A description and nothing more: a mean, a median with its spread, and the
+    readings behind each, with null where there are too few. The figures and
+    their reasons are in app/metrics_usual.py.
+
+    It spans two consent domains, so for the coach the metrics that are not
+    shared are absent, as in the daily rows.
+    """
+    tz = local_day.zone(timezone_name) if timezone_name else local_day.athlete_zone(user)
+    if tz is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=f"unknown IANA timezone: {timezone_name!r}"
+        )
+    fields = None
+    if consent.applied:
+        consent.require(RECOVERY, ACTIVITY)
+        fields = metric_fields_for(consent.domains)
+
+    today = local_day.now().astimezone(tz).date()
+    (_, last), (first, _) = metrics_usual.windows(today)
+    rows = db.execute(
+        select(DailyHealthMetrics.date, *(getattr(DailyHealthMetrics, m.field) for m in metrics_usual.METRICS)).where(
+            DailyHealthMetrics.user_id == user.id,
+            DailyHealthMetrics.date >= first,
+            DailyHealthMetrics.date <= last,
+        )
+    ).all()
+    return {"timezone": timezone_name or user.timezone or "UTC", **metrics_usual.summarize(rows, today, fields)}

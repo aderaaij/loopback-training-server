@@ -26,6 +26,7 @@ READS = {
     "get_fuel_plan",
     "get_fuel_products",
     "get_health_metrics",
+    "get_metrics_vs_usual",
     "get_missed_workouts",
     "get_nutrition",
     "get_nutrition_summary",

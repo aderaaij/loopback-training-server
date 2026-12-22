@@ -143,6 +143,20 @@ export function linePath(
   return { path, min, max }
 }
 
+/** Invert linePath's scaling for one value, so a marker lands on the line. */
+export function yFor(value: number, line: { min: number; max: number }, h: number): number {
+  return h - ((value - line.min) / (line.max - line.min)) * h
+}
+
+/** Index of the day nearest `from` that has a reading, searching outwards. */
+export function nearestReading<T>(days: T[], from: number, has: (day: T) => boolean): number | null {
+  for (let r = 0; r < days.length; r++) {
+    if (from - r >= 0 && has(days[from - r])) return from - r
+    if (from + r < days.length && has(days[from + r])) return from + r
+  }
+  return null
+}
+
 /** Close a `linePath` down to the baseline under the line's own first and
  *  last points, so a series that starts or stops short of the chart's edges
  *  (sparse readings) fills only beneath itself, not out to the corners. */

@@ -95,8 +95,9 @@ performance from shed fatigue — the taper reveals fitness, it doesn't build it
 ## 7. Readiness: using daily health metrics
 
 - **Trends, not single days.** Compare 7-day rolling HRV/resting-HR against
-  the athlete's own recent norm. One bad morning is noise — never downgrade a
-  plan over a single reading.
+  the athlete's own recent norm: `get_metrics_vs_usual` has both, with the
+  readings behind them. One bad morning is noise — never downgrade a plan over
+  a single reading.
 - **Back off only on convergence:** HRV trending below its norm AND resting
   HR elevated AND poor sleep or subjective fatigue → swap the next quality
   session for easy running, or rest.

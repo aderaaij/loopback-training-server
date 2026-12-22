@@ -17,6 +17,7 @@ import type {
   InviteCheck,
   RuntimeConfig,
   MeResponse,
+  MetricsUsual,
   MintedToken,
   NutritionDay,
   NutritionSummary,
@@ -654,6 +655,18 @@ export function useHealthMetrics(startDate: string, endDate?: string) {
       api.get<HealthMetricsDay[]>('/api/health/metrics', {
         start_date: startDate,
         end_date: endDate,
+      }),
+  })
+}
+
+/** Each daily metric's last 7 complete days against the 28 before them. */
+export function useMetricsUsual() {
+  return useQuery({
+    queryKey: ['health-metrics', 'usual'],
+    queryFn: () =>
+      api.get<MetricsUsual>('/api/health/metrics/usual', {
+        // Decides what today is, and with it which days are complete.
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       }),
   })
 }

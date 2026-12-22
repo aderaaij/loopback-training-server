@@ -597,6 +597,15 @@ export const esES: Catalog = {
       'Las métricas diarias (sueño, FC en reposo, VFC, peso, pasos) se sincronizan desde HealthKit a través de la app de iOS. Amplía el periodo o comprueba que la app tiene la sesión iniciada.',
     'week of {date}': 'semana del {date}',
 
+    // components/UsualCharts.tsx and lib/usualRange.ts
+    'Not enough readings yet for your usual range': 'Aún no hay suficientes mediciones para tu rango habitual',
+    'Usual {low}–{high} {unit}': 'Habitual {low}–{high} {unit}',
+    'Last 7 days {recent} · usual {low}–{high} {unit}': 'Últimos 7 días {recent} · habitual {low}–{high} {unit}',
+    'The shaded band is your own usual range: where most of your days lay in the four weeks before the last seven days. Ordinary days fall outside it too. It is a description, not a health check.':
+      'La banda sombreada es tu propio rango habitual: donde estuvo la mayoría de tus días en las cuatro semanas anteriores a los últimos siete días. También hay días normales que quedan fuera. Es una descripción, no un control de salud.',
+    'Breathing rate': 'Frecuencia respiratoria',
+    'breaths/min': 'resp./min',
+
     // components/NutritionCards.tsx
     Carbs: 'Carbos',
     Protein: 'Proteínas',
