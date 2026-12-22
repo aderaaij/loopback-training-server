@@ -668,6 +668,90 @@ export interface PlanRace {
   priority: 'A' | 'B'
 }
 
+/** How a plan went (GET /api/plans/{id}/summary). Meters and seconds. */
+export interface PlanSummary {
+  plan_id: string
+  /** The days counted: a plan stopped early ends here before its own end date. */
+  start_date: string
+  end_date: string
+  days: number
+  in_progress: boolean
+  sessions: PlanProgress
+  totals: {
+    workouts: number
+    distance: number
+    duration: number
+    planned_workouts: number
+    extra_workouts: number
+  }
+  weeks: PlanSummaryWeek[]
+  weekly_distance: PlanChange | null
+  longest_run: PlanChange | null
+  vo2_max: { first: PlanReading; last: PlanReading; highest: PlanReading; readings: number } | null
+  resting_heart_rate: { first: { value: number; days: number }; last: { value: number; days: number } } | null
+  setbacks: PlanSetback[]
+  goals: PlanSummaryGoal[]
+  completion: { completed_on: string | null; rating: number | null; feedback: string | null } | null
+  review: PlanReview | null
+}
+
+export interface PlanSummaryWeek {
+  /** Week 1 is the seven days that begin on the start date. */
+  week: number
+  start_date: string
+  end_date: string
+  /** False for a last week cut short. */
+  complete: boolean
+  workouts: number
+  distance: number
+  duration: number
+  longest_distance: number | null
+}
+
+/** The first week with a workout, the best week and the last full one. */
+export interface PlanChange {
+  first: { week: number; value: number }
+  best: { week: number; value: number }
+  last: { week: number; value: number }
+}
+
+export interface PlanReading {
+  date: string
+  value: number
+}
+
+export interface PlanSetback {
+  kind: string // illness | injury
+  start_date: string
+  end_date: string | null
+  body_part: string | null
+}
+
+export type GoalOutcome = 'met' | 'partly' | 'missed'
+
+export interface PlanSummaryGoal {
+  /** The goal's place in metadata.goals, from 1. */
+  position: number
+  type: string
+  target: number | string | null
+  unit: string | null
+  description: string | null
+  /** `actual` is the plan's best. `week` is the week the target was first
+   *  reached, which need not be the week of the best; the best week when it
+   *  never was. */
+  measured: { actual: number; met: boolean; week: number } | null
+  /** The coach's verdict, from the review. */
+  outcome: { outcome: GoalOutcome; note: string | null } | null
+}
+
+/** The coach's look back on a plan: light Markdown, like a workout's analysis. */
+export interface PlanReview {
+  headline: string | null
+  summary: string
+  created_at: string
+  updated_at: string
+}
+
 export interface PlanCompleteResponse {
   plan: Plan
   /** Another already-active same-activity plan; null → nudge "ask your coach". */

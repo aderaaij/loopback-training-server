@@ -993,6 +993,36 @@ export const nl: Catalog = {
     Elliptical: 'Crosstrainer',
     Snowboarding: 'Snowboarden',
     Other: 'Overig',
+
+    // components/PlanSummary.tsx, lib/planSummary.ts
+    'Extra workouts': 'Extra trainingen',
+    'Distance per week · {unit}': 'Afstand per week · {unit}',
+    'Time per week': 'Tijd per week',
+    'Week {n}': 'Week {n}', // the same
+    'Longest workout': 'Langste training',
+    'Distance in a week': 'Afstand in een week',
+    Progress: 'Voortgang',
+    'Start is the first week with a workout and end the last full week. VO2 max is the first and last reading, resting heart rate the average of the first and last seven days.':
+      'Begin is de eerste week met een training en eind de laatste volle week. VO2 max is de eerste en de laatste meting, rusthartslag het gemiddelde van de eerste en de laatste zeven dagen.',
+    Injury: 'Blessure',
+    Illness: 'Ziekte',
+    'still going on': 'nog bezig',
+    'What became of the goals': 'Wat er van de doelen is gekomen',
+    'Your wrap-up': 'Jouw afsluiting',
+    'How it went': 'Hoe het ging',
+    'Stopped early: it was planned to run until {date}.': 'Eerder gestopt: het zou lopen tot {date}.',
+    'No workouts were recorded in the days of this plan.':
+      'In de dagen van dit schema zijn geen trainingen vastgelegd.',
+    Setbacks: 'Tegenslagen',
+    'Your coach has not written a review of this plan. Ask them to look back on it with you and save one.':
+      'Je coach heeft nog geen terugblik op dit schema geschreven. Vraag je coach om er samen op terug te kijken en een terugblik op te slaan.',
+    'Coach’s review': 'Terugblik van je coach',
+    'Remove this review?': 'Deze terugblik verwijderen?',
+    'This takes your coach’s review off this plan, here and in the phone app, with what it says about the goals. The plan itself stays as it is, and your coach can write a new one.':
+      'Hiermee haal je de terugblik van je coach van dit schema af, hier en in de app op je telefoon, met wat erin staat over de doelen. Het schema zelf blijft zoals het is, en je coach kan een nieuwe terugblik schrijven.',
+    'Workouts in a week': 'Trainingen in een week',
+    'Reached in week {week} · best {best}': 'Gehaald in week {week} · beste {best}',
+    'Best {best}, in week {week}': 'Beste {best}, in week {week}',
   },
   contexts: {
     // A reason, on the queue's feedback and on a workout's page: "Anders".
@@ -1000,6 +1030,10 @@ export const nl: Catalog = {
     // An app among the assistants to connect: "Andere". Upcoming plans, all
     // notes and an unknown migration read as they do in `strings`.
     app: { Other: 'Andere' },
+    // What became of a plan's goal.
+    goal: { Met: 'Gehaald', 'Partly met': 'Deels gehaald', Missed: 'Niet gehaald' },
+    // Columns of the Progress table: a figure at the start, at its best, at the end.
+    progress: { Start: 'Begin', Best: 'Beste', End: 'Eind' },
   },
   plurals: {
     // components/PlanCelebration.tsx
@@ -1123,5 +1157,8 @@ export const nl: Catalog = {
         other:
           "Het account wordt verwijderd met alles wat ervoor is opgeslagen: {count} trainingen, gezondheidsgegevens, schema's, notities, schoenen en instellingen.",
       },
+    // components/PlanSummary.tsx, lib/planSummary.ts
+    '{n} star out of 5': { one: '{n} van de 5 sterren', other: '{n} van de 5 sterren' },
+    '{n} week': { one: '{n} week', other: '{n} weken' },
   },
 }

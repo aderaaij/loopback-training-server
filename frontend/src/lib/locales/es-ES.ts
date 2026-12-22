@@ -982,6 +982,36 @@ export const esES: Catalog = {
     // lib/api.ts
     Unauthorized: 'No autorizado',
     'Request failed ({status})': 'La solicitud falló ({status})',
+
+    // components/PlanSummary.tsx, lib/planSummary.ts
+    'Extra workouts': 'Entrenamientos adicionales',
+    'Distance per week · {unit}': 'Distancia por semana · {unit}',
+    'Time per week': 'Tiempo por semana',
+    'Week {n}': 'Semana {n}',
+    'Longest workout': 'Entrenamiento más largo',
+    'Distance in a week': 'Distancia en una semana',
+    Progress: 'Progreso',
+    'Start is the first week with a workout and end the last full week. VO2 max is the first and last reading, resting heart rate the average of the first and last seven days.':
+      'El inicio es la primera semana con un entrenamiento y el final, la última semana completa. El VO2 máx. es la primera y la última lectura, y la FC en reposo, la media de los primeros y los últimos siete días.',
+    Injury: 'Lesión',
+    Illness: 'Enfermedad',
+    'still going on': 'aún en curso',
+    'What became of the goals': 'Qué fue de los objetivos',
+    'Your wrap-up': 'Tu cierre',
+    'How it went': 'Cómo fue',
+    'Stopped early: it was planned to run until {date}.': 'Terminó antes: estaba previsto hasta el {date}.',
+    'No workouts were recorded in the days of this plan.':
+      'No se registró ningún entrenamiento en los días de este plan.',
+    Setbacks: 'Contratiempos',
+    'Your coach has not written a review of this plan. Ask them to look back on it with you and save one.':
+      'Tu entrenador aún no ha escrito un balance de este plan. Pídele que lo repase contigo y guarde uno.',
+    'Coach’s review': 'Balance de tu entrenador',
+    'Remove this review?': '¿Quitar este balance?',
+    'This takes your coach’s review off this plan, here and in the phone app, with what it says about the goals. The plan itself stays as it is, and your coach can write a new one.':
+      'Esto quita el balance de tu entrenador de este plan, aquí y en la app del móvil, junto con lo que dice de los objetivos. El plan no cambia, y tu entrenador puede escribir uno nuevo.',
+    'Workouts in a week': 'Entrenamientos en una semana',
+    'Reached in week {week} · best {best}': 'Logrado en la semana {week} · máximo {best}',
+    'Best {best}, in week {week}': 'Máximo {best}, en la semana {week}',
   },
   contexts: {
     // Counted sessions are feminine: "sesiones omitidas".
@@ -992,6 +1022,10 @@ export const esES: Catalog = {
     // Notes are "las notas"; a migration is "la migración".
     notes: { All: 'Todas' },
     migration: { unknown: 'desconocida' },
+    // What became of a plan's goal.
+    goal: { Met: 'Logrado', 'Partly met': 'Logrado en parte', Missed: 'No logrado' },
+    // Columns of the Progress table: a figure at the start, at its best, at the end.
+    progress: { Start: 'Inicio', Best: 'Mejor', End: 'Final' },
   },
   plurals: {
     // components/PlanCelebration.tsx
@@ -1113,5 +1147,8 @@ export const esES: Catalog = {
         other:
           'Se elimina la cuenta con todo lo que tiene guardado: {count} entrenamientos, datos de salud, planes, notas, zapatillas y ajustes.',
       },
+    // components/PlanSummary.tsx, lib/planSummary.ts
+    '{n} star out of 5': { one: '{n} estrella de 5', other: '{n} estrellas de 5' },
+    '{n} week': { one: '{n} semana', other: '{n} semanas' },
   },
 }
