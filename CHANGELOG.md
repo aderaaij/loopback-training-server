@@ -10,6 +10,15 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Fixed
+
+- **The phone's QR button, named as it reads in Portuguese.** The dialog that
+  connects the phone told a Portuguese reader to tap "Scan QR code"; on a
+  phone set to Portuguese the button reads "Ler código QR", and the dialog
+  now says so.
+
 ## [0.1.52] — 2026-12-21
 
 ### Added
@@ -51,8 +60,6 @@ System screen.
   their singular ("1 plan", "1 day"), and the activity feed on System no
   longer glues its lines together. Text the server or the coach wrote stays
   as it was written, and a token made for the coach keeps its English name.
-  The dialog that connects the phone names the app's button as it reads on a
-  phone in Portuguese ("Ler código QR").
 - **The rest of the dashboard in Dutch and Spanish.** The screens that went
   through the translation layer for Portuguese are in Dutch and Spanish too:
   Plans and a plan's page, Coach notes, Health with the nutrition cards, the
