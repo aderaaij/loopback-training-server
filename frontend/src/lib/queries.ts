@@ -28,6 +28,7 @@ import type {
   PlanNote,
   PlanNoteContext,
   PlanScheduleResponse,
+  PlanSummary,
   PlanValidateResponse,
   TimezoneSetting,
   QueueItem,
@@ -477,6 +478,24 @@ export function usePlan(id: string | undefined) {
     queryKey: ['plan', id],
     queryFn: () => api.get<Plan>(`/api/plans/${id}`),
     enabled: !!id,
+  })
+}
+
+/** How a finished plan went, with the coach's review of it. */
+export function usePlanSummary(id: string) {
+  return useQuery({
+    queryKey: ['plan', id, 'summary'],
+    queryFn: () => api.get<PlanSummary>(`/api/plans/${id}/summary`),
+  })
+}
+
+/** Takes the coach's review off a plan. The athlete's to do; the coach only
+ *  writes and replaces one. */
+export function useRemovePlanReview() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/api/plans/${id}/review`),
+    onSuccess: (_data, id) => qc.invalidateQueries({ queryKey: ['plan', id] }),
   })
 }
 

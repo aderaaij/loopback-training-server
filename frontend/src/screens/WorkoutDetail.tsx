@@ -1,6 +1,7 @@
-import { BracketsCurly, Brain, CaretDown, CaretUp, Trash } from '@phosphor-icons/react'
-import { Fragment, Suspense, lazy, useMemo, useState } from 'react'
+import { BracketsCurly, CaretDown, CaretUp, Trash } from '@phosphor-icons/react'
+import { Suspense, lazy, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { CoachTextCard } from '../components/CoachTextCard'
 import { usePageHeader } from '../components/PageHeader'
 
 // Leaflet is ~150 kB — only fetched when a workout actually has a route.
@@ -35,7 +36,6 @@ import {
   paceUnit,
 } from '../lib/format'
 import { t, tn, tx } from '../lib/language'
-import { type Span, parseLightMarkdown } from '../lib/lightMarkdown'
 import { type Units, useUnits } from '../lib/units'
 import {
   useDeleteWorkout,
@@ -50,7 +50,6 @@ import type {
   PlanDeviation,
   RoutePoint,
   TimedSample,
-  WorkoutAnalysis,
   WorkoutComposition,
   WorkoutContext,
   WorkoutSplit,
@@ -433,67 +432,6 @@ function PlanLinkCard({ context, units }: { context: WorkoutContext; units: Unit
   )
 }
 
-function AnalysisLine({ spans }: { spans: Span[] }) {
-  return (
-    <>
-      {spans.map((s, i) =>
-        s.bold ? <strong key={i}>{s.text}</strong> : s.italic ? <em key={i}>{s.text}</em> : <Fragment key={i}>{s.text}</Fragment>,
-      )}
-    </>
-  )
-}
-
-/** What the coach concluded about this run, saved from a conversation. The
- *  text is the coach's own and stays in the language it was written in. */
-function AnalysisCard({ analysis, onRemove }: { analysis: WorkoutAnalysis; onRemove: () => void }) {
-  const blocks = useMemo(() => parseLightMarkdown(analysis.summary), [analysis.summary])
-  const replaced = analysis.updated_at !== analysis.created_at
-  return (
-    <div className="chart-card analysis-card">
-      <div className="chart-head">
-        <span className="analysis-label">
-          <Brain size={15} color="var(--accent)" />
-          <SectionLabel>{t('Coach’s analysis')}</SectionLabel>
-        </span>
-        <span className="mono-meta">
-          {replaced
-            ? t('Updated {date}', { date: fmtDayYear(analysis.updated_at) })
-            : t('Written {date}', { date: fmtDayYear(analysis.created_at) })}
-        </span>
-      </div>
-      {analysis.headline && <div className="analysis-headline">{analysis.headline}</div>}
-      <div className="analysis-text">
-        {blocks.map((block, i) =>
-          block.kind === 'list' ? (
-            <ul key={i}>
-              {block.lines.map((line, j) => (
-                <li key={j}>
-                  <AnalysisLine spans={line} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p key={i}>
-              {block.lines.map((line, j) => (
-                <Fragment key={j}>
-                  {j > 0 && <br />}
-                  <AnalysisLine spans={line} />
-                </Fragment>
-              ))}
-            </p>
-          ),
-        )}
-      </div>
-      <div className="analysis-foot">
-        <button className="analysis-remove" onClick={onRemove}>
-          <Trash size={14} />
-          {t('Remove')}
-        </button>
-      </div>
-    </div>
-  )
-}
-
 function Splits({ splits, units }: { splits: WorkoutSplit[]; units: Units }) {
   const usable = splits.filter((s) => s.pace != null || (s.duration != null && s.distance != null))
   if (usable.length === 0) return null
@@ -704,8 +642,9 @@ export function WorkoutDetail() {
       </div>
 
       {context?.analysis && (
-        <AnalysisCard
-          analysis={context.analysis}
+        <CoachTextCard
+          label={t('Coach’s analysis')}
+          text={context.analysis}
           onRemove={() => {
             removeAnalysis.reset()
             setConfirmRemoveAnalysis(true)

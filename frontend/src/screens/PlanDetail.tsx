@@ -1,10 +1,12 @@
-import { Check, FlagCheckered, Info, Warning } from '@phosphor-icons/react'
+import { Check, FlagCheckered, Info, Target, Warning } from '@phosphor-icons/react'
 import { useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import { usePageHeader } from '../components/PageHeader'
 import { FinishBanner } from '../components/PlanCelebration'
+import { PlanSummary } from '../components/PlanSummary'
 import { ConflictPill, ErrorNote, Loading, SectionLabel, StatusPill } from '../components/ui'
 import { activityMeta, statusLabel } from '../lib/activity'
+import { isPlanClosed } from '../lib/planSummary'
 import {
   convertGoalTarget,
   distanceUnit,
@@ -26,7 +28,7 @@ import { type Units, useUnits } from '../lib/units'
 import '../styles/plans.css'
 import '../styles/screens.css'
 
-const KNOWN_KEYS = new Set(['goals', 'guardrails', 'phases', 'athlete_context', 'background', 'schedule'])
+const KNOWN_KEYS = new Set(['goals', 'guardrails', 'phases', 'athlete_context', 'background', 'schedule', 'completion'])
 const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
 
 const GOAL_KEYS = new Set(['type', 'target', 'unit', 'by_week', 'description', 'detail', 'note'])
@@ -145,6 +147,7 @@ export function PlanDetail() {
   if (error) return <ErrorNote error={error} />
   if (!plan) return null
 
+  const closed = isPlanClosed(plan.status)
   const md = plan.metadata ?? {}
   const phases = Array.isArray(md.phases) ? md.phases : []
   const { races, goals } = splitRaceGoals(Array.isArray(md.goals) ? md.goals : [], plan.races)
@@ -177,6 +180,8 @@ export function PlanDetail() {
           <div className="prose">{plan.description}</div>
         </div>
       )}
+
+      {closed && <PlanSummary plan={plan} />}
 
       {phases.length > 0 && (
         <div className="phases-card">
@@ -221,7 +226,8 @@ export function PlanDetail() {
               {goals.map((g, i) => (
                 <div className="goal-row" key={i}>
                   <span className="g-check">
-                    <Check size={12} weight="bold" />
+                    {/* A check would read as reached; the summary says which goals were. */}
+                    {closed ? <Target size={12} weight="bold" /> : <Check size={12} weight="bold" />}
                   </span>
                   <span className="g-text">{fmtGoal(g, units, weekShift)}</span>
                 </div>

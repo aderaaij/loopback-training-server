@@ -995,6 +995,35 @@ export const ptPT: Catalog = {
     'Something went wrong': 'Algo correu mal',
     Cancel: 'Cancelar',
     'Working…': 'A processar…',
+
+    // components/PlanSummary.tsx, lib/planSummary.ts
+    'Extra workouts': 'Treinos extra',
+    'Distance per week · {unit}': 'Distância por semana · {unit}',
+    'Time per week': 'Tempo por semana',
+    'Week {n}': 'Semana {n}',
+    'Longest workout': 'Treino mais longo',
+    'Distance in a week': 'Distância numa semana',
+    Progress: 'Progresso',
+    'Start is the first week with a workout and end the last full week. VO2 max is the first and last reading, resting heart rate the average of the first and last seven days.':
+      'O início é a primeira semana com um treino e o fim a última semana completa. O VO2 máx. é a primeira e a última leitura, e a FC em repouso a média dos primeiros e dos últimos sete dias.',
+    Injury: 'Lesão',
+    Illness: 'Doença',
+    'still going on': 'ainda em curso',
+    'What became of the goals': 'O que foi feito dos objetivos',
+    'Your wrap-up': 'O teu balanço',
+    'How it went': 'Como correu',
+    'Stopped early: it was planned to run until {date}.': 'Terminou mais cedo: estava previsto até {date}.',
+    'No workouts were recorded in the days of this plan.': 'Não foi registado nenhum treino nos dias deste plano.',
+    Setbacks: 'Contratempos',
+    'Your coach has not written a review of this plan. Ask them to look back on it with you and save one.':
+      'O treinador ainda não escreveu uma avaliação deste plano. Pede-lhe para o rever contigo e guardar uma.',
+    'Coach’s review': 'Avaliação do treinador',
+    'Remove this review?': 'Remover esta avaliação?',
+    'This takes your coach’s review off this plan, here and in the phone app, with what it says about the goals. The plan itself stays as it is, and your coach can write a new one.':
+      'Isto retira a avaliação do treinador deste plano, aqui e na app do telemóvel, com o que diz sobre os objetivos. O plano fica como está, e o treinador pode escrever uma nova.',
+    'Workouts in a week': 'Treinos numa semana',
+    'Reached in week {week} · best {best}': 'Atingido na semana {week} · máximo {best}',
+    'Best {best}, in week {week}': 'Máximo {best}, na semana {week}',
   },
   contexts: {
     // A reason is "o motivo"; an activity, as in `strings`, is "a atividade".
@@ -1007,6 +1036,10 @@ export const ptPT: Catalog = {
     // Notes are "as notas"; a migration is "a migração".
     notes: { All: 'Todas' },
     migration: { unknown: 'desconhecida' },
+    // What became of a plan's goal.
+    goal: { Met: 'Atingido', 'Partly met': 'Atingido em parte', Missed: 'Não atingido' },
+    // Columns of the Progress table: a figure at the start, at its best, at the end.
+    progress: { Start: 'Início', Best: 'Melhor', End: 'Fim' },
   },
   plurals: {
     '{n} active token': { one: '{n} token ativo', other: '{n} tokens ativos' },
@@ -1113,5 +1146,8 @@ export const ptPT: Catalog = {
       one: 'A conta é removida com tudo o que está guardado para ela: {count} treino, dados de saúde, planos, notas, sapatilhas e definições.',
       other: 'A conta é removida com tudo o que está guardado para ela: {count} treinos, dados de saúde, planos, notas, sapatilhas e definições.',
     },
+    // components/PlanSummary.tsx, lib/planSummary.ts
+    '{n} star out of 5': { one: '{n} estrela em 5', other: '{n} estrelas em 5' },
+    '{n} week': { one: '{n} semana', other: '{n} semanas' },
   },
 }
