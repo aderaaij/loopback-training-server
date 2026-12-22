@@ -169,6 +169,23 @@ export const ptPT: Catalog = {
     upcoming: 'por começar',
     abandoned: 'abandonado',
 
+    // components/DataCoverageCard.tsx
+    'Data received': 'Dados recebidos',
+    'Data': 'Dados',
+    'Latest': 'Último',
+    'Since': 'Desde',
+    '{n} of {total}': '{n} de {total}',
+    'Respiratory rate': 'Frequência respiratória',
+    'Blood oxygen': 'Oxigénio no sangue',
+    'Wrist temperature': 'Temperatura do pulso',
+    'Resting energy': 'Energia em repouso',
+    'Not received so far: {list}. That is as it should be for anything you do not track.':
+      'Ainda não recebido: {list}. É normal para tudo o que não é registado.',
+    'If something you do track has stopped, look at what the app syncs in its settings, and at what it may read in the Health app on your iPhone.':
+      'Se algo que é registado deixou de chegar, convém ver o que a app sincroniza nas suas definições e o que pode ler na app Saúde do iPhone.',
+    'Nothing has arrived yet. Workouts and health data come from the iPhone app once it is connected.':
+      'Ainda não chegou nada. Os treinos e os dados de saúde vêm da app do iPhone assim que estiver ligada.',
+
     // screens/Overview.tsx
     'Hey {name}': 'Olá, {name}',
     'Hey there': 'Olá',

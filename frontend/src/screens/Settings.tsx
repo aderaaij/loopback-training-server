@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { CoachCard, PhoneAppCard } from '../components/ConnectCards'
 import { CopyButton } from '../components/CopyButton'
 import { usePageHeader } from '../components/PageHeader'
+import { DataCoverageCard } from '../components/DataCoverageCard'
 import { ConfirmDialog, ErrorNote, Loading, Modal, SectionLabel } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { clientLabel, fmtDayYear, relTime } from '../lib/format'
@@ -452,6 +453,10 @@ export function Settings() {
             <SectionLabel>{t('Phone app')}</SectionLabel>
           </div>
           <PhoneAppCard user={me} />
+          <div style={{ marginBottom: 12 }}>
+            <SectionLabel>{t('Data received')}</SectionLabel>
+          </div>
+          <DataCoverageCard />
         </>
       )}
 

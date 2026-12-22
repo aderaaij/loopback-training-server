@@ -10,6 +10,7 @@ import type {
   CalendarResponse,
   ChangePasswordResponse,
   CreatedInvite,
+  DataCoverage,
   FeedbackItem,
   HealthMetricsDay,
   Invite,
@@ -69,6 +70,13 @@ export function useSetTimezone() {
     // The server works out every day from this, so anything already fetched
     // (calendar, plan progress, summaries) may now sit on other days.
     onSuccess: () => qc.invalidateQueries(),
+  })
+}
+
+export function useDataCoverage() {
+  return useQuery({
+    queryKey: ['data-coverage'],
+    queryFn: () => api.get<DataCoverage>('/api/me/data-coverage'),
   })
 }
 
