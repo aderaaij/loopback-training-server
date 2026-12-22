@@ -250,11 +250,11 @@ def _describe(s: SetbackOut) -> str:
     return f"{s.severity} {what}"
 
 
-def undecided_returns(db: Session, user, setbacks: list[SetbackOut], today: date | None = None) -> set[uuid.UUID]:
+def _undecided_returns(db: Session, user, setbacks: list[SetbackOut]) -> set[uuid.UUID]:
     """Which of these setbacks interrupted a plan nobody has said yet how to
     go on with. None of them when no plan was running, or when it was
     already moved for the same days."""
-    today = today or today_for(user)
+    today = today_for(user)
     ids = [s.id for s in setbacks if not s.active and s.plan_return is None]
     rows = db.scalars(select(Setback).where(Setback.id.in_(ids))).all() if ids else []
     return {s.id for s in rows if options_for(db, user, s, today).options}
@@ -294,9 +294,8 @@ def _return_hint(s: SetbackOut, undecided: set[uuid.UUID]) -> str:
     return text
 
 
-def setback_hint(setbacks: list[SetbackOut], undecided: set[uuid.UUID]) -> str:
-    """One paragraph telling the coach what to do about the setbacks above.
-    `undecided` is `undecided_returns` for them."""
+def setback_hint(db: Session, user, setbacks: list[SetbackOut]) -> str:
+    """One paragraph telling the coach what to do about the setbacks above."""
     open_ones = [s for s in setbacks if s.active]
     recent = [s for s in setbacks if not s.active]
     parts: list[str] = []
@@ -325,6 +324,7 @@ def setback_hint(setbacks: list[SetbackOut], undecided: set[uuid.UUID]) -> str:
             "When the athlete says they are recovered, close it with update_setback (end_date)."
         )
 
+    undecided = _undecided_returns(db, user, recent) if not open_ones else set()
     for s in recent:
         parts.append(
             f"Recovered from a {_describe(s)}: {s.start_date.isoformat()} to "
