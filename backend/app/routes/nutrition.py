@@ -8,7 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.auth import CurrentUser
 from app.data_consent import ACTIVITY, BODY, NUTRITION, CurrentConsent
 from app.database import DbSession
-from app.local_day import athlete_zone, workout_day, zone
+from app.local_day import athlete_zone, has_room, workout_day, zone
 from app.models.health_metrics import DailyHealthMetrics
 from app.models.nutrition import NUTRIENT_COLUMNS, UPSERT_COLUMNS, DailyNutrition
 from app.models.workout import Workout
@@ -165,6 +165,10 @@ def nutrition_summary(
     if end < start_date:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="end_date must not precede start_date"
+        )
+    if not (has_room(start_date) and has_room(end)):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="start_date or end_date is out of range"
         )
 
     nutrition_rows = db.scalars(
