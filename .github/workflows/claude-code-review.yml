@@ -1,0 +1,63 @@
+name: Claude Code Review
+
+# Claude reviews a pull request when it is opened or marked ready for review,
+# and posts what it finds on the pull request: an inline comment for each
+# finding, or one summary comment when it finds none. It reads CLAUDE.md for
+# the project's rules.
+#
+# Only a pull request from a branch in this repository is reviewed. GitHub
+# gives a run that a fork's pull request started no secrets, and without the
+# check below the job would pass on a fork's pull request with no review
+# behind it. Drafts are left alone until they are marked ready.
+#
+# A push to an open pull request starts no new review: the review skill skips
+# a pull request that already has a comment from Claude, so a run per push
+# would start a session to do nothing. To ask for another look, mention
+# @claude in a comment on the pull request (claude.yml answers that).
+#
+# A pull request that changes this file is not reviewed by it: the action
+# only runs when the file is the same as on the default branch.
+#
+# Signs in with the CLAUDE_CODE_OAUTH_TOKEN secret, so reviews count against
+# that Claude subscription.
+
+on:
+  pull_request:
+    types: [opened, ready_for_review, reopened]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  claude-review:
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Read access is enough here: the comments are posted through the Claude
+    # GitHub App, which the action reaches with the job's identity token.
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Run Claude Code Review
+        id: claude-review
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          plugin_marketplaces: 'https://github.com/anthropics/claude-code.git'
+          plugins: 'code-review@claude-code-plugins'
+          prompt: '/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}'
+          # The action starts the server that posts inline comments only when
+          # this names its tool.
+          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
