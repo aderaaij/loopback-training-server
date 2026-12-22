@@ -60,6 +60,8 @@ export function heartRateTarget(target: WorkoutStepTarget | null): string | null
 /** How a step came out, in a word or two; null when there is nothing to say. */
 export function stepResult(step: WorkoutStep): { text: string; tone: 'good' | 'off' | 'quiet' } | null {
   if (step.state === 'not_run') return { text: t('Not run'), tone: 'quiet' }
+  // Before the target: half a rep at the right pace is not a rep on target.
+  if (step.state === 'short') return { text: t('Cut short'), tone: 'quiet' }
   if (step.in_target) return { text: t('On target'), tone: 'good' }
   switch (step.off_target) {
     case 'faster':
@@ -71,7 +73,21 @@ export function stepResult(step: WorkoutStep): { text: string; tone: 'good' | 'o
     case 'higher':
       return { text: t('Heart rate higher'), tone: 'off' }
   }
-  return step.state === 'short' ? { text: t('Cut short'), tone: 'quiet' } : null
+  return null
+}
+
+/** What to know before reading the results, one sentence each. */
+export function readingNotes(steps: WorkoutStep[]): string[] {
+  const ran = steps.filter((s) => s.state === 'done' || s.state === 'short')
+  const pace = ran.some((s) => s.target?.type === 'speed')
+  const heartRate = ran.some((s) => s.target?.type === 'heartRate')
+  return [
+    pace || heartRate ? t('In small under each step, its pace or its heart rate is what was planned.') : null,
+    pace ? t('Pace over a short rep comes from GPS and can be several seconds off, so look at the reps together.') : null,
+    heartRate
+      ? t('Heart rate trails the effort, so it is only held against its target on steps of 5 minutes or more.')
+      : null,
+  ].filter((note) => note !== null)
 }
 
 /**
@@ -88,7 +104,9 @@ export function hasStepsToShow(data: WorkoutSteps | undefined): data is WorkoutS
 export function unmatchedNote(reason: string | null): string | null {
   switch (reason) {
     case 'session_changed':
-      return t('The planned session was changed after this run, so the steps are shown as the watch recorded them.')
+      return t(
+        'The planned session was changed and this run may have followed the earlier version, so the steps are shown as the watch recorded them.',
+      )
     case 'session_gone':
       return t('The planned session is no longer there, so the steps are shown as the watch recorded them.')
     case 'steps_differ':

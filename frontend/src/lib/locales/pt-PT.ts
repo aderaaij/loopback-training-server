@@ -252,8 +252,12 @@ export const ptPT: Catalog = {
     'Step by step': 'Etapa a etapa',
     Step: 'Etapa',
     Pace: 'Ritmo',
-    'Under each step and its pace is what was planned. Pace over a short rep comes from GPS and can be several seconds off, so look at the reps together.':
-      'Por baixo de cada etapa e do ritmo está o que foi planeado. O ritmo de uma repetição curta vem do GPS e pode ter um desvio de vários segundos, por isso convém ver as repetições em conjunto.',
+    'In small under each step, its pace or its heart rate is what was planned.':
+      'Em letra pequena, por baixo de cada etapa, do ritmo ou da frequência cardíaca, está o que foi planeado.',
+    'Pace over a short rep comes from GPS and can be several seconds off, so look at the reps together.':
+      'O ritmo de uma repetição curta vem do GPS e pode ter um desvio de vários segundos, por isso convém ver as repetições em conjunto.',
+    'Heart rate trails the effort, so it is only held against its target on steps of 5 minutes or more.':
+      'A frequência cardíaca atrasa-se em relação ao esforço, por isso só é comparada com o objetivo em etapas de 5 minutos ou mais.',
     'Rep {n} of {total}': 'Repetição {n} de {total}',
     'Step {n}': 'Etapa {n}',
     'Zone {n}': 'Zona {n}',
@@ -264,8 +268,8 @@ export const ptPT: Catalog = {
     'Heart rate lower': 'FC mais baixa',
     'Heart rate higher': 'FC mais alta',
     'Cut short': 'Encurtada',
-    'The planned session was changed after this run, so the steps are shown as the watch recorded them.':
-      'A sessão planeada foi alterada depois desta corrida, por isso as etapas aparecem tal como o relógio as registou.',
+    'The planned session was changed and this run may have followed the earlier version, so the steps are shown as the watch recorded them.':
+      'A sessão planeada foi alterada e esta corrida pode ter seguido a versão anterior, por isso as etapas aparecem tal como o relógio as registou.',
     'The planned session is no longer there, so the steps are shown as the watch recorded them.':
       'A sessão planeada já não existe, por isso as etapas aparecem tal como o relógio as registou.',
     'These steps do not fit the planned session, so they are shown as the watch recorded them.':

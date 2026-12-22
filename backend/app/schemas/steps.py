@@ -15,9 +15,9 @@ class StepTarget(BaseModel):
     min: float | None = None
     max: float | None = None
     zone: int | None = None
-    # A speed target as the pace it is shown as, in whole seconds per km.
-    pace_fast: int | None = None
-    pace_slow: int | None = None
+    # A speed target as a pace, seconds per km.
+    pace_fast: float | None = None
+    pace_slow: float | None = None
 
 
 class StepRead(BaseModel):
@@ -39,7 +39,8 @@ class StepRead(BaseModel):
     duration: float | None  # seconds, pauses left out
     pace: float | None  # seconds per km
     average_heart_rate: int | None
-    # Null when there is no target, or nothing to hold against it.
+    # Of the part that was run. Null when there is no target, or nothing to
+    # hold against it.
     in_target: bool | None
     off_target: str | None  # faster | slower | lower | higher
 

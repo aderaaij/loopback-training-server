@@ -11,7 +11,7 @@ from app.database import DbSession
 from app.models.queue import WorkoutQueue
 from app.models.workout import Workout
 from app.schemas.steps import WorkoutStepsRead
-from app.step_results import NO_SESSION, SESSION_GONE, join, with_late_edit_noted
+from app.step_results import NO_SESSION, SESSION_GONE, join
 from app.tenancy import get_owned
 
 router = APIRouter()
@@ -40,7 +40,12 @@ def get_workout_steps(workout_id: uuid.UUID, db: DbSession, user: CurrentUser):
         session = db.scalars(
             select(WorkoutQueue).where(WorkoutQueue.id == workout.plan_workout_id, WorkoutQueue.user_id == user.id)
         ).first()
-    reason, steps = join(session.workout_data if session else None, activities, workout_id=str(workout.id))
+    reason, steps = join(
+        session.workout_data if session else None,
+        activities,
+        started_at=workout.start_date,
+        miles=user.units == "imperial",
+    )
     if session is None:
         reason = NO_SESSION if workout.plan_workout_id is None else SESSION_GONE
     return WorkoutStepsRead(
@@ -51,12 +56,3 @@ def get_workout_steps(workout_id: uuid.UUID, db: DbSession, user: CurrentUser):
         session_name=session.title if session else None,
         steps=steps,
     )
-
-
-def composition_to_store(db, item: WorkoutQueue, new: dict) -> dict:
-    """What replaces a session's stored composition, with a note of the
-    workouts that already ran it as it was."""
-    runs = db.scalars(
-        select(Workout.id).where(Workout.user_id == item.user_id, Workout.plan_workout_id == item.id)
-    ).all()
-    return with_late_edit_noted(item.workout_data, new, [str(run) for run in runs])

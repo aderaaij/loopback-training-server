@@ -25,6 +25,7 @@ from app.plan_return import (
 )
 from app.routes.actions import _id_on_watch
 from app.schemas.setback import PlanReturnOption, PlanReturnOptions, PlanReturnOut, PlanReturnRace
+from app.step_results import with_edit_noted, without_history
 
 
 def _interrupted_plan(db: Session, user, setback: Setback, today: date, lock: bool = False) -> Plan | None:
@@ -174,19 +175,24 @@ def _move_sessions(db: Session, user, plan: Plan, shift: Shift, resume: date) ->
         if day >= resume:
             if item.status in ("completed", "skipped"):
                 continue
-            item.workout_data = _dated(composition, later)
+            again = _dated(composition, later)
+            if again is not None:
+                # Other steps only when an edit was waiting, and on the watch
+                # once the phone has taken the action below.
+                again = with_edit_noted(item.workout_data, again, since=datetime.now(timezone.utc), until=None)
+            item.workout_data = again
             item.scheduled_date = later
             if item.status != "pending" and item.workout_data is not None:
                 # Already on the watch: the phone moves it there.
                 db.add(WorkoutAction(
                     user_id=user.id, workout_id=on_watch, action="edit",
-                    composition={**item.workout_data, "id": str(on_watch)},
+                    composition={**without_history(item.workout_data), "id": str(on_watch)},
                 ))
             moved += 1
             continue
 
         new_id = uuid.uuid4()
-        again = _dated(composition, later)
+        again = without_history(_dated(composition, later))
         db.add(WorkoutQueue(
             id=new_id,
             user_id=user.id,

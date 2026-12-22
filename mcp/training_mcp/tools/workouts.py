@@ -594,7 +594,8 @@ async def get_workout_activities(workout_id: str) -> dict | list:
               run with the watch's steps, or another app or device recorded
               it).
             no_planned_steps: the session has no steps stored.
-            session_changed: the session's steps were edited after this run.
+            session_changed: the session's steps were edited, and the watch
+              may have run the version before the edit.
             steps_differ: the records do not fit the session as it is stored
               now, so the watch ran something else (an edit since, or a step
               the watch did not record).
@@ -617,9 +618,11 @@ async def get_workout_activities(workout_id: str) -> dict | list:
               and pace_per_mile), average_heart_rate.
             in_target, off_target: whether the step's average was inside its
               target, and if not on which side: faster, slower, lower,
-              higher. Null when there is no target, less than half the step
-              was run, or the target is a zone, cadence or power, which the
-              server cannot judge.
+              higher. On a step whose state is short this is about the part
+              that was run: such a rep was cut short, not hit. Null when
+              there is no target, less than half the step was run, a heart
+              rate target is on a step under 5 minutes, or the target is a
+              zone, cadence or power, which the server cannot judge.
 
     How to read them:
       - Pace over a short rep comes from GPS and is noisy. Over 200 to 400 m
@@ -629,7 +632,7 @@ async def get_workout_activities(workout_id: str) -> dict | list:
         together, and at how the athlete felt.
       - average_heart_rate covers the whole step, and heart rate takes a
         minute or more to climb. On a short rep it reads low whatever the
-        effort, so off_target "lower" there says little.
+        effort, and on a short recovery high, so do not judge it there.
       - Uphill, in heat or into wind, a slower rep can be the right effort.
       - Quote the pace that matches the athlete's `units` (get_plan_context).
     """

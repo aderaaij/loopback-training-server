@@ -851,8 +851,12 @@ export const nl: Catalog = {
     'Step by step': 'Stap voor stap',
     Step: 'Stap',
     Pace: 'Tempo',
-    'Under each step and its pace is what was planned. Pace over a short rep comes from GPS and can be several seconds off, so look at the reps together.':
-      'Onder elke stap en het tempo staat wat er gepland was. Het tempo over een korte herhaling komt van GPS en kan er een paar seconden naast zitten, dus kijk naar de herhalingen samen.',
+    'In small under each step, its pace or its heart rate is what was planned.':
+      'In het klein onder een stap, het tempo of de hartslag staat wat er gepland was.',
+    'Pace over a short rep comes from GPS and can be several seconds off, so look at the reps together.':
+      'Het tempo over een korte herhaling komt van GPS en kan er een paar seconden naast zitten, dus kijk naar de herhalingen samen.',
+    'Heart rate trails the effort, so it is only held against its target on steps of 5 minutes or more.':
+      'Je hartslag loopt achter op de inspanning, dus die wordt alleen bij stappen van 5 minuten of langer naast het doel gelegd.',
     'Rep {n} of {total}': 'Herhaling {n} van {total}',
     'Step {n}': 'Stap {n}',
     'Zone {n}': 'Zone {n}',
@@ -863,8 +867,8 @@ export const nl: Catalog = {
     'Heart rate lower': 'Hartslag lager',
     'Heart rate higher': 'Hartslag hoger',
     'Cut short': 'Ingekort',
-    'The planned session was changed after this run, so the steps are shown as the watch recorded them.':
-      'De geplande sessie is na deze run gewijzigd, dus de stappen staan hier zoals het horloge ze heeft opgenomen.',
+    'The planned session was changed and this run may have followed the earlier version, so the steps are shown as the watch recorded them.':
+      'De geplande sessie is gewijzigd en deze run volgde misschien nog de vorige versie, dus de stappen staan hier zoals het horloge ze heeft opgenomen.',
     'The planned session is no longer there, so the steps are shown as the watch recorded them.':
       'De geplande sessie bestaat niet meer, dus de stappen staan hier zoals het horloge ze heeft opgenomen.',
     'These steps do not fit the planned session, so they are shown as the watch recorded them.':

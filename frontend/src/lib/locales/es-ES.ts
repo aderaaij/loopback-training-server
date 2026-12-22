@@ -63,8 +63,12 @@ export const esES: Catalog = {
     'Step by step': 'Paso a paso',
     Step: 'Paso',
     Pace: 'Ritmo',
-    'Under each step and its pace is what was planned. Pace over a short rep comes from GPS and can be several seconds off, so look at the reps together.':
-      'Debajo de cada paso y de su ritmo está lo previsto. El ritmo de una repetición corta viene del GPS y puede desviarse varios segundos, así que mira las repeticiones en conjunto.',
+    'In small under each step, its pace or its heart rate is what was planned.':
+      'En pequeño, debajo de cada paso, de su ritmo o de su frecuencia cardiaca, está lo previsto.',
+    'Pace over a short rep comes from GPS and can be several seconds off, so look at the reps together.':
+      'El ritmo de una repetición corta viene del GPS y puede desviarse varios segundos, así que mira las repeticiones en conjunto.',
+    'Heart rate trails the effort, so it is only held against its target on steps of 5 minutes or more.':
+      'La frecuencia cardiaca va por detrás del esfuerzo, así que solo se compara con su objetivo en pasos de 5 minutos o más.',
     'Rep {n} of {total}': 'Repetición {n} de {total}',
     'Step {n}': 'Paso {n}',
     'Zone {n}': 'Zona {n}',
@@ -75,8 +79,8 @@ export const esES: Catalog = {
     'Heart rate lower': 'FC más baja',
     'Heart rate higher': 'FC más alta',
     'Cut short': 'Acortado',
-    'The planned session was changed after this run, so the steps are shown as the watch recorded them.':
-      'La sesión prevista se cambió después de esta carrera, así que los pasos se muestran tal como los registró el reloj.',
+    'The planned session was changed and this run may have followed the earlier version, so the steps are shown as the watch recorded them.':
+      'La sesión prevista se cambió y puede que esta carrera siguiera la versión anterior, así que los pasos se muestran tal como los registró el reloj.',
     'The planned session is no longer there, so the steps are shown as the watch recorded them.':
       'La sesión prevista ya no existe, así que los pasos se muestran tal como los registró el reloj.',
     'These steps do not fit the planned session, so they are shown as the watch recorded them.':

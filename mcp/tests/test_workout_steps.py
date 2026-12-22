@@ -18,7 +18,7 @@ RUN = "aaaaaaaa-0000-0000-0000-000000000001"
 REP = {
     "role": "work", "block": 1, "repeat": 3, "repeats": 6,
     "goal": {"type": "distance", "value": 800.0},
-    "target": {"type": "speed", "min": 3.226, "max": 3.39, "zone": None, "pace_fast": 295, "pace_slow": 310},
+    "target": {"type": "speed", "min": 3.226, "max": 3.39, "zone": None, "pace_fast": 295.0, "pace_slow": 309.6},
     "state": "done", "distance": 803.0, "duration": 251.0, "pace": 312.6, "average_heart_rate": 168,
     "in_target": False, "off_target": "slower",
 }
@@ -61,7 +61,7 @@ async def test_paces_and_targets_come_back_written_out(backend):
     assert backend[-1] == ("GET", f"/api/workouts/{RUN}/steps")
     rep, easy = answer["steps"]
     assert (rep["pace_per_km"], rep["pace_per_mile"]) == ("5:13", "8:23")
-    assert (rep["target"]["pace_per_km"], rep["target"]["pace_per_mile"]) == ("4:55-5:10", "7:55-8:19")
+    assert (rep["target"]["pace_per_km"], rep["target"]["pace_per_mile"]) == ("4:55-5:10", "7:55-8:18")
     assert (rep["in_target"], rep["off_target"], rep["pace"]) == (False, "slower", 312.6)
     assert easy == EASY
     assert answer["matched"] is True
@@ -77,6 +77,8 @@ async def test_the_description_says_how_far_to_trust_it(backend):
         "no verdict on the whole run",
         "Do not work out yourself which step was which",
         "session_changed",
+        "cut short, not hit",
+        "under 5 minutes",
     ):
         assert said in described
     # The watch's own numbering, once explained here the wrong way round.

@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
@@ -9,8 +10,8 @@ from app.models.action import WorkoutAction
 from app.models.inventory import WorkoutInventory
 from app.models.queue import WorkoutQueue
 from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id
-from app.routes.steps import composition_to_store
 from app.schemas.action import ActionCreate, ActionRead
+from app.step_results import WATCH_LAG, with_edit_noted
 from app.tenancy import get_owned
 
 router = APIRouter()
@@ -120,7 +121,14 @@ def acknowledge_action(action_id: uuid.UUID, db: DbSession, user: CurrentUser):
             new_name = action.composition.get("displayName")
             if new_name and item.title == old_name:
                 item.title = new_name
-            item.workout_data = composition_to_store(db, item, action.composition)
+            # The phone may have put it on the watch at any moment since the
+            # action was queued.
+            item.workout_data = with_edit_noted(
+                item.workout_data,
+                action.composition,
+                since=action.created_at,
+                until=datetime.now(timezone.utc) + WATCH_LAG,
+            )
             item.scheduled_date = _scheduled_date_from_data(action.composition) or item.scheduled_date
         elif action.action == "delete" and item.status != "completed":
             # Removed from the watch: retire the item like a skipped session

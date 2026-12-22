@@ -9,19 +9,21 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import event
 
+from app.models.queue import WorkoutQueue
 from app.step_results import (
     CHANGED,
     DIFFER,
-    LATE_EDIT_KEY,
+    HISTORY_KEY,
     NO_PLAN,
     NO_RECORDS,
     join,
     planned_steps,
-    with_late_edit_noted,
+    with_delivery_noted,
+    with_edit_noted,
+    without_history,
 )
 
 START = datetime(2026, 9, 2, 6, 30, tzinfo=timezone.utc)
-RUN = "aaaaaaaa-0000-4000-8000-000000000001"
 
 
 def pace_alert(fast: str, slow: str) -> dict:
@@ -87,8 +89,8 @@ def intervals(reps=6, meters=803.0, seconds=243.0, warmup=True, cooldown=True) -
     return records(*out)
 
 
-def joined(composition, activities):
-    return join(composition, activities, workout_id=RUN)
+def joined(composition, activities, **how):
+    return join(composition, activities, **{"started_at": START, **how})
 
 
 # ── which record is which step ──
@@ -160,12 +162,12 @@ def test_a_pace_target_is_judged_in_the_seconds_it_is_shown_in(seconds, in_targe
     reason, rows = joined(session(reps=2), intervals(reps=2, meters=800.0, seconds=seconds))
     assert reason is None
     assert (rows[1]["in_target"], rows[1]["off_target"]) == (in_target, off_target)
-    assert (rows[1]["target"]["pace_fast"], rows[1]["target"]["pace_slow"]) == (295, 310)
+    assert (rows[1]["target"]["pace_fast"], rows[1]["target"]["pace_slow"]) == (295.0, 309.6)
 
 
 def test_heart_rate_is_judged_and_a_zone_is_not():
     def first(alert):
-        return joined(session(reps=1, alert=alert), intervals(reps=1))[1][1]
+        return joined(session(reps=1, alert=alert), intervals(reps=1, seconds=300.0))[1][1]
 
     # The ends the wrong way round, as the queue may hold them.
     assert first({"type": "heartRate", "min": 175, "max": 160})["in_target"] is True
@@ -175,6 +177,31 @@ def test_heart_rate_is_judged_and_a_zone_is_not():
     assert zone["target"] == {"type": "heartRateZone", "zone": 4}
     assert (zone["in_target"], zone["off_target"]) == (None, None)
     assert first({"type": "power", "min": 200, "max": 240})["in_target"] is None
+
+
+@pytest.mark.parametrize(
+    ("per_mile", "in_target", "off_target"),
+    [(479, False, "faster"), (480, True, None), (500, True, None), (501, False, "slower")],
+)
+def test_a_target_in_miles_is_judged_in_seconds_per_mile(per_mile, in_target, off_target):
+    alert = {"type": "speed", "min": 1609.344 / 500, "max": 1609.344 / 480}  # 8:00 to 8:20
+    run = intervals(reps=1, meters=804.672, seconds=per_mile / 2)
+    row = joined(session(reps=1, alert=alert), run, miles=True)[1][1]
+    assert (row["in_target"], row["off_target"]) == (in_target, off_target)
+    shown = [round(row["target"][end] * 1.609344) for end in ("pace_fast", "pace_slow")]
+    assert shown == [480, 500]
+
+
+def test_heart_rate_is_not_judged_on_a_short_step():
+    """It trails the effort: the average over four minutes is low, over a
+    short rest high, whatever the athlete did."""
+    plan = session(reps=1, alert={"type": "heartRate", "min": 170, "max": 180})
+    plan["blocks"][0]["steps"][1]["alert"] = {"type": "heartRate", "min": 100, "max": 120}
+    rows = joined(plan, intervals(reps=1, seconds=299.0))[1]
+    assert [(r["average_heart_rate"], r["in_target"], r["off_target"]) for r in rows[1:3]] == [
+        (168, None, None),
+        (150, None, None),
+    ]
 
 
 def test_a_run_that_stopped_early_lists_what_was_not_run():
@@ -199,6 +226,24 @@ def test_a_step_moved_on_from_by_hand_is_short():
     reason, rows = joined(session(), run)
     assert reason is None
     assert [rows[i]["state"] for i in (2, 4, 6, 8, 10, 12)] == ["short"] * 5 + ["done"]
+
+
+@pytest.mark.parametrize("seconds", [(60.0, 61.0, 90.0), (60.0, 61.0, 60.5)])
+def test_rests_cut_at_the_same_moment_do_not_unmatch_the_session(seconds):
+    run = intervals(reps=3)
+    for index, value in zip((2, 4, 6), seconds):
+        run[index]["duration"] = value
+    reason, rows = joined(session(reps=3), run)
+    assert reason is None
+    assert [rows[i]["state"] for i in (2, 4)] == ["short", "short"]
+
+
+def test_two_reps_of_three_cut_at_the_same_point_are_two_reps_cut():
+    run = intervals(reps=3)
+    run[1]["totalDistance"], run[3]["totalDistance"] = 600.0, 603.0
+    reason, rows = joined(session(reps=3), run)
+    assert reason is None
+    assert [rows[i]["state"] for i in (1, 3, 5)] == ["short", "short", "done"]
 
 
 def test_a_ride_without_distances_is_not_judged_on_pace():
@@ -316,24 +361,71 @@ def test_absurd_numbers_do_not_break_it():
     assert joined(long, records(("0.0.0", 1000.0, 300.0)))[1][0]["state"] == "short"
 
 
-# ── a session edited after its run ──
+# ── a session that was edited ──
+
+FASTER = session(alert=pace_alert("4:40", "4:50"))
+HOUR = timedelta(hours=1)
 
 
-def test_an_edit_after_the_run_is_noted_once_steps_change():
+def run_at(composition, at) -> str | None:
+    return joined(composition, intervals(), started_at=at)[0]
+
+
+def test_an_edit_that_leaves_the_steps_alone_is_not_noted():
     old = session()
     moved = {**copy.deepcopy(old), "displayName": "Moved", "scheduledDate": "2026-09-03T06:30:00Z"}
-    assert LATE_EDIT_KEY not in with_late_edit_noted(old, moved, [RUN])
-    faster = session(alert=pace_alert("4:40", "4:50"))
-    assert LATE_EDIT_KEY not in with_late_edit_noted(old, faster, [])
+    assert with_edit_noted(old, moved, since=START, until=None) == moved
 
-    noted = with_late_edit_noted(old, faster, [RUN])
-    assert noted[LATE_EDIT_KEY] == [RUN]
-    assert joined(noted, intervals())[0] == CHANGED
-    # It is about that run only: a later one ran the session as it is now.
-    assert join(noted, intervals(), workout_id=str(uuid.uuid4()))[0] is None
-    # The note outlives another edit, and one that was sent does not count.
-    assert with_late_edit_noted(noted, session(reps=4), [])[LATE_EDIT_KEY] == [RUN]
-    assert LATE_EDIT_KEY not in with_late_edit_noted(old, noted, [])
+
+def test_an_edit_through_the_phone_counts_once_the_phone_had_it():
+    queued, taken = START, START + 2 * HOUR
+    stored = with_edit_noted(session(), FASTER, since=queued, until=taken)
+    assert run_at(stored, queued - HOUR) == CHANGED  # the version before
+    assert run_at(stored, queued + HOUR) == CHANGED  # one or the other
+    assert run_at(stored, taken + HOUR) is None
+
+
+def test_an_edit_the_phone_was_not_told_of_stays_open():
+    stored = with_edit_noted(session(), FASTER, since=START, until=None)
+    assert run_at(stored, START - HOUR) == CHANGED
+    assert run_at(stored, START + 100 * HOUR) == CHANGED
+    # Until the phone confirms the item, or acknowledges an edit of it, the
+    # same steps included.
+    for later in (
+        with_delivery_noted(stored, until=START + 3 * HOUR),
+        with_edit_noted(stored, FASTER, since=START + HOUR, until=START + 3 * HOUR),
+    ):
+        assert run_at(later, START + 2 * HOUR) == CHANGED
+        assert run_at(later, START + 4 * HOUR) is None
+
+
+def test_an_edit_that_is_taken_back_leaves_nothing_behind():
+    never_sent = with_edit_noted(session(), FASTER, since=START, until=None)
+    assert with_edit_noted(never_sent, session(), since=START + HOUR, until=None) == session()
+
+    sent = with_edit_noted(session(), FASTER, since=START, until=START + HOUR)
+    back = with_edit_noted(sent, session(), since=START + 5 * HOUR, until=START + 6 * HOUR)
+    assert run_at(back, START - HOUR) is None  # ran these very steps
+    assert run_at(back, START + 3 * HOUR) == CHANGED  # ran the faster ones
+    assert run_at(back, START + 7 * HOUR) is None
+
+
+def test_what_the_caller_says_about_earlier_versions_does_not_count():
+    noted = with_edit_noted(session(), FASTER, since=START, until=None)
+    assert with_edit_noted(FASTER, noted, since=START, until=None) == FASTER
+    assert without_history(noted) == FASTER
+    assert without_history(None) is None
+
+
+def test_the_history_is_bounded_and_forgets_on_the_safe_side():
+    stored = session()
+    for n in range(60):
+        at = START + n * HOUR
+        stored = with_edit_noted(stored, session(meters=400 + n), since=at, until=at)
+    stored = with_edit_noted(stored, session(), since=START + 60 * HOUR, until=START + 60 * HOUR)
+    assert len(stored[HISTORY_KEY]) == 20
+    assert run_at(stored, START - HOUR) == CHANGED
+    assert run_at(stored, START + 61 * HOUR) is None
 
 
 # ── the route ──
@@ -345,12 +437,12 @@ def queue(client, composition, title="6 x 800 m") -> str:
     return r.json()["id"]
 
 
-def upload(client, session_id=None, activities=None) -> str:
+def upload(client, session_id=None, activities=None, start=START) -> str:
     body = {
         "id": str(uuid.uuid4()),
         "activityType": "running",
-        "startDate": START.isoformat(),
-        "endDate": (START + timedelta(minutes=50)).isoformat(),
+        "startDate": start.isoformat(),
+        "endDate": (start + timedelta(minutes=50)).isoformat(),
         "duration": 3000,
         "totalDistance": 9700,
         "route": [{"latitude": 1.0, "longitude": 1.0}],
@@ -386,7 +478,7 @@ def test_the_route_joins_a_run_to_its_session(client_a, client_b, engine):
     assert (answer["matched"], answer["reason"]) == (True, None)
     assert (answer["session_id"], answer["session_name"]) == (session_id, "6 x 800 m")
     assert len(answer["steps"]) == 14
-    assert answer["steps"][1]["target"]["pace_slow"] == 310
+    assert answer["steps"][1]["target"]["pace_slow"] == 309.6
     assert answer["steps"][1]["started_at"].startswith("2026-09-02T06:45:00")
     # One key of the samples column, never the column.
     (read,) = [s for s in seen if "workout.data" in s]
@@ -407,26 +499,79 @@ def test_the_route_says_why_a_run_is_not_joined(client_a):
     assert steps_of(client_a, run)["reason"] == "session_gone"
 
 
-@pytest.mark.parametrize("through", ["queue", "action"])
-def test_a_target_changed_after_the_run_unmatches_it(client_a, through):
-    """The steps are the same, so nothing in the records gives this away."""
+def acknowledged_edit(client, session_id, composition) -> None:
+    body = {"workoutId": session_id, "action": "edit", "composition": composition}
+    r = client.post("/api/workouts/actions", json=body)
+    assert r.status_code == 201, r.text
+    assert client.delete(f"/api/workouts/actions/{r.json()['id']}").status_code == 200
+
+
+def patched(client, session_id, composition) -> None:
+    r = client.patch(f"/api/queue/{session_id}", json={"workoutData": composition})
+    assert r.status_code == 200, r.text
+
+
+@pytest.mark.parametrize("change", [patched, acknowledged_edit])
+@pytest.mark.parametrize("uploaded_first", [True, False])
+def test_a_target_changed_after_the_run_unmatches_it(client_a, change, uploaded_first):
+    """The steps are the same, so nothing in the records gives this away. On
+    a cold start the app acknowledges edits before it uploads the run."""
     session_id = queue(client_a, session())
-    run = upload(client_a, session_id, intervals())
-    faster = session(alert=pace_alert("4:40", "4:50"))
-    if through == "queue":
-        r = client_a.patch(f"/api/queue/{session_id}", json={"workoutData": faster})
-        assert r.status_code == 200, r.text
-    else:
-        body = {"workoutId": session_id, "action": "edit", "composition": faster}
-        r = client_a.post("/api/workouts/actions", json=body)
-        assert r.status_code == 201, r.text
-        assert client_a.delete(f"/api/workouts/actions/{r.json()['id']}").status_code == 200
+    assert client_a.patch(f"/api/workouts/queue/{session_id}").status_code == 204
+    started = datetime.now(timezone.utc) - 3 * HOUR
+    run = upload(client_a, session_id, intervals(), started) if uploaded_first else None
+    change(client_a, session_id, FASTER)
+    run = run or upload(client_a, session_id, intervals(), started)
     answer = steps_of(client_a, run)
     assert (answer["matched"], answer["reason"]) == (False, "session_changed")
 
+    change(client_a, session_id, session())
+    assert steps_of(client_a, run)["matched"] is True
 
-def test_an_edit_before_the_run_leaves_no_note(client_a):
-    session_id = queue(client_a, session(reps=4))
+
+def test_an_edit_counts_for_the_runs_after_it_once_the_watch_can_have_it(client_a):
+    later = datetime.now(timezone.utc) + HOUR
+    # Fetched after the edit.
+    fetched = queue(client_a, session(reps=4))
+    patched(client_a, fetched, session())
+    assert client_a.patch(f"/api/workouts/queue/{fetched}").status_code == 204
+    assert steps_of(client_a, upload(client_a, fetched, intervals(), later))["matched"] is True
+    # Edited on the server while the watch had it, which the watch never hears.
+    on_watch = queue(client_a, session())
+    assert client_a.delete(f"/api/workouts/queue/{on_watch}").status_code == 204
+    patched(client_a, on_watch, FASTER)
+    run = upload(client_a, on_watch, intervals(seconds=228.0), later)
+    assert steps_of(client_a, run)["reason"] == "session_changed"
+    # And then sent to it.
+    acknowledged_edit(client_a, on_watch, FASTER)
+    assert steps_of(client_a, run)["matched"] is True
+
+
+def test_the_history_stays_on_the_server(client_a, session_factory):
+    def stored(session_id):
+        with session_factory() as db:
+            return db.get(WorkoutQueue, uuid.UUID(session_id)).workout_data
+
+    copied = with_edit_noted(session(), FASTER, since=START, until=None)
+    session_id = queue(client_a, copied)
+    assert stored(session_id) == FASTER
     r = client_a.patch(f"/api/queue/{session_id}", json={"workoutData": session()})
-    assert r.json()["workout_data"] == session()
-    assert steps_of(client_a, upload(client_a, session_id, intervals()))["matched"] is True
+    assert HISTORY_KEY in stored(session_id)
+    run = upload(client_a, session_id)
+    for answer in (
+        r,
+        client_a.get("/api/queue"),
+        client_a.get("/api/workouts/queue"),
+        client_a.get(f"/api/workouts/{run}/context"),
+    ):
+        assert answer.status_code == 200
+        assert "6 x 800 m" in answer.text and HISTORY_KEY not in answer.text
+
+
+def test_a_run_is_judged_in_the_athletes_units(client_a):
+    alert = {"type": "speed", "min": 1609.344 / 500, "max": 1609.344 / 480}
+    session_id = queue(client_a, session(reps=1, alert=alert))
+    run = upload(client_a, session_id, intervals(reps=1, meters=804.672, seconds=239.5))  # 7:59 per mile
+    assert steps_of(client_a, run)["steps"][1]["in_target"] is True
+    assert client_a.put("/api/me/units", json={"units": "imperial"}).status_code == 200
+    assert steps_of(client_a, run)["steps"][1]["off_target"] == "faster"

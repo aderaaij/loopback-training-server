@@ -9,7 +9,6 @@ from app.database import DbSession
 from app.models.plan import Plan
 from app.models.queue import WorkoutQueue
 from app.models.shoe import Shoe
-from app.routes.steps import composition_to_store
 from app.schemas.queue import (
     QueueBatchCreatedResponse,
     QueueItemCreate,
@@ -20,6 +19,7 @@ from app.schemas.queue import (
     SessionShoeRead,
     SessionShoeUpdate,
 )
+from app.step_results import WATCH_LAG, with_delivery_noted, with_edit_noted, without_history
 from app.tenancy import get_owned
 from app.validation_service import owned_plan_or_none, run_validation
 
@@ -109,7 +109,7 @@ def create_queue_item(payload: QueueItemCreate, db: DbSession, user: CurrentUser
         activity_type=payload.activity_type,
         title=payload.title,
         description=payload.description,
-        workout_data=payload.workout_data,
+        workout_data=without_history(payload.workout_data),
         plan_id=payload.plan_id,
         scheduled_date=payload.scheduled_date or _scheduled_date_from_data(payload.workout_data),
     )
@@ -134,7 +134,7 @@ def create_queue_items_batch(payload: list[QueueItemCreate], db: DbSession, user
             activity_type=p.activity_type,
             title=p.title,
             description=p.description,
-            workout_data=p.workout_data,
+            workout_data=without_history(p.workout_data),
             plan_id=p.plan_id,
             scheduled_date=p.scheduled_date or _scheduled_date_from_data(p.workout_data),
         )
@@ -164,7 +164,10 @@ def update_queue_item(item_id: uuid.UUID, payload: QueueItemUpdate, db: DbSessio
     if payload.description is not None:
         item.description = payload.description
     if payload.workout_data is not None:
-        item.workout_data = composition_to_store(db, item, payload.workout_data)
+        # Not on the watch by this alone: see step_results.py.
+        item.workout_data = with_edit_noted(
+            item.workout_data, payload.workout_data, since=datetime.now(timezone.utc), until=None
+        )
         item.scheduled_date = _scheduled_date_from_data(payload.workout_data)
     if payload.scheduled_date is not None:
         item.scheduled_date = payload.scheduled_date
@@ -210,7 +213,7 @@ def _as_composition(item: WorkoutQueue) -> dict:
     """An item's workout_data with the queue item's id injected, so the app
     can decode it as a QueuedWorkoutComposition, and the pair of shoes
     planned on it (`plannedShoeId`, null when none is)."""
-    composition = dict(item.workout_data or {})
+    composition = dict(without_history(item.workout_data) or {})
     # Use the queue item's ID so the app can DELETE /api/workouts/queue/{id}
     composition["id"] = str(item.id)
     # Held in a column, never in workout_data: whatever a stored composition
@@ -262,12 +265,20 @@ def app_get_scheduled(
     return [_as_composition(item) for item in db.scalars(q).all()]
 
 
+def _confirm_synced(item: WorkoutQueue) -> None:
+    now = datetime.now(timezone.utc)
+    if item.status == "pending":
+        # The phone fetched it as it is stored now.
+        item.workout_data = with_delivery_noted(item.workout_data, until=now + WATCH_LAG)
+    item.status = "synced"
+    item.fetched_at = item.fetched_at or now
+
+
 @workout_queue_router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 def app_mark_queue_item_synced(item_id: uuid.UUID, db: DbSession, user: CurrentUser):
     """Mark a queue item as synced to Apple Watch (previously deleted it)."""
     item = get_owned(db, WorkoutQueue, item_id, user)
-    item.status = "synced"
-    item.fetched_at = item.fetched_at or datetime.now(timezone.utc)
+    _confirm_synced(item)
     db.commit()
 
 
@@ -280,8 +291,7 @@ def app_mark_queue_item_synced_patch(item_id: uuid.UUID, db: DbSession, user: Cu
     """
     item = get_owned(db, WorkoutQueue, item_id, user)
     if item.status in ("pending", "fetched"):
-        item.status = "synced"
-        item.fetched_at = item.fetched_at or datetime.now(timezone.utc)
+        _confirm_synced(item)
         db.commit()
 
 

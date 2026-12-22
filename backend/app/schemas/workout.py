@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from app.local_day import zone
+from app.schemas.queue import StoredComposition
 
 
 _KNOWN_FIELDS = {
@@ -296,7 +297,7 @@ class WorkoutContextQueueItem(BaseModel):
     # The pair that was picked for the session ahead of the run, if any. The
     # pair the workout was done in is the workout's own shoe_id.
     planned_shoe_id: uuid.UUID | None = None
-    workout_data: dict | None
+    workout_data: StoredComposition
     completed_at: datetime | None
 
 

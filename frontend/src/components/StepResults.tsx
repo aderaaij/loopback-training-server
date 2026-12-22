@@ -2,7 +2,16 @@ import { fmtDuration, fmtPace, paceUnit } from '../lib/format'
 import { t } from '../lib/language'
 import type { WorkoutSteps } from '../lib/types'
 import type { Units } from '../lib/units'
-import { heartRateTarget, paceTarget, stepDistance, stepGoal, stepName, stepResult, unmatchedNote } from '../lib/workoutSteps'
+import {
+  heartRateTarget,
+  paceTarget,
+  readingNotes,
+  stepDistance,
+  stepGoal,
+  stepName,
+  stepResult,
+  unmatchedNote,
+} from '../lib/workoutSteps'
 import '../styles/steps.css'
 import { SectionLabel } from './ui'
 
@@ -13,7 +22,7 @@ import { SectionLabel } from './ui'
  */
 export function StepResults({ data, units }: { data: WorkoutSteps; units: Units }) {
   const note = data.matched ? null : unmatchedNote(data.reason)
-  const judged = data.steps.some((s) => s.in_target != null)
+  const foot = note ?? readingNotes(data.steps).join(' ')
   return (
     <div className="chart-card st-card">
       <div className="chart-head">
@@ -58,14 +67,7 @@ export function StepResults({ data, units }: { data: WorkoutSteps; units: Units 
           )
         })}
       </div>
-      {(note || judged) && (
-        <div className="st-foot">
-          {note ??
-            t(
-              'Under each step and its pace is what was planned. Pace over a short rep comes from GPS and can be several seconds off, so look at the reps together.',
-            )}
-        </div>
-      )}
+      {foot && <div className="st-foot">{foot}</div>}
     </div>
   )
 }

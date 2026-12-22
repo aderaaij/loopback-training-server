@@ -30,45 +30,74 @@ Unmatched instead of guessed
       - they are the session's first steps, in order, with none missing;
       - none ran past its goal, because the watch moves on when a goal is
         reached;
-      - a repeated step did not stop at one and the same shorter length every
-        time, which is what a goal that was raised later looks like. A step
-        the athlete cut short by hand differs from repeat to repeat.
-    An edit made to a session that already has its run is also noted when it
-    is made (`with_late_edit_noted`), which is the only way to know about one
-    that changed nothing but a target.
-    What remains is a session changed on the server while an older version of
-    it was on the watch, with the same steps and other targets. Nothing in the
-    records gives that away.
+      - every repeat of a rep did not stop at one and the same shorter length,
+        which is what a goal that was raised later looks like. Rests are left
+        out of that: people do cut them all at the minute.
+    An edit that changes nothing but a target leaves no trace in the records,
+    so each edit is noted in the composition (next).
+
+Which version the watch had
+    A stored composition that was edited says so under `stepsHistory`: per
+    earlier version a fingerprint of its steps, `since` (the first moment the
+    watch could have had the next one) and `until` (the last moment it could
+    still have had this one, null while that is unknown). A run is held
+    against the stored session only when, at its start, no other version was
+    possible. The moments:
+      - An edit sent as an action is on the watch somewhere between the action
+        being queued and the phone acknowledging it, plus WATCH_LAG for the
+        phone to pass it on. The time of the acknowledgement alone would not
+        do: it can come after the run, before the run's upload.
+      - An edit of the queue item itself reaches the phone only with an item
+        it has yet to fetch. So it stays open until the phone confirms that
+        item, or acknowledges an edit; for a session already on the watch that
+        may be never, and its runs then stay unmatched.
+    No answer of the API carries the key (`without_history`). A session
+    edited back to what the watch had matches again. What is not
+    seen: an acknowledgement that got lost while the edit was applied, until
+    the phone sends it again, and an edit in the seconds between the phone
+    fetching a session and confirming it. Edits from before this was noted
+    left nothing.
 
 What is judged
     One step against its own target, never the run: whether the run as a whole
     matched its session is the phone's to say (`plan_deviation`). Paces are
-    held against the target in whole seconds per km, as they are shown, so
-    nothing reads "5:10 for 4:55 to 5:10, too slow". A zone, cadence or power
-    target gets no verdict: the records carry no such average, and the server
-    does not know the athlete's zones.
+    held against the target in whole seconds per km or per mile, whichever the
+    athlete reads, so nothing reads "5:10 for 4:55 to 5:10, too slow". A heart
+    rate target is judged only on a step of five minutes or more: heart rate
+    trails the effort, and the average over a short rep is low whatever the
+    athlete did (and over a short rest high). A zone, cadence or power target
+    gets no verdict: the records carry no such average, and the server does
+    not know the athlete's zones.
 """
 
+import hashlib
 import math
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 STEP_KEY = "WOIntervalStepKeyPath"
-# In a stored composition: the workouts that ran an earlier version of it.
-LATE_EDIT_KEY = "stepsChangedAfterRuns"
+# In a stored composition: the versions of its steps before this one.
+HISTORY_KEY = "stepsHistory"
+# How long after the phone took an edit the watch may still have the old one.
+WATCH_LAG = timedelta(minutes=5)
+_MAX_HISTORY = 20
 
 METERS_PER_MILE = 1609.344
 # The phone's own lines (PlanComparison.swift): a step is finished from here,
 # and worth holding against its target from here.
 DONE_FROM = 0.98
 JUDGED_FROM = 0.5
+# The shortest step, in seconds, whose average heart rate says something.
+HEART_RATE_FROM = 300.0
 # How far past its goal a finished step may be recorded: a share, plus so many
 # meters or seconds.
 _OVER_SHARE = 0.05
 _OVER_SLACK = {"distance": 30.0, "time": 5.0}
-# Repeats that stopped this close together stopped at a goal, not by hand.
+# Reps that all stopped this close together, so many of them at least,
+# stopped at a goal and not by hand.
+_SAME_FROM = 3
 _SAME_LENGTH = {"distance": 15.0, "time": 2.0}
 # Far beyond any real session. A composition is free-form JSON, and a repeat
 # count in the millions must not be counted out.
@@ -173,8 +202,8 @@ def _target(step: dict) -> dict | None:
         "type": kind,
         "min": round(low, 3),
         "max": round(high, 3),
-        "pace_fast": round(1000 / high) if high > 0.01 else None,
-        "pace_slow": round(1000 / low) if low > 0.01 else None,
+        "pace_fast": round(1000 / high, 1) if high > 0.01 else None,
+        "pace_slow": round(1000 / low, 1) if low > 0.01 else None,
     }
 
 
@@ -355,8 +384,8 @@ def _agreement(steps: list[PlannedStep], pieces: list[_Piece], records: list[Rec
     if len(records) > len(pieces) or any(p.key != r.key for p, r in zip(pieces, records)):
         return None
     finished = 0
-    # What each step of a block came to in its repeats, for all but the last
-    # record: the run may have ended anywhere in that one.
+    # What each rep came to in its repeats, for all but the last record: the
+    # run may have ended anywhere in that one.
     ended: dict[tuple, list[tuple[float, bool]]] = defaultdict(list)
     for n, (piece, record) in enumerate(zip(pieces, records)):
         amount = _amount(piece.goal_type, record)
@@ -370,20 +399,27 @@ def _agreement(steps: list[PlannedStep], pieces: list[_Piece], records: list[Rec
         done = amount >= goal * DONE_FROM
         finished += done
         step = steps[piece.source]
-        ended[(step.block, piece.key.split(".")[-1], piece.goal_type)].append((amount, done))
+        if step.role == "work":
+            ended[(step.block, piece.key.split(".")[-1], piece.goal_type)].append((amount, done))
     for (_, _, goal_type), repeats in ended.items():
-        short = [amount for amount, done in repeats if not done]
-        if len(short) >= 2 and len(short) * 2 > len(repeats) and max(short) - min(short) <= _SAME_LENGTH[goal_type]:
+        amounts = [amount for amount, _ in repeats]
+        none_done = not any(done for _, done in repeats)
+        if none_done and len(amounts) >= _SAME_FROM and max(amounts) - min(amounts) <= _SAME_LENGTH[goal_type]:
             return None
     return finished
 
 
 def _pace(distance: float | None, duration: float | None) -> float | None:
-    return duration / distance * 1000 if distance and duration else None
+    return round(duration / distance * 1000, 1) if distance and duration else None
 
 
-def _verdict(step: PlannedStep, record: RecordedStep) -> tuple[bool | None, str | None]:
-    """(in_target, off_target) of one step."""
+def _shown(pace: float, miles: bool) -> int:
+    """A pace in the whole seconds it is shown in."""
+    return math.floor(pace * (METERS_PER_MILE / 1000 if miles else 1) + 0.5)
+
+
+def _verdict(step: PlannedStep, record: RecordedStep, miles: bool) -> tuple[bool | None, str | None]:
+    """(in_target, off_target) of one step, of as much of it as was run."""
     target = step.target
     if target is None:
         return None, None
@@ -394,12 +430,12 @@ def _verdict(step: PlannedStep, record: RecordedStep) -> tuple[bool | None, str 
         pace = _pace(record.distance, record.duration)
         if pace is None:
             return None, None
-        if target["pace_fast"] is not None and round(pace) < target["pace_fast"]:
+        if target["pace_fast"] is not None and _shown(pace, miles) < _shown(target["pace_fast"], miles):
             return False, "faster"
-        if target["pace_slow"] is not None and round(pace) > target["pace_slow"]:
+        if target["pace_slow"] is not None and _shown(pace, miles) > _shown(target["pace_slow"], miles):
             return False, "slower"
         return True, None
-    if target["type"] == "heartRate" and record.heart_rate is not None:
+    if target["type"] == "heartRate" and record.heart_rate is not None and (record.duration or 0) >= HEART_RATE_FROM:
         if round(record.heart_rate) < round(target["min"]):
             return False, "lower"
         if round(record.heart_rate) > round(target["max"]):
@@ -417,12 +453,14 @@ def _actual(record: RecordedStep | None) -> dict:
         "started_at": record.started_at,
         "distance": None if record.distance is None else round(record.distance, 1),
         "duration": None if record.duration is None else round(record.duration, 1),
-        "pace": None if pace is None else round(pace, 1),
+        "pace": pace,
         "average_heart_rate": None if record.heart_rate is None else round(record.heart_rate),
     }
 
 
-def _joined(steps: list[PlannedStep], pieces: list[_Piece], records: list[RecordedStep]) -> list[dict]:
+def _joined(
+    steps: list[PlannedStep], pieces: list[_Piece], records: list[RecordedStep], miles: bool
+) -> list[dict]:
     of_step: dict[int, list[RecordedStep]] = defaultdict(list)
     for piece, record in zip(pieces, records):
         of_step[piece.source].append(record)
@@ -438,7 +476,7 @@ def _joined(steps: list[PlannedStep], pieces: list[_Piece], records: list[Record
                 state = None
             else:
                 state = "done" if amount >= step.goal_value * DONE_FROM else "short"
-            in_target, off_target = _verdict(step, record)
+            in_target, off_target = _verdict(step, record, miles)
         rows.append(
             {
                 "role": step.role,
@@ -464,8 +502,9 @@ def _as_recorded(records: list[RecordedStep]) -> list[dict]:
     return [{**planned, **_actual(record)} for record in records]
 
 
-def join(composition, activities, *, workout_id: str) -> tuple[str | None, list[dict]]:
-    """(why not, rows). Without a reason the rows are the session's steps,
+def join(composition, activities, *, started_at: datetime, miles: bool = False) -> tuple[str | None, list[dict]]:
+    """(why not, rows) for the run that started then, its paces judged per
+    mile for an athlete who reads them so. Without a reason the rows are the session's steps,
     those that were not run included; with one they are the watch's records
     alone."""
     records = recorded_steps(activities)
@@ -484,7 +523,7 @@ def join(composition, activities, *, workout_id: str) -> tuple[str | None, list[
     steps = planned_steps(composition)
     if not steps:
         return NO_PLAN, alone
-    if workout_id in _late_edits(composition):
+    if not _surely_ran(composition, started_at):
         return CHANGED, alone
 
     best: int = -1
@@ -496,31 +535,90 @@ def join(composition, activities, *, workout_id: str) -> tuple[str | None, list[
             continue
         if finished > best:
             best, found = finished, []
-        rows = _joined(steps, pieces, keyed)
+        rows = _joined(steps, pieces, keyed, miles)
         if rows not in found:
             found.append(rows)
     # Two layouts that fit equally well and say different things: no telling.
     return (None, found[0]) if len(found) == 1 else (DIFFER, alone)
 
 
-# ── a session rewritten after its run ──
+# ── a session that was edited ──
 
 
-def _late_edits(composition) -> list[str]:
-    noted = composition.get(LATE_EDIT_KEY) if isinstance(composition, dict) else None
-    return [i for i in noted if isinstance(i, str)] if isinstance(noted, list) else []
+def _fingerprint(composition) -> str:
+    return hashlib.sha256(repr(planned_steps(composition)).encode()).hexdigest()[:16]
 
 
-def with_late_edit_noted(old, new: dict, run_ids: Iterable[str]) -> dict:
-    """The composition to store in place of `old`. When the steps change and
-    workouts already count for the session (`run_ids`), it says which: they
-    ran the steps as they were, and must not be held against these. What was
-    noted earlier stays, and what the caller sent under the key does not
-    count: an assistant copies a composition whole when it edits one."""
-    noted = set(_late_edits(old))
-    if planned_steps(old) != planned_steps(new):
-        noted |= set(run_ids)
-    stored = {key: value for key, value in new.items() if key != LATE_EDIT_KEY}
-    if noted:
-        stored[LATE_EDIT_KEY] = sorted(noted)
-    return stored
+def _history(composition) -> list[dict]:
+    noted = composition.get(HISTORY_KEY) if isinstance(composition, dict) else None
+    return [dict(e) for e in noted if isinstance(e, dict)] if isinstance(noted, list) else []
+
+
+def _surely_ran(composition, at: datetime) -> bool:
+    """Whether a run that started then can only have been of the steps as they
+    are stored."""
+    now = _fingerprint(composition)
+    arrived: datetime | None = None  # the first moment a version was possible
+    possible = set()
+    for earlier in _history(composition):
+        until = _instant(earlier.get("until"))
+        if (arrived is None or at >= arrived) and (until is None or at <= until):
+            possible.add(earlier.get("steps"))
+        arrived = _instant(earlier.get("since"))
+    if arrived is None or at >= arrived:
+        possible.add(now)
+    return possible == {now}
+
+
+def with_edit_noted(old, new: dict, *, since: datetime, until: datetime | None) -> dict:
+    """The composition to store in place of `old`. When the steps change it
+    says what they were, and between which moments the watch went from those to
+    these: `until` is None while nothing says that it did. What the caller
+    sent under the key does not count: an assistant copies a composition whole
+    when it edits one."""
+    history = _history(old)
+    if history and history[-1].get("until") is None:
+        # The watch never had what `old` says, or not for certain: what it had
+        # is still the version noted last.
+        last = history[-1]
+        noted = _instant(last.get("since"))
+        last["since"] = (min(noted, since) if noted else since).isoformat()
+        last["until"] = until.isoformat() if until else None
+    elif _fingerprint(old) != _fingerprint(new):
+        history.append(
+            {
+                "steps": _fingerprint(old),
+                "since": since.isoformat(),
+                "until": until.isoformat() if until else None,
+            }
+        )
+    return _with_history(new, history)
+
+
+def with_delivery_noted(composition, *, until: datetime):
+    """The composition once the phone has confirmed that it fetched it."""
+    history = _history(composition)
+    if not history or history[-1].get("until") is not None:
+        return composition
+    history[-1]["until"] = until.isoformat()
+    return _with_history(composition, history)
+
+
+def without_history(composition):
+    """The composition without the server's own bookkeeping: for every answer,
+    and for a session that starts as a copy of another."""
+    if not isinstance(composition, dict) or HISTORY_KEY not in composition:
+        return composition
+    return {key: value for key, value in composition.items() if key != HISTORY_KEY}
+
+
+def _with_history(composition: dict, history: list[dict]) -> dict:
+    now = _fingerprint(composition)
+    # Edited back to the version before: as if that edit had not been made.
+    while history and history[-1].get("steps") == now:
+        history.pop()
+    if len(history) > _MAX_HISTORY:
+        # What came before the oldest one kept is no longer known.
+        history = [{**history[-_MAX_HISTORY], "steps": None}, *history[1 - _MAX_HISTORY :]]
+    stored = without_history(composition)
+    return {**stored, HISTORY_KEY: history} if history else stored

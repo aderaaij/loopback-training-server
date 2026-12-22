@@ -91,3 +91,31 @@
     display: none;
   }
 }
+
+/* The smallest phones: five columns do not fit, so the result goes under the
+   step's name and the figures get what their digits need. */
+@media (max-width: 380px) {
+  .st-row {
+    grid-template-columns: minmax(0, 1fr) 52px 56px 34px;
+    row-gap: 2px;
+  }
+  .st-row > span {
+    grid-row: 1 / span 2;
+  }
+  .st-row > span:first-child {
+    grid-row: 1;
+  }
+  .st-row > .st-result {
+    grid-area: 2 / 1;
+    text-align: left;
+  }
+  .st-row > span:last-child:empty {
+    display: none;
+  }
+  .st-head {
+    letter-spacing: 0;
+  }
+  .st-name {
+    overflow-wrap: anywhere;
+  }
+}

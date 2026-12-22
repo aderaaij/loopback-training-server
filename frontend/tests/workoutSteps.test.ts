@@ -10,6 +10,7 @@ import {
   hasStepsToShow,
   heartRateTarget,
   paceTarget,
+  readingNotes,
   stepDistance,
   stepGoal,
   stepName,
@@ -17,7 +18,7 @@ import {
   unmatchedNote,
 } from '../src/lib/workoutSteps'
 
-const target = { type: 'speed', min: 3.226, max: 3.39, zone: null, pace_fast: 295, pace_slow: 310 }
+const target = { type: 'speed', min: 3.226, max: 3.39, zone: null, pace_fast: 295, pace_slow: 309.6 }
 const rep: WorkoutStep = {
   role: 'work',
   block: 1,
@@ -68,7 +69,9 @@ test('goals and distances are in the athlete’s units', () => {
 
 test('a target is shown where the figure it is about is', () => {
   assert.equal(paceTarget(target, 'metric'), '4:55–5:10')
-  assert.equal(paceTarget(target, 'imperial'), '7:55–8:19')
+  assert.equal(paceTarget(target, 'imperial'), '7:55–8:18')
+  // A target set in miles comes back in the same figures.
+  assert.equal(paceTarget({ ...target, pace_fast: 298.3, pace_slow: 310.7 }, 'imperial'), '8:00–8:20')
   assert.equal(heartRateTarget(target), null)
   const beats = { ...target, type: 'heartRate', min: 150, max: 165, pace_fast: null, pace_slow: null }
   assert.equal(heartRateTarget(beats), '150–165')
@@ -80,9 +83,21 @@ test('a step’s result', () => {
   assert.deepEqual(stepResult(rep), { text: 'On target', tone: 'good' })
   assert.deepEqual(stepResult({ ...rep, in_target: false, off_target: 'slower' }), { text: 'Slower', tone: 'off' })
   assert.equal(stepResult({ ...rep, state: 'not_run', in_target: null })?.text, 'Not run')
-  assert.equal(stepResult({ ...rep, state: 'short', in_target: null })?.text, 'Cut short')
+  // A rep cut short is that first, whatever its pace was until then.
+  for (const judged of [{ in_target: null }, { in_target: true }, { in_target: false, off_target: 'faster' }]) {
+    assert.deepEqual(stepResult({ ...rep, state: 'short', ...judged }), { text: 'Cut short', tone: 'quiet' })
+  }
   assert.equal(stepResult({ ...rep, in_target: null }), null)
   assert.equal(stepResult(recorded), null)
+})
+
+test('the notes are about the targets the run had', () => {
+  const beats = { ...rep, target: { ...target, type: 'heartRate' }, in_target: null }
+  assert.equal(readingNotes([rep]).length, 2)
+  assert.match(readingNotes([rep])[1], /GPS/)
+  assert.match(readingNotes([beats])[1], /5 minutes/)
+  assert.equal(readingNotes([rep, beats]).length, 3)
+  assert.deepEqual(readingNotes([{ ...rep, target: null }, { ...beats, state: 'not_run' }]), [])
 })
 
 test('a plain run has no steps worth a card', () => {
