@@ -2,6 +2,7 @@ import { Brain, Check, Copy, Desktop, DeviceMobile, Key, Plus, SignOut } from '@
 import type { Icon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { CoachCard, PhoneAppCard } from '../components/ConnectCards'
+import { DataExportCard } from '../components/DataExportCard'
 import { usePageHeader } from '../components/PageHeader'
 import { ConfirmDialog, ErrorNote, Loading, Modal, SectionLabel } from '../components/ui'
 import { useAuth } from '../lib/auth'
@@ -466,6 +467,16 @@ export function Settings() {
             <SectionLabel>{t('AI coach')}</SectionLabel>
           </div>
           <CoachCard />
+        </>
+      )}
+
+      {/* Refused for a read-only account, whose password may be public. */}
+      {isAthlete && me && !me.readOnly && (
+        <>
+          <div style={{ marginBottom: 12 }}>
+            <SectionLabel>{t('Your data')}</SectionLabel>
+          </div>
+          <DataExportCard />
         </>
       )}
 

@@ -44,6 +44,7 @@ Built with FastAPI, PostgreSQL, SQLAlchemy, and React. The MCP (Model Context Pr
 - **Plan-workout linking** — Link queued workouts to plans (`plan_id`) and recorded workouts to their planned counterpart (`plan_workout_id`) for planned-vs-actual analysis
 - **Run analysis** — When you talk a run through with your assistant, it saves what it concluded on that run: a short analysis written to you, shown on the run in the dashboard and the phone app, and handed back to the assistant in a later conversation
 - **Multi-user** — Username/password accounts with per-device API tokens (`POST /api/auth/login`); all data is scoped per user. The admin invites people with a link, and each picks their own username and password. The phone app connects by scanning a QR code in the dashboard, with nothing to type
+- **Your data is yours to take** — Every athlete can download everything stored for them from **Settings → Your data**, without asking whoever runs the server: a zip with JSON, CSV and a GPX file per route
 - **Web dashboard** — Authenticated React SPA served same-origin by the API: overview, calendar, workouts, plans, health charts, and queue for athletes; user management and system monitoring for admins
 - **Admin & monitoring** — Per-user token inspection/revoke (cut off one stolen device), sync-freshness per athlete, an auth audit trail (logins, password/token/user changes), and a system screen reporting DB size and backup freshness
 
@@ -301,6 +302,20 @@ Prefer to manage backups yourself? Set `BACKUP_ENABLED=false`, mount the directo
 30 3 * * * docker exec postgres__training-api pg_dump -U training-api training-api | gzip > /path/to/backups/training-api-$(date +\%F).sql.gz
 ```
 
+### Downloading your own data
+
+A dump is the whole server and only its host has it. An athlete takes their own history away under **Settings → Your data → Download my data**, or with a full token of their own:
+
+```bash
+curl -OJ -H "Authorization: Bearer <token>" https://<your server>/api/me/export
+```
+
+The zip holds every workout with its samples (JSON), a GPX file for each one that has a route, spreadsheets (CSV) of workouts, daily health and nutrition, and lists of everything else: plans, notes, planned sessions, shoes, setbacks and fuelling. A `README.txt` inside explains the files, the units and the time zones. It is for reading and for other programs, not a backup: nothing loads it back into a server.
+
+**The file shows where you live**: it holds your GPS routes, next to your health history, and it is not encrypted. Keep it somewhere private.
+
+Years of GPS runs make a big file (1,500 one-hour runs came to about 600 MB). It is packed while it is sent, so the size is not known beforehand, and a download that breaks off does not open: start it again.
+
 ## Releases & upgrading
 
 Releases are git tags (`vX.Y.Z`) with notes in [CHANGELOG.md](CHANGELOG.md); each one publishes multi-arch Docker images to GHCR. Three kinds of image tags exist:
@@ -396,6 +411,7 @@ All `/api` endpoints except `/api/health`, `/api/auth/login`, `/api/auth/pairing
 | `POST` | `/api/auth/invite/check` | Whether the code of an invitation link is still good, and who it is from: `{displayName, invitedBy, expiresAt}` (`{code}` in the body; unauthenticated, 10/min/IP; 404 for a code that is used, withdrawn, expired or unknown) |
 | `POST` | `/api/auth/invite/accept` | Make the account an invitation is for and sign in to it (`{code, username, password, displayName?}`; unauthenticated, 10/min/IP; answers like a login). The username is 1 to 32 lower-case letters, digits, dots, hyphens or underscores; the password at least 8 characters. 404 for a code that is no longer good, 409 for a taken username, 400 for a username or password that cannot be used; after a 409 or 400 the invitation is still good |
 | `GET` | `/api/coach/claude-desktop.mcpb` | The Claude Desktop extension for the coach, as a file (optional `serverUrl` fills in the server address; never contains a token) |
+| `GET` | `/api/me/export` | Everything stored for you, as a zip ([what is in it](#downloading-your-own-data)). Five per ten minutes for an account; 403 for a coach token and for a read-only account |
 | `GET` | `/api/me/strength-app` | The app you log strength training in: `{strengthApp, updatedAt}`, `strengthApp` being `hevy` or null (none of the listed apps). `updatedAt` null means never chosen. The coach reads it in the plan context instead (403 for a coach token) |
 | `PUT` | `/api/me/strength-app` | Choose it (`{"strengthApp": "hevy"}`) or say you use none (`{"strengthApp": null}`); anything else is a 422 |
 
@@ -724,7 +740,7 @@ need an address that works from the internet, over HTTPS on port 443.
 A token an assistant gets by signing in, and one the **Connect** dialog makes, is a **coach token**. The server accepts it for the requests the coach's tools make and answers 403 to everything else. So whoever holds one, whether that is Anthropic's or OpenAI's servers or a config file on a laptop:
 
 - **can** read your workouts, plans and notes and the health data you share with the coach, and create or change plans, watch workouts, notes, shoes, fuelling and illness or injury entries. That includes deleting a recorded workout. It can also save its analysis of a run on that run, and replace it. It has no tool for removing one, though an analysis goes with its workout when that is deleted.
-- **cannot** change your password, create or revoke tokens, change what you share with the coach, approve another assistant, or upload data as if it were your phone.
+- **cannot** change your password, create or revoke tokens, change what you share with the coach, approve another assistant, download your data as a file, or upload data as if it were your phone.
 - **cannot read what you chose not to share**, also not by calling the API directly. For a coach token the sharing setting in the app is enforced by the server on every request.
 
 It does not expire. If one leaks, or you stop using an assistant, revoke it under **Settings → Devices & tokens**, where coach tokens are marked **Coach only**.
