@@ -9,6 +9,7 @@ from app.database import DbSession
 from app.models.plan import Plan
 from app.models.queue import WorkoutQueue
 from app.models.shoe import Shoe
+from app.schemas.bounds import in_range, session_date
 from app.schemas.queue import (
     QueueBatchCreatedResponse,
     QueueItemCreate,
@@ -26,14 +27,10 @@ router = APIRouter()
 
 
 def _scheduled_date_from_data(workout_data: dict | None) -> datetime | None:
-    """Parse scheduledDate out of a workout composition, if present."""
-    raw = (workout_data or {}).get("scheduledDate")
-    if not isinstance(raw, str):
-        return None
-    try:
-        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    except ValueError:
-        return None
+    """Parse scheduledDate out of a workout composition, if present. One the
+    server could not read back (app/schemas/bounds.py) is as good as none."""
+    parsed = session_date(workout_data)
+    return parsed if parsed is not None and in_range(parsed) else None
 
 
 def queue_item_for_session_id(db, user_id: uuid.UUID, session_id: uuid.UUID) -> WorkoutQueue | None:
@@ -218,6 +215,15 @@ def _as_composition(item: WorkoutQueue) -> dict:
     return composition
 
 
+def _has_a_day(item: WorkoutQueue) -> bool:
+    """Whether the phone can be handed the session. A date off the calendar
+    was stored before it was refused, and is no day to put it on the watch.
+    The session is left out whole: the app cannot read one without a date,
+    and then reads none of the list."""
+    when = session_date(item.workout_data)
+    return when is None or in_range(when)
+
+
 @workout_queue_router.get("")
 def app_get_pending(db: DbSession, user: CurrentUser):
     """Return pending queue items as workout compositions for the iOS app.
@@ -230,7 +236,7 @@ def app_get_pending(db: DbSession, user: CurrentUser):
         .where(WorkoutQueue.user_id == user.id, WorkoutQueue.status == "pending")
         .order_by(WorkoutQueue.created_at)
     )
-    return [_as_composition(item) for item in db.scalars(q).all()]
+    return [_as_composition(item) for item in db.scalars(q).all() if _has_a_day(item)]
 
 
 @workout_queue_router.get("/scheduled")
