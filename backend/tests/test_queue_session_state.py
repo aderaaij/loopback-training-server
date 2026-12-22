@@ -113,6 +113,87 @@ def test_deleting_one_of_two_workouts_leaves_the_session_done(client_a):
     assert stored(client_a, sid)["status"] == "completed"
 
 
+def _link_and_let_go(client, sid, how):
+    """A workout counts for the session, and then no longer does."""
+    wid = workout(client)
+    link = f"/api/workouts/{wid}/plan-link"
+    assert client.put(link, json={"planWorkoutId": sid}).status_code == 200
+    assert stored(client, sid)["status"] == "completed"
+    if how == "delete":
+        assert client.delete(f"/api/workouts/{wid}").status_code == 204
+    else:
+        assert client.put(link, json={"planWorkoutId": None}).status_code == 200
+
+
+def _still_skipped(client, sid):
+    after = stored(client, sid)
+    assert (after["status"], after["completed_at"]) == ("skipped", None)
+    assert "skippedBefore" not in (after["workout_data"] or {})
+    assert client.get("/api/workouts/queue/scheduled", params={"from": "2020-01-01T00:00:00Z"}).json() == []
+
+
+@pytest.mark.parametrize("how", ["delete", "unlink"])
+def test_a_session_skipped_under_its_inner_id_stays_skipped(client_a, how):
+    inner = str(uuid.uuid4())
+    sid = session(client_a, workoutData=composition(id=inner))["id"]
+    assert check_in(client_a, inner).status_code == 201
+    _link_and_let_go(client_a, sid, how)
+    _still_skipped(client_a, sid)
+
+
+def test_a_check_in_under_the_inner_id_counts_for_a_session_done_before(client_a):
+    """Completed before the skip was filed, so only the check-in knows."""
+    inner = str(uuid.uuid4())
+    sid = session(client_a, workoutData=composition(id=inner))["id"]
+    wid = workout(client_a, planWorkoutId=sid)
+    set_status(client_a, sid, "completed")
+    check_in(client_a, inner)
+    client_a.delete(f"/api/workouts/{wid}")
+    _still_skipped(client_a, sid)
+
+
+@pytest.mark.parametrize("how", ["delete", "unlink"])
+def test_a_session_the_coach_removed_stays_off_the_watch(client_a, how):
+    """An acknowledged delete leaves no check-in to go by."""
+    sid = session(client_a)["id"]
+    client_a.patch(f"/api/workouts/queue/{sid}")
+    action = client_a.post("/api/workouts/actions", json={"workoutId": sid, "action": "delete"}).json()
+    assert client_a.delete(f"/api/workouts/actions/{action['id']}").status_code == 200
+    _link_and_let_go(client_a, sid, how)
+    _still_skipped(client_a, sid)
+    # Nor after an uploaded match, which completes it by its status.
+    wid = workout(client_a, planWorkoutId=sid)
+    set_status(client_a, sid, "completed")
+    client_a.delete(f"/api/workouts/{wid}")
+    _still_skipped(client_a, sid)
+
+
+@pytest.mark.parametrize("how", ["patch", "edit"])
+def test_a_new_composition_does_not_forget_the_skip(client_a, how):
+    sid = session(client_a)["id"]
+    client_a.patch(f"/api/workouts/queue/{sid}")
+    set_status(client_a, sid, "skipped")
+    wid = workout(client_a, planWorkoutId=sid)
+    set_status(client_a, sid, "completed")
+    if how == "patch":
+        assert client_a.patch(f"/api/queue/{sid}", json={"workoutData": composition()}).status_code == 200
+    else:
+        body = {"workoutId": sid, "action": "edit", "composition": composition()}
+        action = client_a.post("/api/workouts/actions", json=body).json()
+        client_a.delete(f"/api/workouts/actions/{action['id']}")
+    client_a.delete(f"/api/workouts/{wid}")
+    _still_skipped(client_a, sid)
+
+
+def test_a_session_copied_from_a_skipped_one_is_not_skipped(client_a):
+    """The coach can write back any composition it has read."""
+    sid = session(client_a, workoutData=composition(skippedBefore=True))["id"]
+    wid = workout(client_a, planWorkoutId=sid)
+    set_status(client_a, sid, "completed")
+    client_a.delete(f"/api/workouts/{wid}")
+    assert stored(client_a, sid)["status"] == "synced"
+
+
 # --- the date ----------------------------------------------------------------
 
 
@@ -210,6 +291,14 @@ def test_an_edit_with_a_long_name_can_be_acknowledged(client_a):
     ).json()
     assert client_a.delete(f"/api/workouts/actions/{action['id']}").status_code == 200
     assert stored(client_a, sid)["title"] == name[:255]
+
+    # And the cut title goes on following the edits.
+    action = client_a.post(
+        "/api/workouts/actions",
+        json={"workoutId": sid, "action": "edit", "composition": composition(displayName="Short run")},
+    ).json()
+    client_a.delete(f"/api/workouts/actions/{action['id']}")
+    assert stored(client_a, sid)["title"] == "Short run"
 
 
 def test_sessions_are_queued_when_the_schedule_check_fails(client_a, monkeypatch):

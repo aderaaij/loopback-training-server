@@ -84,6 +84,39 @@ def _schedule_check(db, user, plan_id: uuid.UUID | None) -> list[ValidationWarni
         return []
 
 
+# In a session's composition while a workout counts for a session that had been
+# skipped. The status alone forgets that, and a session the coach took off the
+# watch has no check-in to say so either.
+_SKIPPED_BEFORE = "skippedBefore"
+
+
+def was_skipped(item: WorkoutQueue) -> bool:
+    return bool((item.workout_data or {}).get(_SKIPPED_BEFORE))
+
+
+def set_status(item: WorkoutQueue, status: str) -> None:
+    """Every change to or from completed goes through here, so a skipped
+    session that a workout counted for can go back to being skipped."""
+    if status != "completed" or item.status != "completed":
+        _mark_skipped(item, status == "completed" and item.status == "skipped")
+    item.status = status
+
+
+def set_composition(item: WorkoutQueue, workout_data: dict) -> None:
+    """A new composition for a session, which says nothing about whether it
+    had been skipped, whatever it was copied from."""
+    skipped = was_skipped(item)
+    item.workout_data = workout_data
+    _mark_skipped(item, skipped)
+
+
+def _mark_skipped(item: WorkoutQueue, skipped: bool) -> None:
+    if skipped:
+        item.workout_data = {**(item.workout_data or {}), _SKIPPED_BEFORE: True}
+    elif was_skipped(item):
+        item.workout_data = {k: v for k, v in item.workout_data.items() if k != _SKIPPED_BEFORE} or None
+
+
 def queue_item_for_session_id(db, user_id: uuid.UUID, session_id: uuid.UUID) -> WorkoutQueue | None:
     """The queue item a session id from the phone stands for.
 
@@ -199,7 +232,7 @@ def update_queue_item(item_id: uuid.UUID, payload: QueueItemUpdate, db: DbSessio
     if payload.description is not None:
         item.description = payload.description
     if payload.workout_data is not None:
-        item.workout_data = payload.workout_data
+        set_composition(item, payload.workout_data)
         item.scheduled_date = _scheduled_date_from_data(payload.workout_data)
     if payload.scheduled_date is not None:
         item.scheduled_date = payload.scheduled_date
@@ -218,7 +251,7 @@ def update_queue_status(item_id: uuid.UUID, payload: QueueStatusUpdate, db: DbSe
     item = get_owned(db, WorkoutQueue, item_id, user)
 
     now = datetime.now(timezone.utc)
-    item.status = payload.status
+    set_status(item, payload.status)
 
     if payload.status == "fetched" and item.fetched_at is None:
         item.fetched_at = now

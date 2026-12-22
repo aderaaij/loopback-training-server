@@ -18,7 +18,7 @@ from app.models.plan import Plan
 from app.models.queue import WorkoutQueue
 from app.models.shoe import Shoe
 from app.models.workout import Workout, WorkoutAnalysis
-from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id
+from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id, set_status, was_skipped
 from app.routes.schedule import STRENGTH_ACTIVITY, build_calendar
 from app.schemas.sleep import parse_timezone
 from app.schemas.training_load import TrainingLoadRead
@@ -817,15 +817,24 @@ def _reopen_if_unfulfilled(db: DbSession, user, item_id: uuid.UUID) -> None:
     ).first()
     if still_fulfilled is not None:
         return
-    skipped = db.scalars(
+    # The check-in is under the id the watch had the session under, which for
+    # one edited before 0.1.37 is the one inside its composition.
+    ids = {item.id}
+    try:
+        inner = uuid.UUID(str((item.workout_data or {}).get("id")))
+    except ValueError:
+        inner = None
+    if inner is not None and queue_item_for_session_id(db, user.id, inner) is item:
+        ids.add(inner)
+    skipped = was_skipped(item) or db.scalars(
         select(WorkoutFeedback.id).where(
             WorkoutFeedback.user_id == user.id,
-            WorkoutFeedback.workout_id == item_id,
+            WorkoutFeedback.workout_id.in_(ids),
             WorkoutFeedback.action == "skip",
             WorkoutFeedback.dismissed.is_(False),
         )
     ).first()
-    item.status = "skipped" if skipped is not None else "synced"
+    set_status(item, "skipped" if skipped else "synced")
     item.completed_at = None
 
 
@@ -860,7 +869,7 @@ def set_workout_plan_link(workout_id: uuid.UUID, body: WorkoutPlanLinkUpdate, db
             other.plan_workout_id = None
             other.plan_link_manual = True
             other.plan_deviation = None
-        item.status = "completed"
+        set_status(item, "completed")
         item.completed_at = workout.end_date
 
     workout.plan_workout_id = item.id if item is not None else None

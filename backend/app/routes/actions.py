@@ -9,7 +9,7 @@ from app.database import DbSession
 from app.models.action import WorkoutAction
 from app.models.inventory import WorkoutInventory
 from app.models.queue import WorkoutQueue
-from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id
+from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id, set_composition
 from app.schemas.action import ActionCreate, ActionRead
 from app.tenancy import get_owned
 
@@ -122,11 +122,13 @@ def acknowledge_action(action_id: uuid.UUID, db: DbSession, user: CurrentUser):
             # question, not a guess.
             old_name = (item.workout_data or {}).get("displayName")
             new_name = action.composition.get("displayName")
-            if isinstance(new_name, str) and new_name and item.title == old_name:
-                # Cut to the column: an edit that cannot be acknowledged is
-                # applied on the watch again at every sync.
+            # Both cut to the column: an edit that cannot be acknowledged is
+            # applied on the watch again at every sync, and a title that was
+            # cut is still tracking the name it was cut from.
+            tracking = item.title == (old_name[:255] if isinstance(old_name, str) else old_name)
+            if isinstance(new_name, str) and new_name and tracking:
                 item.title = new_name[:255]
-            item.workout_data = action.composition
+            set_composition(item, action.composition)
             item.scheduled_date = _scheduled_date_from_data(action.composition) or item.scheduled_date
         elif action.action == "delete" and item.status != "completed":
             # Removed from the watch: retire the item like a skipped session
