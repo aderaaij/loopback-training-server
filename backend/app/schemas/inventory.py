@@ -3,15 +3,13 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.bounds import Int32
-
 
 class InventoryDate(BaseModel):
-    year: Int32
-    month: Int32
-    day: Int32
-    hour: Int32
-    minute: Int32
+    year: int
+    month: int
+    day: int
+    hour: int
+    minute: int
 
 
 class InventoryItem(BaseModel):

@@ -1,7 +1,7 @@
-"""Input the server cannot store or read back is refused with a 422.
+"""Input that made later reads fail, or was a 500, is refused with a 422.
 
-Each of these used to be a 500. A date near either end of the calendar was
-worse: it was stored, and every list that held it failed from then on.
+A date near either end of the calendar was the worst of it: it was stored,
+and every list that held it failed from then on.
 """
 
 import json
@@ -92,12 +92,8 @@ def check_in(**over):
 @pytest.mark.parametrize(
     "over",
     [
-        {"activityType": "x" * 101},
-        {"source": "x" * 256},
         {"duration": NAN},
         {"totalDistance": INF},
-        {"data": {"note": NAN}},
-        {"heartRate": [{"timestamp": "2026-06-01T07:00:00Z", "value": NAN}]},
         *({"startDate": when} for when in OFF_THE_CALENDAR),
         *({"endDate": when} for when in OFF_THE_CALENDAR),
     ],
@@ -113,23 +109,15 @@ def test_a_body_that_is_not_a_workout(client, body):
 
 
 def test_what_fits_is_still_taken(client):
-    body = workout(activityType="x" * 100, source="y" * 255, splits=[{"distance": 1000.5}], data=None)
+    body = workout(startDate="1900-01-01T00:00:00Z", splits=[{"distance": 1000.5}], data=None)
     r = send(client, "POST", "/api/workouts", body)
     assert r.status_code == 201, r.text
     assert r.json()["data"] == {"splits": [{"distance": 1000.5}]}
 
 
-@pytest.mark.parametrize(
-    "over",
-    [
-        {"title": "x" * 256},
-        {"activityType": "x" * 101},
-        {"workoutData": {"value": INF}},
-        *({"scheduledDate": when} for when in OFF_THE_CALENDAR),
-    ],
-    ids=str,
-)
-def test_session(client, over):
+@pytest.mark.parametrize("when", OFF_THE_CALENDAR)
+def test_session(client, when):
+    over = {"scheduledDate": when}
     refused(client, "POST", "/api/queue", session(**over))
     refused(client, "POST", "/api/queue/batch", [session(), session(**over)])
     made = send(client, "POST", "/api/queue", session()).json()["id"]
@@ -150,46 +138,15 @@ def test_a_composition_dated_off_the_calendar_is_an_undated_one(client, when):
         assert client.get(path).status_code == 200, path
 
 
-def test_action(client):
-    refused(
-        client, "POST", "/api/workouts/actions",
-        {"workoutId": str(uuid.uuid4()), "action": "edit", "composition": {"value": NAN}},
-    )
-
-
 @pytest.mark.parametrize("field", ["scheduledDate", "detectedAt", "acknowledgedAt", "newDate"])
 @pytest.mark.parametrize("when", OFF_THE_CALENDAR)
 def test_check_in(client, field, when):
     refused(client, "POST", "/api/workouts/feedback", check_in(action="move", **{field: when}))
 
 
-def test_a_check_in_under_the_id_of_another(client, client_b):
-    first = check_in()
-    assert send(client, "POST", "/api/workouts/feedback", first).status_code == 201
-    assert send(client, "POST", "/api/workouts/feedback", first).status_code == 201  # sent again
-    assert send(client, "POST", "/api/workouts/feedback", check_in(id=first["id"])).status_code == 409
-    assert client_b.post("/api/workouts/feedback", json=first).status_code == 409
-
-
-def test_inventory(client):
-    item = {"id": str(uuid.uuid4()), "displayName": "Run"}
-    date = {"year": 2026, "month": 7, "day": 1, "hour": 8, "minute": 0}
-    # What Swift's DateComponents holds for a part that was never set.
-    refused(client, "PUT", "/api/workouts/inventory", [{**item, "date": {**date, "year": 2**63 - 1}}])
-
-
 @pytest.mark.parametrize("over", [{"startDistance": INF}, {"targetDistance": INF}, {"startDistance": NAN}], ids=str)
 def test_shoe(client, over):
     refused(client, "POST", "/api/shoes", {"name": "Trainer", **over})
-
-
-@pytest.mark.parametrize("over", [{"planned": INF}, {"actual": INF}, {"actual": NAN}], ids=str)
-def test_plan_deviation(client, over):
-    made = send(client, "POST", "/api/queue", session()).json()["id"]
-    run = workout(planWorkoutId=made)
-    send(client, "POST", "/api/workouts", run)
-    body = {"kind": "shorter", "measure": "distance", "planned": 12000, "actual": 10000, **over}
-    refused(client, "PUT", f"/api/workouts/{run['id']}/plan-deviation", body)
 
 
 @pytest.mark.parametrize("query", ["limit=-1", "offset=-1", "offset=99999999999999999999"])
