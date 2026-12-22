@@ -282,7 +282,7 @@ export function Calendar() {
                     <div className={`row-title${status === 'skipped' ? ' cal-skipped' : ''}`}>{e.title}</div>
                     <div className="row-meta">
                       {e.kind === 'strength'
-                        ? [e.planName, e.routineId ? t('Hevy routine') : null].filter(Boolean).join(' · ') || t('strength')
+                        ? [e.planName, e.routineId ? t('routine') : null].filter(Boolean).join(' · ') || t('strength')
                         : e.planName || t('watch queue')}
                     </div>
                   </div>

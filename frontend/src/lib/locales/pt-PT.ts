@@ -375,7 +375,7 @@ export const ptPT: Catalog = {
     'This week': 'Esta semana',
     Rest: 'Descanso',
     'recovery day': 'dia de recuperação',
-    'Hevy routine': 'rotina do Hevy',
+    routine: 'rotina',
     strength: 'força',
     'watch queue': 'fila do relógio',
 
@@ -518,6 +518,7 @@ export const ptPT: Catalog = {
       'O treinador deixa de a ver em qualquer conversa futura.',
 
     // screens/Health.tsx
+    '{n}d': '{n} d',
     '30d': '30 d',
     '90d': '90 d',
     '1y': '1 ano',
@@ -532,6 +533,7 @@ export const ptPT: Catalog = {
     Core: 'Essencial',
     REM: 'REM',
     'No stage breakdown recorded.': 'Sem registo das fases do sono.',
+    'Nothing recorded.': 'Sem registo.',
     'Body fat': 'Gordura corporal',
     'Lean mass': 'Massa magra',
     'VO2 max': 'VO2 máx.',

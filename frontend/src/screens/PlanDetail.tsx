@@ -358,7 +358,7 @@ export function PlanDetail() {
                       <div className="ws-title">{slot.title}</div>
                       {slot.routineId && (
                         <div className="mono-meta" style={{ fontSize: 9, marginTop: 3 }}>
-                          {t('Hevy routine')}
+                          {t('routine')}
                         </div>
                       )}
                     </div>

@@ -7,6 +7,7 @@
  * is all the chart says about it. How the times are worked out is in
  * backend/app/sleep_timing.py.
  */
+import { everyDay } from '../lib/everyDay'
 import { fmtDay, fmtDurationLong, fmtHoursMinutes, fmtNumber } from '../lib/format'
 import { t, tn } from '../lib/language'
 import { useSleepNights } from '../lib/queries'
@@ -40,15 +41,17 @@ function SleepTimes({ data, weekly }: { data: SleepNights; weekly: boolean }) {
   const bars = weekly
     ? groupByWeek(nights, (n) => n.date).map((g) => nightBar(g.week, g.rows))
     : nights.map((n) => nightBar(n.date, [n]))
-  const hover = useChartHover(bars.length)
-  const hovered = hover.index != null ? bars[hover.index] : null
+  // A night that was not recorded keeps its place, empty.
+  const slots = everyDay(bars, 'key', weekly ? 7 : 1)
+  const hover = useChartHover(slots.length)
+  const hovered = hover.index != null ? slots[hover.index] : null
   if (bars.length === 0) return null
 
   const W = 1080
   const H = 190
   const { from, to, ticks } = hourScale(bars)
   const y = (minutes: number) => ((minutes - from) / (to - from)) * H
-  const bw = W / bars.length
+  const bw = W / slots.length
   const usual = [
     data.typical.fell_asleep && clockNear(data.typical.fell_asleep, bars[bars.length - 1].start),
     data.typical.woke_up && clockNear(data.typical.woke_up, bars[bars.length - 1].end),
@@ -75,7 +78,7 @@ function SleepTimes({ data, weekly }: { data: SleepNights; weekly: boolean }) {
         <div className="chart-hover" {...hover.bind}>
           <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={t('Sleep times')}>
             <path d={ticks.map((m) => `M0 ${y(m).toFixed(1)} H${W}`).join(' ')} stroke="var(--grid-line)" strokeWidth="1" fill="none" />
-            {bars.map((b, i) => (
+            {slots.map((b, i) => b.nights > 0 && (
               <rect key={b.key} x={i * bw + bw * 0.2} y={y(b.start)} width={bw * 0.6} height={Math.max(y(b.end) - y(b.start), 1)}
                 rx={3} fill={COLOR} opacity={hover.index != null && hover.index !== i ? 0.35 : 0.8} />
             ))}
@@ -84,18 +87,24 @@ function SleepTimes({ data, weekly }: { data: SleepNights; weekly: boolean }) {
                 vectorEffect="non-scaling-stroke" fill="none" />
             ))}
           </svg>
-          <ChartTooltip index={hover.index} count={bars.length}>
+          <ChartTooltip index={hover.index} count={slots.length}>
             {hovered && (
               <>
                 <span className="tip-date">
                   {weekly ? t('week of {date}', { date: fmtDay(hovered.key) }) : fmtDay(hovered.key)}
                 </span>
-                <TipRow label={t('Fell asleep')} value={clockText(hovered.start)} />
-                <TipRow label={t('Woke up')} value={clockText(hovered.end)} />
-                <TipRow label={t('Asleep')} value={fmtHoursMinutes(hovered.asleep)} />
-                <TipRow label={t('Awake')} value={fmtDurationLong(hovered.awake)} />
-                <TipRow label={t('Awakenings')} value={fmtNumber(hovered.awakenings, weekly ? 1 : 0)} />
-                {weekly && (
+                {hovered.nights > 0 ? (
+                  <>
+                    <TipRow label={t('Fell asleep')} value={clockText(hovered.start)} />
+                    <TipRow label={t('Woke up')} value={clockText(hovered.end)} />
+                    <TipRow label={t('Asleep')} value={fmtHoursMinutes(hovered.asleep)} />
+                    <TipRow label={t('Awake')} value={fmtDurationLong(hovered.awake)} />
+                    <TipRow label={t('Awakenings')} value={fmtNumber(hovered.awakenings, weekly ? 1 : 0)} />
+                  </>
+                ) : (
+                  <span className="tip-note">{t('Nothing recorded.')}</span>
+                )}
+                {weekly && hovered.nights > 0 && (
                   <span className="tip-note">{tn('{n} night recorded', '{n} nights recorded', hovered.nights)}</span>
                 )}
               </>

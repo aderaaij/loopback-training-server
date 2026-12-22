@@ -163,6 +163,7 @@ export const nl: Catalog = {
       'Je coach ziet deze notitie in geen enkel volgend gesprek meer.',
 
     // screens/Health.tsx
+    '{n}d': '{n} d',
     '30d': '30 d',
     '90d': '90 d',
     '1y': '1 jr',
@@ -177,6 +178,7 @@ export const nl: Catalog = {
     Core: 'Kern',
     REM: 'REM', // the same in Dutch
     'No stage breakdown recorded.': 'Geen slaapfases vastgelegd.',
+    'Nothing recorded.': 'Niets vastgelegd.',
     'Body fat': 'Vetpercentage',
     'Lean mass': 'Vetvrije massa',
     'VO2 max': 'VO2 max', // the same in Dutch, as in the app
@@ -763,7 +765,7 @@ export const nl: Catalog = {
     'This week': 'Deze week',
     Rest: 'Rust',
     'recovery day': 'hersteldag',
-    'Hevy routine': 'Hevy-routine',
+    routine: 'routine',
     strength: 'kracht',
     'watch queue': 'wachtrij voor het horloge',
 
