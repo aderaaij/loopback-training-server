@@ -10,6 +10,20 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Added
+
+- **Instructions for hosting on Render or Railway.** For someone without a
+  machine of their own to run the server on. `render.yaml` at the repository
+  root is a Render Blueprint, and `deploy/railway/README.md` lists what to
+  set in a Railway project: the published image of the 0.1 line, Postgres 16,
+  a disk for the server's own backups and a generated admin password, so the
+  first-run setup screen is never open on a public address. The README's new
+  section says what each costs, why their free plans do not fit, and what to
+  check after the first deploy. Neither setup has been tried on the platform
+  itself yet, and the section says so.
+
 ## [0.1.53] — 2026-12-22
 
 ### Changed
