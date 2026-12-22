@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import and_, bindparam, case, delete, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import undefer
 
 from app.auth import CurrentUser
@@ -44,7 +45,7 @@ from app.schemas.workout import (
     WorkoutSummary,
 )
 from app.strength_apps import strength_app
-from app.tenancy import get_owned
+from app.tenancy import get_owned, one_at_a_time
 from app.training_load import (
     DEFAULT_WEEKS,
     MAX_WEEKS,
@@ -178,7 +179,20 @@ def _without_body(read):
 
 @router.post("", response_model=WorkoutRead, status_code=status.HTTP_201_CREATED)
 def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
-    existing = db.get(Workout, payload.id)
+    try:
+        return _store_workout(payload, db, user)
+    except IntegrityError:
+        # The phone sends a run two or three times, and two first uploads can
+        # arrive together: neither finds a row, and the second fails on the
+        # id once the first is in. By then it is an ordinary re-upload.
+        db.rollback()
+        return _store_workout(payload, db, user)
+
+
+def _store_workout(payload: WorkoutCreate, db: DbSession, user) -> Workout:
+    # Locked, because what an upload may write depends on what is there: a
+    # link or a pair the athlete sets by hand meanwhile must not be missed.
+    existing = db.get(Workout, payload.id, with_for_update=True)
     if existing and existing.user_id != user.id:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Workout id belongs to another user")
     session_id = _session_id(db, user, payload.plan_workout_id)
@@ -853,8 +867,17 @@ def set_workout_plan_link(workout_id: uuid.UUID, body: WorkoutPlanLinkUpdate, db
     A workout whose pair of shoes nobody has checked takes the pair planned
     on the session it is linked to, as an upload does.
     """
-    workout = get_owned(db, Workout, workout_id, user)
-    item = get_owned(db, WorkoutQueue, body.plan_workout_id, user) if body.plan_workout_id is not None else None
+    # One link at a time: it can change two workouts and two sessions, and two
+    # requests that trade sessions would each hold what the other one needs.
+    one_at_a_time(db, user)
+    # The session first: of two workouts linked to it at once, the second then
+    # finds the first and takes its place, instead of both counting for it.
+    item = (
+        get_owned(db, WorkoutQueue, body.plan_workout_id, user, lock=True)
+        if body.plan_workout_id is not None
+        else None
+    )
+    workout = get_owned(db, Workout, workout_id, user, lock=True)
     previous_id = workout.plan_workout_id
 
     if item is not None:
@@ -906,7 +929,9 @@ def set_workout_plan_deviation(workout_id: uuid.UUID, body: PlanDeviationUpdate,
     409 for a workout that counts for no session: there is nothing for it to
     differ from.
     """
-    workout = get_owned(db, Workout, workout_id, user)
+    # Locked: the phone sends the comparison after every upload and again with
+    # the athlete's answer, and the one without must not lose the other's.
+    workout = get_owned(db, Workout, workout_id, user, lock=True)
     if workout.plan_workout_id is None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Workout counts for no planned session")
 
@@ -944,7 +969,7 @@ def clear_workout_plan_deviation(workout_id: uuid.UUID, db: DbSession, user: Cur
     """Forget the difference noted for a workout, answer included: the phone
     compared again and the workout now matches its session. Nothing to clear
     is not an error."""
-    workout = get_owned(db, Workout, workout_id, user)
+    workout = get_owned(db, Workout, workout_id, user, lock=True)
     workout.plan_deviation = None
     db.commit()
 
@@ -1013,7 +1038,7 @@ def set_workout_shoe(
     correcting the record, not the automatic default. Either way the pair
     counts as checked from here on, including when it is set to the one the
     workout already had."""
-    workout = get_owned(db, Workout, workout_id, user)
+    workout = get_owned(db, Workout, workout_id, user, lock=True)
     if body.shoe_id is not None:
         get_owned(db, Shoe, body.shoe_id, user)  # 404s if the pair isn't the caller's
     workout.shoe_id = body.shoe_id

@@ -192,6 +192,9 @@ def _resolve(db: Session, user, payload: EntryIn, position: int, **owner) -> Fue
 
 
 def _replace(db: Session, user, payloads: list[EntryIn], **owner) -> None:
+    # The caller holds the list's workout or session (`lock=True`): two
+    # replacements arriving together would otherwise each delete the old
+    # entries and both add their own, and the list hold everything twice.
     # Resolve first: a bad entry must not leave the list emptied.
     rows = [_resolve(db, user, payload, position, **owner) for position, payload in enumerate(payloads)]
     column, value = next(iter(owner.items()))
@@ -235,7 +238,7 @@ def get_workout_fuel(workout_id: uuid.UUID, db: DbSession, user: CurrentUser):
 @workout_router.put("/{workout_id}/fuel", response_model=WorkoutFuelOut)
 def replace_workout_fuel(workout_id: uuid.UUID, payload: EntriesReplace, db: DbSession, user: CurrentUser):
     """Replace the whole log. An empty list clears it."""
-    workout = get_owned(db, Workout, workout_id, user)
+    workout = get_owned(db, Workout, workout_id, user, lock=True)
     _replace(db, user, payload.entries, workout_id=workout.id)
     return _workout_fuel(db, user, workout)
 
@@ -243,7 +246,7 @@ def replace_workout_fuel(workout_id: uuid.UUID, payload: EntriesReplace, db: DbS
 @workout_router.post("/{workout_id}/fuel", response_model=WorkoutFuelOut, status_code=status.HTTP_201_CREATED)
 def add_workout_fuel(workout_id: uuid.UUID, payload: EntryIn, db: DbSession, user: CurrentUser):
     """Add one entry to the log."""
-    workout = get_owned(db, Workout, workout_id, user)
+    workout = get_owned(db, Workout, workout_id, user, lock=True)
     _append(db, user, payload, _entries(db, user, workout_id=workout.id), workout_id=workout.id)
     return _workout_fuel(db, user, workout)
 
@@ -265,7 +268,7 @@ def get_session_fuel(item_id: uuid.UUID, db: DbSession, user: CurrentUser):
 @session_router.put("/{item_id}/fuel", response_model=SessionFuelOut)
 def replace_session_fuel(item_id: uuid.UUID, payload: EntriesReplace, db: DbSession, user: CurrentUser):
     """Replace the whole plan. An empty list clears it."""
-    item = get_owned(db, WorkoutQueue, item_id, user)
+    item = get_owned(db, WorkoutQueue, item_id, user, lock=True)
     _replace(db, user, payload.entries, queue_item_id=item.id)
     return _session_fuel(db, user, item)
 
@@ -273,7 +276,7 @@ def replace_session_fuel(item_id: uuid.UUID, payload: EntriesReplace, db: DbSess
 @session_router.post("/{item_id}/fuel", response_model=SessionFuelOut, status_code=status.HTTP_201_CREATED)
 def add_session_fuel(item_id: uuid.UUID, payload: EntryIn, db: DbSession, user: CurrentUser):
     """Add one entry to the plan."""
-    item = get_owned(db, WorkoutQueue, item_id, user)
+    item = get_owned(db, WorkoutQueue, item_id, user, lock=True)
     _append(db, user, payload, _entries(db, user, queue_item_id=item.id), queue_item_id=item.id)
     return _session_fuel(db, user, item)
 
