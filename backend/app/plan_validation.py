@@ -5,7 +5,7 @@ workout compositions against recorded workout history. No I/O and no ORM
 imports — the caller (validation_service) fetches rows and passes plain data.
 
 The thresholds encode the numeric invariants of the coaching playbook served
-by the MCP (mcp/app/coaching/core.md): weekly volume within ~1.3× the 4-week
+by the MCP (mcp/training_mcp/coaching/core.md): weekly volume within ~1.3× the 4-week
 baseline, a down week every few weeks, long run ≤ ~30% of the week, no
 back-to-back hard days, a taper that actually tapers. Warnings never block —
 the coach (LLM or human) decides; the validator's job is making sure the

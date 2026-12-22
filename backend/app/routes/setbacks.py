@@ -83,6 +83,18 @@ def _conflict(other: Setback) -> HTTPException:
     )
 
 
+def _refuse_future_start(user, start: date) -> None:
+    """A setback is logged once it is there. One day ahead is let through:
+    the day comes from the phone, which can be in a zone ahead of the one on
+    the account."""
+    today = today_for(user)
+    if start > today + timedelta(days=1):
+        raise HTTPException(
+            status_code=422,
+            detail=f"startDate is in the future: {start.isoformat()}, and today is {today.isoformat()}",
+        )
+
+
 @router.get("", response_model=list[SetbackOut])
 def list_setbacks(
     db: DbSession,
@@ -110,6 +122,9 @@ def create_setback(payload: SetbackCreate, response: Response, db: DbSession, us
     existing = db.get(Setback, payload.id) if payload.id is not None else None
     if existing is not None and existing.user_id != user.id:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="That id is already in use")
+
+    if existing is None or existing.start_date != payload.start_date:
+        _refuse_future_start(user, payload.start_date)
 
     if payload.end_date is None:
         other = _same_open_setback(db, user, payload.kind, payload.body_part, skip=payload.id)
@@ -145,6 +160,8 @@ def update_setback(setback_id: uuid.UUID, payload: SetbackUpdate, db: DbSession,
     for required in ("kind", "severity", "start_date"):
         if required in fields and getattr(payload, required) is None:
             raise HTTPException(status_code=422, detail=f"{required} cannot be null")
+    if "start_date" in fields and payload.start_date != setback.start_date:
+        _refuse_future_start(user, payload.start_date)
     for name in ("kind", "severity", "start_date", "end_date", "body_part", "note"):
         if name in fields:
             setattr(setback, name, getattr(payload, name))

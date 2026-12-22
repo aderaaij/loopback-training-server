@@ -22,6 +22,12 @@ class PlanCreate(BaseModel):
     description: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 
+    @model_validator(mode="after")
+    def _ordered(self):
+        if self.end_date is not None and self.end_date < self.start_date:
+            raise ValueError("the plan's end date must not be before its start date")
+        return self
+
 
 class PlanProgress(BaseModel):
     """Session counts: queued runs plus, for plans with a recurring schedule,

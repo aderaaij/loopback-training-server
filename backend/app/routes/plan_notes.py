@@ -12,7 +12,9 @@ from app.local_day import athlete_zone, day_in, today_for
 from app.models.plan import Plan
 from app.models.plan_note import PlanNote
 from app.models.user import User
+from app.routes.plans import _plan_read, _progress_by_plan
 from app.routes.setbacks import context_setbacks, setback_hint
+from app.schemas.plan import PlanProgress, PlanRead
 from app.schemas.plan_note import PlanContext, PlanNoteCreate, PlanNoteRead, PlanNoteUpdate
 from app.strength_apps import strength_app, strength_hint
 from app.tenancy import get_owned
@@ -27,6 +29,16 @@ def _resolve_active_plan(db: DbSession, user: User) -> Plan | None:
         .order_by(Plan.created_at.desc())
     )
     return db.scalars(q).first()
+
+
+def _with_computed(db: DbSession, user: User, plan: Plan | None) -> PlanRead | None:
+    """The plan as the plan routes send it. Its progress, races and
+    `finishable` are worked out there, and the row alone read as a plan
+    without races or sessions."""
+    if plan is None:
+        return None
+    progress = _progress_by_plan(db, user, [plan]).get(plan.id, PlanProgress())
+    return _plan_read(plan, progress, today_for(user))
 
 
 def _not_expired_filter(now: datetime):
@@ -147,7 +159,7 @@ def get_context(
     strength = strength_app(user.strength_app)
 
     return PlanContext(
-        plan=plan,
+        plan=_with_computed(db, user, plan),
         notes=notes,
         last_note_age_days=last_note_age_days,
         continuity_hint=hint,

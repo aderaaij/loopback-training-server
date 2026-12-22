@@ -263,6 +263,20 @@ def get_plan(plan_id: uuid.UUID, db: DbSession, user: CurrentUser):
 def update_plan(plan_id: uuid.UUID, payload: PlanUpdate, db: DbSession, user: CurrentUser):
     plan = get_owned(db, Plan, plan_id, user)
 
+    # Only one of the two dates may be sent, so the check is on the result.
+    # A plan stored the wrong way round, from before it was refused, can
+    # still be changed in every other way.
+    start = payload.start_date or plan.start_date
+    end = payload.end_date or plan.end_date
+    if (start, end) != (plan.start_date, plan.end_date) and end is not None and end < start:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"The plan would end on {end.isoformat()}, before it starts on {start.isoformat()}. "
+                "To move both, send the start date and the end date together."
+            ),
+        )
+
     if payload.name is not None:
         plan.name = payload.name
     if payload.activity_type is not None:
