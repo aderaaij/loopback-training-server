@@ -48,6 +48,7 @@ COACH_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/workouts/{workout_id}/context"),
         ("GET", "/api/workouts/{workout_id}/heartrate"),
         ("GET", "/api/workouts/{workout_id}/splits"),
+        ("GET", "/api/workouts/{workout_id}/steps"),
         ("PUT", "/api/workouts/{workout_id}/shoe"),
         # The coach's own analysis of a run. It saves and replaces one;
         # removing it (DELETE on the same path) is left to the athlete.

@@ -57,7 +57,8 @@ _HEAD = """\
       analysis saved for it earlier
     - get_workout_splits: Get per-split breakdown for a workout (e.g. per-km pace)
     - get_workout_heartrate: Get heart rate samples recorded during a workout
-    - get_workout_activities: Get the interval/segment breakdown (warmup, work, rest periods)
+    - get_workout_activities: Get the steps of a structured workout (warmup, reps, recoveries), planned
+      against run, and whether each was inside its target
     - get_training_summary: Get aggregated stats grouped by week/month/year
     - get_best_efforts: The athlete's fastest 1 km, 5 km, 10 km, half marathon and marathon,
       measured inside their runs, all-time and for the last 90 days. The reference to set
@@ -99,8 +100,8 @@ _HEAD = """\
     2. Call get_recent_runs with appropriate filters
     3. For deeper detail on a specific workout, use get_workout_detail, get_workout_splits,
        get_workout_heartrate, or get_workout_activities with the workout's ID
-    4. Use get_workout_activities to see the interval structure (warmup/work/rest segments)
-       — this is especially useful for interval runs and structured workouts
+    4. Use get_workout_activities to see whether the reps of an interval run or another
+       structured workout were hit, step by step
     5. When the question is about one workout in particular, call get_workout_context first:
        it has the session that was planned and any analysis of this workout saved before.
        When you have analysed it in depth, save the result with save_workout_analysis.

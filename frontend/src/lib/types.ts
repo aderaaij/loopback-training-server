@@ -237,6 +237,45 @@ export interface WorkoutRead extends WorkoutListItem {
   data: Record<string, unknown>
 }
 
+/** GET /api/workouts/{id}/steps: a structured session's steps, planned
+ *  against run. Unmatched, the steps are the watch's records alone and
+ *  everything about the plan is null. Meters, seconds, seconds per km. */
+export interface WorkoutSteps {
+  workout_id: string
+  matched: boolean
+  reason: string | null
+  session_id: string | null
+  session_name: string | null
+  steps: WorkoutStep[]
+}
+
+export interface WorkoutStep {
+  role: string | null // warmup | work | recovery | cooldown
+  block: number | null
+  repeat: number | null
+  repeats: number | null
+  goal: { type: string; value: number | null } | null // distance | time | energy | open
+  target: WorkoutStepTarget | null
+  state: string | null // done | short | not_run
+  activity_type: string | null
+  started_at: string | null
+  distance: number | null
+  duration: number | null
+  pace: number | null
+  average_heart_rate: number | null
+  in_target: boolean | null
+  off_target: string | null // faster | slower | lower | higher
+}
+
+export interface WorkoutStepTarget {
+  type: string // speed | heartRate | heartRateZone | cadence | power | powerZone
+  min: number | null
+  max: number | null
+  zone: number | null
+  pace_fast: number | null
+  pace_slow: number | null
+}
+
 /** GET /api/workouts/{id}/context — server-held plan linkage for a workout.
  *  All three embeds nullable; entirely null for an unplanned run. Note the
  *  embedded feedback is snake_case, unlike the camelCase feedback resource. */

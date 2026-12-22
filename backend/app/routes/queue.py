@@ -9,6 +9,7 @@ from app.database import DbSession
 from app.models.plan import Plan
 from app.models.queue import WorkoutQueue
 from app.models.shoe import Shoe
+from app.routes.steps import composition_to_store
 from app.schemas.queue import (
     QueueBatchCreatedResponse,
     QueueItemCreate,
@@ -163,7 +164,7 @@ def update_queue_item(item_id: uuid.UUID, payload: QueueItemUpdate, db: DbSessio
     if payload.description is not None:
         item.description = payload.description
     if payload.workout_data is not None:
-        item.workout_data = payload.workout_data
+        item.workout_data = composition_to_store(db, item, payload.workout_data)
         item.scheduled_date = _scheduled_date_from_data(payload.workout_data)
     if payload.scheduled_date is not None:
         item.scheduled_date = payload.scheduled_date

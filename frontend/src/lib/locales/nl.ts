@@ -847,6 +847,29 @@ export const nl: Catalog = {
     'This permanently removes the workout and all its samples from the server. The copy in Apple Health is not affected.':
       'Hiermee verwijder je de training en al haar metingen voorgoed van de server. De kopie in Apple Health blijft staan.',
 
+    // components/StepResults.tsx and lib/workoutSteps.ts
+    'Step by step': 'Stap voor stap',
+    Step: 'Stap',
+    Pace: 'Tempo',
+    'Under each step and its pace is what was planned. Pace over a short rep comes from GPS and can be several seconds off, so look at the reps together.':
+      'Onder elke stap en het tempo staat wat er gepland was. Het tempo over een korte herhaling komt van GPS en kan er een paar seconden naast zitten, dus kijk naar de herhalingen samen.',
+    'Rep {n} of {total}': 'Herhaling {n} van {total}',
+    'Step {n}': 'Stap {n}',
+    'Zone {n}': 'Zone {n}',
+    'Not run': 'Niet gelopen',
+    'On target': 'Op doel',
+    Faster: 'Sneller',
+    Slower: 'Langzamer',
+    'Heart rate lower': 'Hartslag lager',
+    'Heart rate higher': 'Hartslag hoger',
+    'Cut short': 'Ingekort',
+    'The planned session was changed after this run, so the steps are shown as the watch recorded them.':
+      'De geplande sessie is na deze run gewijzigd, dus de stappen staan hier zoals het horloge ze heeft opgenomen.',
+    'The planned session is no longer there, so the steps are shown as the watch recorded them.':
+      'De geplande sessie bestaat niet meer, dus de stappen staan hier zoals het horloge ze heeft opgenomen.',
+    'These steps do not fit the planned session, so they are shown as the watch recorded them.':
+      'Deze stappen passen niet bij de geplande sessie, dus ze staan hier zoals het horloge ze heeft opgenomen.',
+
     // screens/Workouts.tsx
     'Has an analysis from your coach': 'Met een analyse van je coach',
     'This month': 'Deze maand',

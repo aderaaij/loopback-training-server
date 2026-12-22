@@ -9,6 +9,7 @@ from app.models.action import WorkoutAction
 from app.models.inventory import WorkoutInventory
 from app.models.queue import WorkoutQueue
 from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id
+from app.routes.steps import composition_to_store
 from app.schemas.action import ActionCreate, ActionRead
 from app.tenancy import get_owned
 
@@ -119,7 +120,7 @@ def acknowledge_action(action_id: uuid.UUID, db: DbSession, user: CurrentUser):
             new_name = action.composition.get("displayName")
             if new_name and item.title == old_name:
                 item.title = new_name
-            item.workout_data = action.composition
+            item.workout_data = composition_to_store(db, item, action.composition)
             item.scheduled_date = _scheduled_date_from_data(action.composition) or item.scheduled_date
         elif action.action == "delete" and item.status != "completed":
             # Removed from the watch: retire the item like a skipped session

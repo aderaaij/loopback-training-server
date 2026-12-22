@@ -18,6 +18,7 @@ import {
   useChartHover,
   zoneBands,
 } from '../components/charts'
+import { StepResults } from '../components/StepResults'
 import { ConfirmDialog, ErrorNote, Loading, SectionLabel, StatusPill } from '../components/ui'
 import { activityMeta, sourceMeta, statusLabel } from '../lib/activity'
 import {
@@ -44,6 +45,7 @@ import {
   useWorkoutContext,
   useWorkoutHeartRate,
   useWorkoutSplits,
+  useWorkoutSteps,
 } from '../lib/queries'
 import type {
   CompositionStep,
@@ -55,6 +57,7 @@ import type {
   WorkoutContext,
   WorkoutSplit,
 } from '../lib/types'
+import { hasStepsToShow } from '../lib/workoutSteps'
 import '../styles/workouts.css'
 
 function zoneOf(bpm: number): string {
@@ -615,6 +618,7 @@ export function WorkoutDetail() {
   const { data: splits } = useWorkoutSplits(id)
   const { data: heartRate } = useWorkoutHeartRate(id)
   const { data: context } = useWorkoutContext(id)
+  const { data: steps } = useWorkoutSteps(id)
   const deleteWorkout = useDeleteWorkout()
   const removeAnalysis = useRemoveWorkoutAnalysis()
   const [rawOpen, setRawOpen] = useState(false)
@@ -743,6 +747,8 @@ export function WorkoutDetail() {
           units={units}
         />
       )}
+
+      {hasStepsToShow(steps) && <StepResults data={steps} units={units} />}
 
       {((splits && splits.length > 0) || cadence.length > 0) && (
         <div className="det-grid-half">
