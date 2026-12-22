@@ -60,9 +60,9 @@ def list_notes(
     plan_id: uuid.UUID | None = None,
     kind: str | None = None,
     conversation_id: str | None = None,
-    since_days: int | None = None,
+    since_days: int | None = Query(default=None, ge=0, le=36500),
     include_expired: bool = False,
-    limit: int = Query(default=50, le=200),
+    limit: int = Query(default=50, ge=0, le=200),
 ):
     q = select(PlanNote).where(PlanNote.user_id == user.id)
 

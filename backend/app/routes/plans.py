@@ -20,7 +20,7 @@ from app.models.user import User
 from app.models.workout import Workout
 from app.plan_start import start_due_plans
 from app.routes.schedule import STRENGTH_ACTIVITY
-from app.schedule_utils import normalize_schedule, resolve_sessions
+from app.schedule_utils import normalize_schedule, readable_schedule, resolve_sessions
 from app.schemas.plan import (
     PlanCompleteRequest,
     PlanCompleteResponse,
@@ -157,6 +157,17 @@ def _runs_by_date(db: DbSession, user: User, dates: list) -> dict:
     return out
 
 
+def _schedule_read(raw) -> PlanSchedule | None:
+    """The stored schedule as sent. What can't be read is left out, and so is
+    a weekly pattern without a start or a length, which has no sessions."""
+    schedule = readable_schedule(raw)
+    if "startDate" not in schedule or "weeks" not in schedule:
+        schedule.pop("days", None)
+    if not schedule.get("days") and not schedule.get("sessions"):
+        return None
+    return PlanSchedule.model_validate(schedule)
+
+
 def _build_schedule_response(db: DbSession, user: User, plan: Plan) -> PlanScheduleResponse:
     schedule = (plan.metadata_ or {}).get("schedule")
     raw_sessions = resolve_sessions(schedule)
@@ -183,7 +194,7 @@ def _build_schedule_response(db: DbSession, user: User, plan: Plan) -> PlanSched
 
     return PlanScheduleResponse(
         plan_id=plan.id,
-        schedule=PlanSchedule.model_validate(schedule) if schedule else None,
+        schedule=_schedule_read(schedule),
         sessions=sessions,
         warnings=warnings,
     )
@@ -704,7 +715,7 @@ def add_schedule_session(plan_id: uuid.UUID, payload: ScheduleSession, db: DbSes
     made of individual sessions only. Adding the same title on the same date
     again replaces it."""
     plan = _strength_plan(db, user, plan_id)
-    schedule = dict((plan.metadata_ or {}).get("schedule") or {})
+    schedule = readable_schedule((plan.metadata_ or {}).get("schedule"))
     schedule["sessions"] = [
         *(schedule.get("sessions") or []),
         payload.model_dump(by_alias=True, mode="json", exclude_none=True),
@@ -718,7 +729,7 @@ def remove_schedule_session(plan_id: uuid.UUID, day: date, db: DbSession, user: 
     is removed; a weekly occurrence is skipped for that date and keeps
     recurring. 404 when nothing is scheduled that day."""
     plan = _strength_plan(db, user, plan_id)
-    schedule = dict((plan.metadata_ or {}).get("schedule") or {})
+    schedule = readable_schedule((plan.metadata_ or {}).get("schedule"))
     return _store_schedule(db, user, plan, _without_day(schedule, day, _sessions_on(schedule, day)))
 
 
@@ -730,7 +741,7 @@ def move_schedule_session(
     routine. A weekly occurrence moves for that week only. 404 when nothing is
     scheduled on the date moved from."""
     plan = _strength_plan(db, user, plan_id)
-    schedule = dict((plan.metadata_ or {}).get("schedule") or {})
+    schedule = readable_schedule((plan.metadata_ or {}).get("schedule"))
     found = _sessions_on(schedule, day)
     if payload.to == day:
         return _build_schedule_response(db, user, plan)

@@ -186,4 +186,8 @@ def get_calendar(
     today = today_for(user)
     date_from = date_from or today
     date_to = date_to or (today + timedelta(days=28))
+    # The window is read a day or two wider (instants_around), and there is
+    # no day before the first or after the last one a date can hold.
+    date_from = max(date_from, date.min + timedelta(days=1))
+    date_to = min(date_to, date.max - timedelta(days=2))
     return build_calendar(db, user.id, date_from, date_to, athlete_zone(user))
