@@ -30,8 +30,8 @@ plan_notes_router = FastMCP(name="Plan Notes Tools")
 @text_result
 async def get_plan_context(
     plan_id: str | None = None,
-    since_days: int = 60,
-    limit: int = 40,
+    since_days: Annotated[int, Field(ge=1, le=365)] = 60,
+    limit: Annotated[int, Field(ge=1, le=200)] = 40,
 ) -> dict | list:
     """Load continuity context for the active training plan.
 
@@ -105,7 +105,7 @@ async def append_plan_note(
     kind: NoteKind,
     summary: Annotated[str, Field(max_length=280)],
     body: str | None = None,
-    importance: int = 2,
+    importance: Annotated[int, Field(ge=1, le=3)] = 2,
     expires_at: str | None = None,
     plan_id: str | None = None,
     conversation_id: str | None = None,
@@ -188,9 +188,9 @@ async def list_plan_notes(
     plan_id: str | None = None,
     kind: NoteKind | None = None,
     conversation_id: str | None = None,
-    since_days: int | None = None,
+    since_days: Annotated[int | None, Field(ge=1)] = None,
     include_expired: bool = False,
-    limit: int = 50,
+    limit: Annotated[int, Field(ge=1, le=200)] = 50,
 ) -> dict | list:
     """List plan notes with filters. Use this for targeted retrieval (e.g.
     only "decision" notes, or all notes from a specific conversation_id).
@@ -231,7 +231,7 @@ async def update_plan_note(
     kind: NoteKind | None = None,
     summary: Annotated[str | None, Field(max_length=280)] = None,
     body: str | None = None,
-    importance: int | None = None,
+    importance: Annotated[int | None, Field(ge=1, le=3)] = None,
     expires_at: str | None = None,
 ) -> dict | list:
     """Update a plan note. Use when a previous note was wrong, became

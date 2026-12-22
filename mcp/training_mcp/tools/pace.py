@@ -41,6 +41,10 @@ CHECKPOINTS: tuple[tuple[str, float], ...] = (
     ("30K", 30_000.0),
 )
 
+# Faster than this is no pace but a slip: "1:45" for a half marathon is read
+# as a minute and 45 seconds.
+FASTEST_S_PER_KM = 60.0
+
 # Beyond this many kilometers or miles a row for each is a list nobody reads.
 MAX_UNIT_ROWS = 200
 
@@ -233,6 +237,13 @@ def calculate_pace(
         else:
             solved_for = "distance"
             meters = seconds / per_km * 1000.0
+
+        if per_km < FASTEST_S_PER_KM:
+            return {
+                "error": f"That comes to {clock(per_km)} per km, which nobody runs or rides. "
+                'Two parts are read as MM:SS and a bare number as seconds: write an hour and 45 minutes as '
+                '"1:45:00", and 25 minutes as "25:00".'
+            }
 
         per_mile = per_km * METERS_PER_MILE / 1000.0
         result: dict = {
