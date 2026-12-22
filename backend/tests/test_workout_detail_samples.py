@@ -3,6 +3,8 @@ compact samplesSummary, default behavior byte-for-byte unchanged."""
 
 import uuid
 
+import pytest
+
 from app.workout_summary import strip_samples
 
 
@@ -238,3 +240,45 @@ class TestWorkoutDetailIncludeSamples:
         assert again["data"]["groundContactTime"] == [{"value": 256.0, "timestamp": "2026-07-23T06:01:00Z"}]
         assert "samplesSummary" not in again["data"]
         assert again["total_distance"] == 6435.324887804791
+
+
+def _weather(humidity) -> dict:
+    return {"metadata": {"HKWeatherHumidity": humidity, "HKWeatherTemperature": "64.4 degF"}}
+
+
+class TestHumidity:
+    """The watch reportedly stores 56% as 56 where HealthKit means 0.56, and
+    HealthKit writes that as "5600 %"."""
+
+    @pytest.mark.parametrize(
+        ("stored", "read"),
+        [("5600 %", "56 %"), ("10000 %", "100 %"), ("900 %", "9 %"), ("5650 %", "56.5 %"), ("5600.0 %", "56 %")],
+    )
+    def test_the_watchs_form_is_read_as_a_percentage(self, stored, read):
+        data = _weather(stored)
+        assert strip_samples(data)["metadata"] == {"HKWeatherHumidity": read, "HKWeatherTemperature": "64.4 degF"}
+        assert data == _weather(stored)
+
+    @pytest.mark.parametrize(
+        "stored", ["56 %", "100 %", "0 %", "10001 %", "-5600 %", "5600", "5600%", "5600 g", "nan %", "", 5600, None]
+    )
+    def test_anything_else_stays_as_it_is(self, stored):
+        assert strip_samples(_weather(stored))["metadata"]["HKWeatherHumidity"] == stored
+
+    def test_the_full_answer_is_what_was_stored(self, client_a):
+        workout_id = str(uuid.uuid4())
+        payload = {
+            "id": workout_id,
+            "activityType": "running",
+            "startDate": "2026-07-22T06:00:00Z",
+            "endDate": "2026-07-22T07:00:00Z",
+            **_weather("5600 %"),
+        }
+        assert client_a.post("/api/workouts", json=payload).status_code in (200, 201)
+        path = f"/api/workouts/{workout_id}"
+        humidity = [
+            client_a.get(path, params=params).json()["data"]["metadata"]["HKWeatherHumidity"]
+            for params in ({}, {"include_samples": False}, {})
+        ]
+        # The phone app corrects the full answer itself, so it stays as sent.
+        assert humidity == ["5600 %", "56 %", "5600 %"]

@@ -360,11 +360,11 @@ export const esES: Catalog = {
     '{time} in': 'a los {time}',
     Zone: 'Zona',
     'Averaged over ~{n} samples': 'Media de ~{n} muestras',
-    'Matched the coach’s estimate.': 'Coincide con lo que estimó tu entrenador.',
+    'Matched the watch’s estimate.': 'Coincide con lo que estimó el reloj.',
     Effort: 'Esfuerzo',
     'ACTUAL /10': 'REAL /10',
     'ESTIMATED /10': 'ESTIMADO /10',
-    'LLM estimated': 'Estimado por la IA',
+    'Watch estimate': 'Estimado por el reloj',
     Duration: 'Duración',
     'on tgt': 'en objetivo',
     'Planned session': 'Sesión planificada',
@@ -1013,13 +1013,13 @@ export const esES: Catalog = {
     '{n} item': { one: '{n} ítem', other: '{n} ítems' },
     '{n} pending': { one: '{n} pendiente', other: '{n} pendientes' },
     // screens/WorkoutDetail.tsx
-    'Harder than the coach predicted ({n} point) — logged for plan calibration.': {
-      one: 'Más duro de lo que previó tu entrenador ({n} punto) — anotado para ajustar el plan.',
-      other: 'Más duro de lo que previó tu entrenador ({n} puntos) — anotado para ajustar el plan.',
+    'Harder than the watch estimated ({n} point).': {
+      one: 'Más duro de lo que estimó el reloj ({n} punto).',
+      other: 'Más duro de lo que estimó el reloj ({n} puntos).',
     },
-    'Easier than the coach predicted ({n} point) — logged for plan calibration.': {
-      one: 'Más fácil de lo que previó tu entrenador ({n} punto) — anotado para ajustar el plan.',
-      other: 'Más fácil de lo que previó tu entrenador ({n} puntos) — anotado para ajustar el plan.',
+    'Easier than the watch estimated ({n} point).': {
+      one: 'Más fácil de lo que estimó el reloj ({n} punto).',
+      other: 'Más fácil de lo que estimó el reloj ({n} puntos).',
     },
     // screens/Workouts.tsx
     '{n} workout': { one: '{n} entrenamiento', other: '{n} entrenamientos' },
