@@ -2,6 +2,7 @@ import { Brain, Check, Copy, Desktop, DeviceMobile, Key, Plus, SignOut } from '@
 import type { Icon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { CoachCard, PhoneAppCard } from '../components/ConnectCards'
+import { DataCoverageCard } from '../components/DataCoverageCard'
 import { usePageHeader } from '../components/PageHeader'
 import { ConfirmDialog, ErrorNote, Loading, Modal, SectionLabel } from '../components/ui'
 import { useAuth } from '../lib/auth'
@@ -457,6 +458,10 @@ export function Settings() {
             <SectionLabel>{t('Phone app')}</SectionLabel>
           </div>
           <PhoneAppCard user={me} />
+          <div style={{ marginBottom: 12 }}>
+            <SectionLabel>{t('Data received')}</SectionLabel>
+          </div>
+          <DataCoverageCard />
         </>
       )}
 

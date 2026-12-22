@@ -251,6 +251,23 @@ export const nl: Catalog = {
     'Dietary energy and macros sync from HealthKit via the iOS app, written there by whichever food-logging app you use. Nothing has arrived for these dates yet.':
       "Energie uit voeding en macro's komen via de iOS-app uit HealthKit, waar de app waarmee je je eten logt ze neerzet. Voor deze dagen is nog niets binnengekomen.",
 
+    // components/DataCoverageCard.tsx
+    'Data received': 'Ontvangen gegevens',
+    'Data': 'Gegevens',
+    'Latest': 'Laatste',
+    'Since': 'Sinds',
+    '{n} of {total}': '{n} van {total}',
+    'Respiratory rate': 'Ademhaling',
+    'Blood oxygen': 'Zuurstof in bloed',
+    'Wrist temperature': 'Polstemperatuur',
+    'Resting energy': 'Rustenergie',
+    'Not received so far: {list}. That is as it should be for anything you do not track.':
+      'Tot nu toe niet ontvangen: {list}. Dat klopt voor alles wat je niet bijhoudt.',
+    'If something you do track has stopped, look at what the app syncs in its settings, and at what it may read in the Health app on your iPhone.':
+      'Komt iets wat je wel bijhoudt niet meer binnen, kijk dan in de instellingen van de app wat hij synchroniseert, en in de Gezondheid-app op je iPhone wat hij mag lezen.',
+    'Nothing has arrived yet. Workouts and health data come from the iPhone app once it is connected.':
+      'Er is nog niets binnengekomen. Trainingen en gezondheidsgegevens komen uit de iPhone-app zodra die verbonden is.',
+
     // screens/Welcome.tsx
     Welcome: 'Welkom',
     'getting set up': 'aan de slag',

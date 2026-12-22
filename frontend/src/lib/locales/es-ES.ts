@@ -128,6 +128,23 @@ export const esES: Catalog = {
     Elliptical: 'Elíptica',
     Snowboarding: 'Snowboard',
     Other: 'Otro',
+    // components/DataCoverageCard.tsx
+    'Data received': 'Datos recibidos',
+    'Data': 'Datos',
+    'Latest': 'Último',
+    'Since': 'Desde',
+    '{n} of {total}': '{n} de {total}',
+    'Respiratory rate': 'Frecuencia respiratoria',
+    'Blood oxygen': 'Oxígeno en sangre',
+    'Wrist temperature': 'Temperatura de la muñeca',
+    'Resting energy': 'Energía en reposo',
+    'Not received so far: {list}. That is as it should be for anything you do not track.':
+      'No recibido hasta ahora: {list}. Es lo normal con todo lo que no registras.',
+    'If something you do track has stopped, look at what the app syncs in its settings, and at what it may read in the Health app on your iPhone.':
+      'Si algo que sí registras ha dejado de llegar, mira qué sincroniza la app en sus ajustes y qué puede leer en la app Salud de tu iPhone.',
+    'Nothing has arrived yet. Workouts and health data come from the iPhone app once it is connected.':
+      'Aún no ha llegado nada. Los entrenamientos y los datos de salud llegan de la app para iPhone cuando está conectada.',
+
     // components/ConnectCards.tsx, Layout.tsx, ui.tsx and screens/Settings.tsx
     'Connect the iPhone app': 'Conectar la app para iPhone',
     'scan a QR code with the app instead of typing this server\'s address and your password': 'escanea un código QR con la app en lugar de escribir la dirección de este servidor y tu contraseña',

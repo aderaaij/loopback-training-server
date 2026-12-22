@@ -62,6 +62,31 @@ export interface TimezoneSetting {
   today: string
 }
 
+export type DataKind =
+  | 'workouts'
+  | 'sleep'
+  | 'restingHeartRate'
+  | 'hrv'
+  | 'respiratoryRate'
+  | 'bloodOxygen'
+  | 'wristTemperature'
+  | 'steps'
+  | 'activeEnergy'
+  | 'restingEnergy'
+  | 'weight'
+  | 'bodyFat'
+  | 'leanMass'
+  | 'vo2Max'
+  | 'nutrition'
+
+/** `/api/me/data-coverage` (camelCase). Which days had data, per kind; a kind
+ *  that never arrived is there with nulls. */
+export interface DataCoverage {
+  today: string
+  windowDays: number
+  kinds: { kind: DataKind; firstDay: string | null; lastDay: string | null; recentDays: number }[]
+}
+
 export interface ChangePasswordResponse {
   revokedTokens: number
 }

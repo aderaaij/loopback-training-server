@@ -40,6 +40,7 @@ Built with FastAPI, PostgreSQL, SQLAlchemy, and React. The MCP (Model Context Pr
 - **Strength app** — Each athlete can say which app they log strength training in (Hevy for now), or that they use none. The coach is then told that the sets, reps and weights are in that app, to read them through the app's own connector in the same assistant, and how to find each session there; a strength workout's context names the planned strength sessions it counts for. Loopback never calls the app
 - **Plan validation** — A deterministic "linter" for upcoming schedules: weekly-ramp and taper checks, missing down weeks, back-to-back hard days, guardrail breaches, strength-day collisions — warnings, never blocks (`POST /api/plans/{id}/validate`, also returned when queueing)
 - **Health metrics** — Bulk upsert daily HealthKit metrics (sleep, HR, HRV, weight, VO2Max, steps, body composition) with date-based upsert
+- **Data received** — Settings shows, per kind of data, since when it arrives, the latest day and on how many of the last 30 days there was any, so a permission that was switched off does not go unnoticed for weeks. iOS does not tell an app that a permission was refused, so it shows the days and leaves the reason to you
 - **Nutrition** — Daily dietary totals from HealthKit (energy, macros, fiber, sodium, water, caffeine + open-ended micronutrients), and a summary endpoint that aligns intake with body weight and training load per week or month, including protein g/kg — so diet can be read against performance in one query. Only energy and the macros are true daily totals; the rest are lower bounds, because food databases record them on a fraction of entries — the MCP tells the coach so it can't read a sparse sum as a deficiency
 - **Plan-workout linking** — Link queued workouts to plans (`plan_id`) and recorded workouts to their planned counterpart (`plan_workout_id`) for planned-vs-actual analysis
 - **Run analysis** — When you talk a run through with your assistant, it saves what it concluded on that run: a short analysis written to you, shown on the run in the dashboard and the phone app, and handed back to the assistant in a later conversation
@@ -532,6 +533,7 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 |--------|----------|-------------|
 | `POST` | `/api/health/metrics` | Bulk upsert daily health metrics (null fields preserved) |
 | `GET` | `/api/health/metrics` | Query metrics (required: `start_date`, optional: `end_date`) |
+| `GET` | `/api/me/data-coverage` | What has been arriving, workouts and nutrition included: `{today, windowDays, kinds: [{kind, firstDay, lastDay, recentDays}]}` (camelCase). `recentDays` counts days with data in the last 30; a kind that never arrived has nulls and a 0 (403 for a coach token) |
 
 ### Nutrition
 
