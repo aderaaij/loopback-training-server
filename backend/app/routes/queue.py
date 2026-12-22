@@ -23,6 +23,7 @@ from app.schemas.queue import (
 from app.schemas.validation import ValidationWarning
 from app.tenancy import get_owned
 from app.validation_service import owned_plan_or_none, run_validation
+from app.was_skipped import set_composition, set_status
 
 logger = logging.getLogger(__name__)
 
@@ -82,39 +83,6 @@ def _schedule_check(db, user, plan_id: uuid.UUID | None) -> list[ValidationWarni
     except Exception:
         logger.exception("The schedule check failed; the queued sessions are stored")
         return []
-
-
-# In a session's composition while a workout counts for a session that had been
-# skipped. The status alone forgets that, and a session the coach took off the
-# watch has no check-in to say so either.
-_SKIPPED_BEFORE = "skippedBefore"
-
-
-def was_skipped(item: WorkoutQueue) -> bool:
-    return bool((item.workout_data or {}).get(_SKIPPED_BEFORE))
-
-
-def set_status(item: WorkoutQueue, status: str) -> None:
-    """Every change to or from completed goes through here, so a skipped
-    session that a workout counted for can go back to being skipped."""
-    if status != "completed" or item.status != "completed":
-        _mark_skipped(item, status == "completed" and item.status == "skipped")
-    item.status = status
-
-
-def set_composition(item: WorkoutQueue, workout_data: dict) -> None:
-    """A new composition for a session, which says nothing about whether it
-    had been skipped, whatever it was copied from."""
-    skipped = was_skipped(item)
-    item.workout_data = workout_data
-    _mark_skipped(item, skipped)
-
-
-def _mark_skipped(item: WorkoutQueue, skipped: bool) -> None:
-    if skipped:
-        item.workout_data = {**(item.workout_data or {}), _SKIPPED_BEFORE: True}
-    elif was_skipped(item):
-        item.workout_data = {k: v for k, v in item.workout_data.items() if k != _SKIPPED_BEFORE} or None
 
 
 def queue_item_for_session_id(db, user_id: uuid.UUID, session_id: uuid.UUID) -> WorkoutQueue | None:

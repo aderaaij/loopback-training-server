@@ -18,7 +18,7 @@ from app.models.plan import Plan
 from app.models.queue import WorkoutQueue
 from app.models.shoe import Shoe
 from app.models.workout import Workout, WorkoutAnalysis
-from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id, set_status, was_skipped
+from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id
 from app.routes.schedule import STRENGTH_ACTIVITY, build_calendar
 from app.schemas.sleep import parse_timezone
 from app.schemas.training_load import TrainingLoadRead
@@ -56,6 +56,7 @@ from app.training_load import (
     summarize,
     week_start,
 )
+from app.was_skipped import set_status, was_skipped
 from app.workout_summary import downsample_timed, round_floats, strip_samples
 
 router = APIRouter()

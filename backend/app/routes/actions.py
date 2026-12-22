@@ -9,9 +9,10 @@ from app.database import DbSession
 from app.models.action import WorkoutAction
 from app.models.inventory import WorkoutInventory
 from app.models.queue import WorkoutQueue
-from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id, set_composition
+from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id
 from app.schemas.action import ActionCreate, ActionRead
 from app.tenancy import get_owned
+from app.was_skipped import set_composition
 
 router = APIRouter()
 
