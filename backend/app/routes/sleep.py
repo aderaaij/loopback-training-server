@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.auth import CurrentUser
+from app.daily_writes import one_at_a_time
 from app.data_consent import RECOVERY, CurrentConsent
 from app.database import DbSession
 from app.models.sleep_sample import SleepSample
@@ -25,6 +26,7 @@ router = APIRouter()
 @router.post("/samples", response_model=SleepSamplesBulkResponse)
 def upload_samples(payload: SleepSamplesBulkCreate, db: DbSession, user: CurrentUser):
     tz = parse_timezone(payload.timezone)
+    one_at_a_time(db, user.id)
 
     rows = [
         {
@@ -85,6 +87,7 @@ def rederive(payload: SleepRederiveRequest, db: DbSession, user: CurrentUser):
     """Recompute daily rollups from stored samples — lets merge-logic changes
     be applied to history without any client involvement."""
     tz = parse_timezone(payload.timezone)
+    one_at_a_time(db, user.id)
     days = {
         payload.start_date + timedelta(days=i)
         for i in range((payload.end_date - payload.start_date).days + 1)
