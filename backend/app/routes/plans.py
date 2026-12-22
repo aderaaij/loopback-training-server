@@ -200,6 +200,16 @@ def _build_schedule_response(db: DbSession, user: User, plan: Plan) -> PlanSched
     )
 
 
+def _plan_to_change(db: DbSession, user: User, plan_id: uuid.UUID) -> Plan:
+    """The caller's plan, held until this request is done, for a write that
+    depends on what the plan holds now. Its metadata is written as a whole,
+    so of two sessions added at the same moment (an assistant sends its tool
+    calls together) the second write used to drop the first."""
+    plan = get_owned(db, Plan, plan_id, user)
+    db.refresh(plan, with_for_update=True)
+    return plan
+
+
 @router.post("", response_model=PlanRead, status_code=status.HTTP_201_CREATED)
 def create_plan(payload: PlanCreate, db: DbSession, user: CurrentUser):
     plan = Plan(
@@ -288,7 +298,9 @@ def complete_plan(plan_id: uuid.UUID, payload: PlanCompleteRequest, db: DbSessio
     (app/plan_start.py) — so the UI knows whether to suggest planning the
     next block.
     """
-    plan = get_owned(db, Plan, plan_id, user)
+    # Held, so a second tap finds the plan completed instead of adding the
+    # athlete's feedback again.
+    plan = _plan_to_change(db, user, plan_id)
     if plan.status != "active":
         raise HTTPException(status_code=400, detail="Only an active plan can be completed")
 
@@ -653,7 +665,7 @@ def _strength_plan(db: DbSession, user: User, plan_id: uuid.UUID) -> Plan:
     days, and the iOS app renders it as a gym cycle purely because a schedule
     is present. Guarded on write only; readers stay permissive so an existing
     plan can't 404 retroactively."""
-    plan = get_owned(db, Plan, plan_id, user)
+    plan = _plan_to_change(db, user, plan_id)
     if plan.activity_type != "strength":
         raise HTTPException(
             status_code=400,
@@ -759,7 +771,7 @@ def move_schedule_session(
 @router.delete("/{plan_id}/schedule", response_model=PlanScheduleResponse)
 def clear_plan_schedule(plan_id: uuid.UUID, db: DbSession, user: CurrentUser):
     """Remove the plan's whole schedule, weekly pattern and dated sessions alike."""
-    plan = get_owned(db, Plan, plan_id, user)
+    plan = _plan_to_change(db, user, plan_id)
     metadata = dict(plan.metadata_ or {})
     metadata.pop("schedule", None)
     plan.metadata_ = metadata

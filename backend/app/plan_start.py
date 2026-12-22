@@ -65,6 +65,12 @@ def start_due_plans(db: Session, user_id: uuid.UUID, today: date) -> list[Plan]:
             _still_running(today),
         )
         .order_by(Plan.start_date, Plan.created_at)
+        # A plan another request is changing right now is left alone: that
+        # request comes here itself after changing a date or a status, and the
+        # next pass takes the rest. Without this the hourly pass could make a
+        # block active that was being dropped. Skipped and not waited for, so
+        # two requests can't end up waiting for each other's plans.
+        .with_for_update(skip_locked=True)
     ).all()
     if not due:
         return []
