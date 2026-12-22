@@ -10,6 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from sqlalchemy.exc import DataError
 
 from app.auth import get_current_user
 from app.auth_events import client_ip, record_auth_event
@@ -18,7 +19,7 @@ from app.database import SessionLocal
 from app.mcp_mount import MCPDispatch, mcp_app
 from app.plan_start import start_plans_hourly
 from app.rate_limit import limiter
-from app.request_errors import request_invalid
+from app.request_errors import request_invalid, unencodable, unstorable
 from app.routes import actions, admin, auth, coach, config, feedback, fuel, health, health_metrics, inventory, me, nutrition, oauth, plan_notes, plans, queue, schedule, setbacks, shoes, sleep, workouts
 from app.version import __version__
 
@@ -92,6 +93,10 @@ app.add_exception_handler(RateLimitExceeded, _rate_limited)
 # A 422 quotes the input it refused, and some input cannot be written back:
 # without this such a request got a 500 (app/request_errors.py).
 app.add_exception_handler(RequestValidationError, request_invalid)
+
+# What passes validation and the database cannot take, for every route.
+app.add_exception_handler(DataError, unstorable)
+app.add_exception_handler(UnicodeEncodeError, unencodable)
 
 # The old unauthenticated server-rendered dashboard was removed 2026-07-18
 # (replaced by the authenticated SPA below); it lives on in git history only.
