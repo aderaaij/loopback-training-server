@@ -58,6 +58,32 @@ def dated_composition(workout_data: dict | None, when: datetime | None) -> dict 
     return {**workout_data, "scheduledDate": when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
+def _new_item(user, payload: QueueItemCreate, created_at: datetime | None = None) -> WorkoutQueue:
+    return WorkoutQueue(
+        user_id=user.id,
+        activity_type=payload.activity_type,
+        title=payload.title,
+        description=payload.description,
+        workout_data=dated_composition(payload.workout_data, payload.scheduled_date),
+        plan_id=payload.plan_id,
+        scheduled_date=payload.scheduled_date or _scheduled_date_from_data(payload.workout_data),
+        # Left out, the database fills it in.
+        **({"created_at": created_at} if created_at is not None else {}),
+    )
+
+
+def _schedule_check(db, user, plan_id: uuid.UUID | None) -> list[ValidationWarning]:
+    """The warnings that go with a create. By now the sessions are stored, so
+    a check that fails must not fail the request: the coach would read that as
+    nothing queued and queue everything again."""
+    try:
+        warnings, _ = run_validation(db, user, owned_plan_or_none(db, user, plan_id))
+        return [ValidationWarning.model_validate(w) for w in warnings]
+    except Exception:
+        logger.exception("The schedule check failed; the queued sessions are stored")
+        return []
+
+
 def queue_item_for_session_id(db, user_id: uuid.UUID, session_id: uuid.UUID) -> WorkoutQueue | None:
     """The queue item a session id from the phone stands for.
 
@@ -126,32 +152,6 @@ def _own_plan(db, user, plan_id: uuid.UUID | None) -> None:
     """
     if plan_id is not None:
         get_owned(db, Plan, plan_id, user)
-
-
-def _new_item(user, payload: QueueItemCreate, created_at: datetime | None = None) -> WorkoutQueue:
-    return WorkoutQueue(
-        user_id=user.id,
-        activity_type=payload.activity_type,
-        title=payload.title,
-        description=payload.description,
-        workout_data=dated_composition(payload.workout_data, payload.scheduled_date),
-        plan_id=payload.plan_id,
-        scheduled_date=payload.scheduled_date or _scheduled_date_from_data(payload.workout_data),
-        # Left out, the database fills it in.
-        **({"created_at": created_at} if created_at is not None else {}),
-    )
-
-
-def _schedule_check(db, user, plan_id: uuid.UUID | None) -> list[ValidationWarning]:
-    """The warnings that go with a create. By now the sessions are stored, so
-    a check that fails must not fail the request: the coach would read that as
-    nothing queued and queue everything again."""
-    try:
-        warnings, _ = run_validation(db, user, owned_plan_or_none(db, user, plan_id))
-        return [ValidationWarning.model_validate(w) for w in warnings]
-    except Exception:
-        logger.exception("The schedule check failed; the queued sessions are stored")
-        return []
 
 
 @router.post("", response_model=QueueItemCreatedRead, status_code=status.HTTP_201_CREATED)
