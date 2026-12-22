@@ -34,7 +34,7 @@ Built with FastAPI, PostgreSQL, SQLAlchemy, and React. The MCP (Model Context Pr
 - **Training load** — How hard the weeks actually were, worked out from the workouts already stored: effort (1–10) times minutes, per day and per week over every activity, and the last seven days against the athlete's usual week. On the dashboard's overview and for the coach (`get_training_load`). It describes what was done; it is not a risk score, and workouts without an effort score are counted beside it instead of guessed
 - **Device inventory** — Track what workouts are currently on the user's Apple Watch
 - **Missed workout feedback** — Record and query feedback when users miss scheduled workouts, with pattern detection for coaching
-- **Training plans** — Create and manage training plans with goals, guardrails, phases, and athlete context stored as flexible JSONB metadata, plus an explicit completion flow (rating + feedback fed back to the coaching context); a block built ahead of time starts by itself on its start date
+- **Training plans** — Create and manage training plans with goals, guardrails, phases, and athlete context stored as flexible JSONB metadata (a race the plan builds to is one of its goals, and plan reads list the plan's races), plus an explicit completion flow (rating + feedback fed back to the coaching context); a block built ahead of time starts by itself on its start date
 - **Looking back on a plan** — A summary of any plan, worked out from what was recorded: each week's distance, the first week against the best and the last, the longest run, VO2 max and resting heart rate over the plan, and its goals with what was measured for them (`GET /api/plans/{id}/summary`). The coach reads the same figures (`get_plan_summary`) and saves its review of the block on the plan (`save_plan_review`), where the phone app shows it on the finished plan
 - **Scheduling & calendar** — Attach a recurring weekly cadence to a plan and query a unified calendar that merges queued runs with scheduled strength sessions, flagging conflicts
 - **Strength app** — Each athlete can say which app they log strength training in (Hevy for now), or that they use none. The coach is then told that the sets, reps and weights are in that app, to read them through the app's own connector in the same assistant, and how to find each session there; a strength workout's context names the planned strength sessions it counts for. Loopback never calls the app
@@ -430,7 +430,7 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `POST` | `/api/plans` | Create a training plan |
-| `GET` | `/api/plans` | List plans (filters: `status`, `activity_type`; includes computed `progress` + `finishable`) |
+| `GET` | `/api/plans` | List plans (filters: `status`, `activity_type`; includes computed `progress`, `finishable` and `races`) |
 | `GET` | `/api/plans/{id}` | Get plan with metadata |
 | `PATCH` | `/api/plans/{id}` | Update plan fields |
 | `POST` | `/api/plans/{id}/complete` | Complete an active plan (rating/feedback stored as a coaching note) |

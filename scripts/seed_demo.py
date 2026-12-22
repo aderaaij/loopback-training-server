@@ -708,7 +708,8 @@ def main() -> None:
         "description": "Eight-week 10K build: three runs a week (easy / quality / long), down week 4, taper week 8. Goal: sub-55 on race day.",
         "metadata": {
             "goals": [
-                {"type": "race", "distance": "10k", "target_time": "0:55:00", "race_date": plan_end.isoformat()},
+                {"type": "race", "name": "Autumn 10K", "distance": "10k", "target_time": "0:55:00",
+                 "race_date": plan_end.isoformat(), "priority": "A"},
                 {"type": "weekly_volume", "target": 31, "unit": "km", "by_week": 6},
             ],
             # Metadata is free-form JSON on the server, but the iOS app decodes it
