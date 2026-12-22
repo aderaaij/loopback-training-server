@@ -75,7 +75,8 @@ def shifts(
     spent back on their feet come off the easy weeks.
 
     `goes_on` is the day the plan goes on after an earlier setback it was
-    already moved for. A relapse before that day finds the weeks up to it
+    already moved for, or the day of its first session when those were
+    pulled forward since. A relapse before that day finds the weeks up to it
     empty: their sessions are planned again from that day, and taking those
     weeks once more would plan them twice. So the week that comes again is
     never one before it. Nothing to choose when the relapse is over in time.

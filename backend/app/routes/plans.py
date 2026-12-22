@@ -15,7 +15,7 @@ from app.models.health_metrics import DailyHealthMetrics
 from app.models.plan import SCHEDULED_STATUSES, Plan, PlanReview
 from app.models.plan_note import PlanNote
 from app.models.queue import WorkoutQueue
-from app.models.setback import Setback
+from app.models.setback import REMOVED, Setback
 from app.models.user import User
 from app.models.workout import Workout
 from app.plan_start import start_due_plans
@@ -376,6 +376,12 @@ def complete_plan(plan_id: uuid.UUID, payload: PlanCompleteRequest, db: DbSessio
 @router.delete("/{plan_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_plan(plan_id: uuid.UUID, db: DbSession, user: CurrentUser):
     plan = get_owned(db, Plan, plan_id, user)
+    # What is left of deleted setbacks says that this plan moved (routes/setbacks.py).
+    db.execute(delete(Setback).where(
+        Setback.user_id == user.id,
+        Setback.kind == REMOVED,
+        Setback.plan_return["planId"].astext == str(plan.id),
+    ))
     db.delete(plan)
     db.commit()
 
@@ -537,6 +543,7 @@ def _summary(db: DbSession, user: User, plan: Plan, body: bool, recovery: bool) 
                 select(Setback)
                 .where(
                     Setback.user_id == user.id,
+                    Setback.kind != REMOVED,
                     Setback.start_date <= span.last,
                     or_(Setback.end_date.is_(None), Setback.end_date >= span.first),
                 )
