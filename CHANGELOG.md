@@ -12,8 +12,37 @@ System screen.
 
 ## [Unreleased]
 
+### Changed
+
+- **With `BOOTSTRAP_ADMIN_PASSWORD` set, the server does not start when the
+  admin cannot be set up.** The variable is there so that the first-run
+  setup screen is never open, which matters most on a public address, but a
+  failed bootstrap used to be logged and the server started anyway, setup
+  screen and all. It now stops instead, and also when the name in
+  `BOOTSTRAP_ADMIN_USERNAME` belongs to an ordinary account with a password
+  of its own while no admin has one, which bootstrap does not take over.
+  Without the variable nothing changes, and the usual starts (admin made,
+  password set, admin already has one) pass as before.
+
 ### Fixed
 
+- **A plain `postgresql://` or `postgres://` `DATABASE_URL` works.**
+  Railway, Render and most hosted databases hand out such an address, and the
+  server did not start with one: SQLAlchemy took it to mean the psycopg2
+  driver, which is not installed, and does not know `postgres://` at all. It
+  is now read as `postgresql+psycopg://`, with `?sslmode=require` and other
+  parameters kept, and the backups turn it back into an address `pg_dump`
+  reads. An address that names a driver is left as it is. Compose installs
+  are not affected: their address already names the driver.
+- **A database password written percent-encoded works.** Hosted databases
+  write a password with characters such as `@` or `/` percent-encoded in the
+  address (`p%40ss`), and the migrations stopped on it at start-up ("invalid
+  interpolation syntax"), so the server did not start.
+- **A database that is still starting no longer stops the first start.**
+  Compose waits for Postgres before it starts the server; Railway and Render
+  do not, and on a first deploy the migrations could reach a database that
+  was not up yet and stop the container. Start-up now waits up to 90 seconds
+  for the database to answer, then carries on as before.
 - **The phone's QR button, named as it reads in Portuguese.** The dialog that
   connects the phone told a Portuguese reader to tap "Scan QR code"; on a
   phone set to Portuguese the button reads "Ler código QR", and the dialog

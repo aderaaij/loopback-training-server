@@ -5,11 +5,15 @@ password, active or not. POST creates (or claims) the admin, returns a signed-
 in session, and hard-closes the moment a passworded admin exists.
 """
 
+import argparse
 import uuid
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
+from app import cli
+from app.config import get_settings
 from app.main import app
 from app.models.user import User
 from app.security import hash_password, verify_password
@@ -138,3 +142,31 @@ def test_setup_validation(session_factory):
     assert _setup(username="has space").status_code == 422
     assert _setup(username="x" * 33).status_code == 422
     assert _user_count(session_factory) == 0  # nothing slipped through
+
+
+# BOOTSTRAP_ADMIN_PASSWORD is set so that setup is never open, which matters
+# most on a public address. start.sh stops the start when bootstrap exits non-zero with a password set.
+def test_bootstrap_with_a_password_refuses_to_leave_setup_open(session_factory, monkeypatch):
+    monkeypatch.setattr(cli, "SessionLocal", session_factory)
+    _seed_user(session_factory, username="admin", role="user", password="their-own-password")
+    monkeypatch.setattr(get_settings(), "bootstrap_admin_username", "admin")
+    monkeypatch.setattr(get_settings(), "bootstrap_admin_password", "from-the-environment")
+    with pytest.raises(SystemExit) as stopped:
+        cli.cmd_bootstrap(argparse.Namespace())
+    assert stopped.value.code not in (0, None)
+    assert _status() is True  # what bootstrap refused to start with
+
+
+@pytest.mark.parametrize("seeded", ["seeded admin", "admin with a password", "nobody"])
+def test_bootstrap_with_a_password_passes_in_its_usual_cases(seeded, session_factory, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "SessionLocal", session_factory)
+    if seeded == "seeded admin":  # what the migrations leave: no password yet
+        _seed_user(session_factory)
+    elif seeded == "admin with a password":  # every start after the first
+        _seed_user(session_factory, password="changed-after-signing-in")
+    monkeypatch.setattr(get_settings(), "bootstrap_admin_username", "admin")
+    monkeypatch.setattr(get_settings(), "bootstrap_admin_password", "from-the-environment")
+    cli.cmd_bootstrap(argparse.Namespace())  # no SystemExit
+    assert _status() is False
+    if seeded == "admin with a password":
+        assert "unchanged" in capsys.readouterr().out

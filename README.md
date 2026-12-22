@@ -265,7 +265,7 @@ Everything is configured through environment variables in the root `.env` (read 
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `BOOTSTRAP_ADMIN_PASSWORD` | *(unset)* | Headless alternative to the browser setup screen: pre-sets the first-run admin password. Applied only while the admin has none, so rotating it later is a no-op. If that account was deleted and another admin exists, it is not made again |
+| `BOOTSTRAP_ADMIN_PASSWORD` | *(unset)* | Headless alternative to the browser setup screen: pre-sets the first-run admin password. Applied only while the admin has none, so rotating it later is a no-op. If that account was deleted and another admin exists, it is not made again. While it is set, the server does not start when that step fails, rather than start with the setup screen open |
 | `BOOTSTRAP_ADMIN_USERNAME` | `admin` | First-run admin username |
 | `POSTGRES_PASSWORD` / `POSTGRES_USER` / `POSTGRES_DB` | `training-api` | Database credentials (not published outside the compose network; also fed to the app as `DATABASE_URL`) |
 | `API_PORT` | `8001` | Host port for the API + dashboard |
