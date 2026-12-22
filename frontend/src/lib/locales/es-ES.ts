@@ -33,6 +33,8 @@ export const esES: Catalog = {
     'Password must be at least 8 characters': 'La contraseña debe tener al menos 8 caracteres',
     'Passwords do not match': 'Las contraseñas no coinciden',
     'Setup is already complete — sign in instead': 'La configuración ya está completa — inicia sesión',
+    'The server is busy — wait a moment and try again':
+      'El servidor está ocupado — espera un momento e inténtalo de nuevo',
     'Setup failed — is the server reachable?': 'La configuración ha fallado — ¿se puede acceder al servidor?',
     'Create your admin account': 'Crea tu cuenta de administrador',
     'Fresh install — this account manages members and settings. Athletes, yourself included, get their own account from an invitation link you make afterwards.':

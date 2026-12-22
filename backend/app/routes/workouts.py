@@ -162,8 +162,17 @@ def _for_coach(workout: Workout, consent: ConsentScope, schema):
     daily figure."""
     if consent.allows(BODY):
         return workout
-    read = schema.model_validate(workout)
+    return _without_body(schema.model_validate(workout))
+
+
+def _without_body(read):
+    """Blanks the `body` figures of a workout read. The column is not the only
+    place VO2 max can be: an upload to a server from before the column put
+    what it did not know in `data`, and such a workout still has it there."""
     read.vo2_max = None
+    data = getattr(read, "data", None)
+    if data:
+        read.data = {k: v for k, v in data.items() if k not in ("vo2Max", "vo2_max")}
     return read
 
 
@@ -676,7 +685,7 @@ def get_workout(
         return _for_coach(workout, consent, WorkoutRead)
     read = WorkoutRead.model_validate(workout)
     if not consent.allows(BODY):
-        read.vo2_max = None
+        _without_body(read)
     read.data = strip_samples(read.data)
     # The ORM float columns carry the same double-precision noise as the blob.
     for name, value in list(read):

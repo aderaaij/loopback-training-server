@@ -15,10 +15,11 @@ from sqlalchemy.exc import DataError
 from app.auth import get_current_user
 from app.auth_events import client_ip, record_auth_event
 from app.backup import run_scheduler
+from app.body_limit import BodyLimit
 from app.database import SessionLocal
 from app.mcp_mount import MCPDispatch, mcp_app
 from app.plan_start import start_plans_hourly
-from app.rate_limit import limiter
+from app.rate_limit import client_key, limiter
 from app.request_errors import request_invalid, unencodable, unstorable
 from app.routes import actions, admin, auth, coach, config, feedback, fuel, health, health_metrics, inventory, me, nutrition, oauth, plan_notes, plans, queue, schedule, setbacks, shoes, sleep, workouts
 from app.version import __version__
@@ -48,6 +49,9 @@ app = FastAPI(title="Training API", version=__version__, lifespan=lifespan)
 # The coach MCP at /mcp, dispatched ahead of the router (see app/mcp_mount.py).
 app.add_middleware(MCPDispatch)
 
+# Nobody without a working token gets a large body read (app/body_limit.py).
+app.add_middleware(BodyLimit)
+
 # React dashboard build (frontend/dist), baked into the image at /app/static.
 # Served same-origin so the existing Tailscale Funnel setup needs no CORS.
 # Absent in local dev, where Vite serves the frontend and proxies /api here.
@@ -67,12 +71,13 @@ _rl_event_last: dict[str, float] = {}
 
 def _rate_limited(request: Request, exc: Exception):
     ip = client_ip(request)
+    key = client_key(request)
     now = time.monotonic()
-    last = _rl_event_last.get(ip or "")
+    last = _rl_event_last.get(key)
     if last is None or now - last >= _RL_EVENT_WINDOW_S:
         if len(_rl_event_last) > 1024:  # bound the map under a many-IP flood
             _rl_event_last.clear()
-        _rl_event_last[ip or ""] = now
+        _rl_event_last[key] = now
         try:
             # The route's own DB session is unusable here (the request never
             # entered the route), so the audit row gets its own session.

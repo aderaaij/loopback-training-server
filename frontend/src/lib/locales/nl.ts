@@ -34,6 +34,8 @@ export const nl: Catalog = {
     'Password must be at least 8 characters': 'Het wachtwoord moet minstens 8 tekens lang zijn',
     'Passwords do not match': 'De wachtwoorden komen niet overeen',
     'Setup is already complete — sign in instead': 'De setup is al afgerond — je kunt gewoon inloggen',
+    'The server is busy — wait a moment and try again':
+      'De server heeft het druk — wacht even en probeer het opnieuw',
     'Setup failed — is the server reachable?': 'De setup is mislukt — is de server bereikbaar?',
     'Create your admin account': 'Maak je admin account aan',
     'Fresh install — this account manages members and settings. Athletes, yourself included, get their own account from an invitation link you make afterwards.':

@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
 from app import oauth
+from app.account_lock import hold_session
 from app.auth import CurrentUser
 from app.database import DbSession
 from app.mcp_mount import MCP_ENABLED
@@ -100,7 +101,7 @@ def consent_request(request_id: uuid.UUID, db: DbSession) -> ConsentRequest:
 
 
 @api.post("/requests/{request_id}/approve", response_model=Redirect)
-def approve(request_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Redirect:
+def approve(request_id: uuid.UUID, request: Request, user: CurrentUser, db: DbSession) -> Redirect:
     if user.role == "admin":
         # An admin has no training data; the token would be one to the
         # account-management API and nothing a coach can use.
@@ -108,6 +109,7 @@ def approve(request_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Redirect
             status_code=status.HTTP_403_FORBIDDEN,
             detail="An admin account has no training data to share. Sign in as the athlete instead.",
         )
+    hold_session(db, request, user)
     target = oauth.approve(db, request_id, user)
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_GONE)

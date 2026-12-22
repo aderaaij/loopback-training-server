@@ -65,6 +65,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 
+from app.account_lock import hold_account
 from app.auth_events import client_ip, record_auth_event
 from app.config import get_settings
 from app.models.api_token import ApiToken
@@ -415,11 +416,21 @@ def deny(db: Session, request_id: uuid.UUID) -> str | None:
     )
 
 
+def forget(db: Session, user_id: uuid.UUID) -> None:
+    """Drop the codes `user_id` approved that no assistant has traded in yet.
+
+    Staged, not committed. For the same moments as `pairing.forget`: a code
+    approved just before a password change would become a token just after it.
+    """
+    db.execute(delete(OAuthAuthorization).where(OAuthAuthorization.user_id == user_id))
+
+
 # ── what the SDK's handlers ask for ──
 
 
 class IssuedCode(AuthorizationCode):
     authorization_id: uuid.UUID
+    user_id: uuid.UUID
 
 
 class CoachOAuthProvider:
@@ -479,6 +490,7 @@ class CoachOAuthProvider:
             redirect_uri_provided_explicitly=row.redirect_uri_provided_explicitly,
             resource=row.resource,
             authorization_id=row.id,
+            user_id=row.user_id,
         )
 
     async def exchange_authorization_code(self, client: OAuthClientInformationFull, authorization_code: IssuedCode) -> OAuthToken:
@@ -486,6 +498,9 @@ class CoachOAuthProvider:
         return OAuthToken(access_token=token, token_type="Bearer")
 
     def _trade(self, code: IssuedCode) -> str:
+        # The account first: a password change at this moment either has
+        # already dropped the code or finds the token made here.
+        user = hold_account(self.db, code.user_id)
         # Deleting the row is what spends the code: of two requests carrying
         # the same one, only the first gets a row back.
         row = self.db.execute(
@@ -496,7 +511,6 @@ class CoachOAuthProvider:
             )
             .returning(OAuthAuthorization.user_id, OAuthAuthorization.client_id, OAuthAuthorization.client_name)
         ).first()
-        user = self.db.get(User, row.user_id) if row is not None else None
         if row is None or user is None or not user.is_active:
             self.db.commit()
             raise TokenError("invalid_grant", "authorization code does not exist")
