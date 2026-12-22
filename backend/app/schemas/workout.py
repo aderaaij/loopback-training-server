@@ -3,11 +3,26 @@ import uuid
 from datetime import date, datetime, timezone
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.local_day import zone
 from app.schemas.bounds import Instant
 
+
+# The measurements an upload carries, all optional.
+FIGURES = (
+    "duration", "total_distance", "total_energy_burned", "effort_score", "estimated_effort_score",
+    "end_heart_rate", "heart_rate_after_1min", "heart_rate_after_2min", "vo2_max",
+)
 
 _KNOWN_FIELDS = {
     "id", "activityType", "startDate", "endDate",
@@ -49,11 +64,29 @@ class WorkoutCreate(BaseModel):
         workout must not fail to upload over where it was recorded."""
         return value if zone(value) is not None else None
 
-    @field_validator(
-        "duration", "total_distance", "total_energy_burned", "effort_score", "estimated_effort_score",
-        "end_heart_rate", "heart_rate_after_1min", "heart_rate_after_2min", "vo2_max",
-        mode="before",
-    )
+    # The figures that were dropped for being no number. An upload that leaves
+    # one out or sends null says there is none; this says nothing about it, so
+    # a figure already stored stays (`create_workout`).
+    _no_number: frozenset[str] = PrivateAttr(default=frozenset())
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def note_dropped_figures(cls, values: Any, handler: Any) -> "WorkoutCreate":
+        sent = dict(values) if isinstance(values, dict) else {}
+        workout = handler(values)
+        dropped = set()
+        for name in FIGURES:
+            value = sent.get(cls.model_fields[name].alias or name, sent.get(name))
+            if value is not None and getattr(workout, name) is None:
+                dropped.add(name)
+        workout._no_number = frozenset(dropped)
+        return workout
+
+    def measured(self, name: str, stored: float | None) -> float | None:
+        """A figure for a workout that has `stored` for it already."""
+        return stored if name in self._no_number else getattr(self, name)
+
+    @field_validator(*FIGURES, mode="before")
     @classmethod
     def number_or_nothing(cls, value: Any) -> Any:
         """NaN and infinity are not figures, and one stored took every total

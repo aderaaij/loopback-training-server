@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.schemas.bounds import Instant
+from app.schemas.bounds import Composition, Instant, in_range
 from app.schemas.validation import ValidationWarning
 
 
@@ -13,7 +13,7 @@ class QueueItemCreate(BaseModel):
     activity_type: str = Field(alias="activityType")
     title: str
     description: str | None = None
-    workout_data: dict | None = Field(default=None, alias="workoutData")
+    workout_data: Composition | None = Field(default=None, alias="workoutData")
     plan_id: uuid.UUID | None = Field(default=None, alias="planId")
     # Optional explicit override; when omitted the route derives it from
     # workout_data.scheduledDate so existing callers keep working unchanged.
@@ -46,7 +46,9 @@ class QueueItemRead(BaseModel):
             raw = (self.workout_data or {}).get("scheduledDate")
             if isinstance(raw, str):
                 try:
-                    self.scheduled_date = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+                    when = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+                    # One off the calendar was stored before it was refused.
+                    self.scheduled_date = when if in_range(when) else None
                 except ValueError:
                     pass
         return self
@@ -73,7 +75,7 @@ class QueueItemUpdate(BaseModel):
     activity_type: str | None = Field(default=None, alias="activityType")
     title: str | None = None
     description: str | None = None
-    workout_data: dict | None = Field(default=None, alias="workoutData")
+    workout_data: Composition | None = Field(default=None, alias="workoutData")
     plan_id: uuid.UUID | None = Field(default=None, alias="planId")
     scheduled_date: Instant | None = Field(default=None, alias="scheduledDate")
 

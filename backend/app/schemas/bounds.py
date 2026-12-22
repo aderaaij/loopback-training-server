@@ -27,3 +27,26 @@ def _in_range(value: datetime) -> datetime:
 
 
 Instant = Annotated[datetime, AfterValidator(_in_range)]
+
+
+def session_date(composition: dict | None) -> datetime | None:
+    """The `scheduledDate` inside a session's composition, None for text that
+    is no date."""
+    raw = (composition or {}).get("scheduledDate")
+    if not isinstance(raw, str):
+        return None
+    try:
+        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _dated_in_range(composition: dict) -> dict:
+    when = session_date(composition)
+    if when is not None and not in_range(when):
+        raise ValueError(f"scheduledDate: the year must be between {_FIRST_YEAR} and {_LAST_YEAR}")
+    return composition
+
+
+# A session as the coach sends it. The phone schedules it by the date inside.
+Composition = Annotated[dict, AfterValidator(_dated_in_range)]

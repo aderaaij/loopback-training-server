@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from app import local_day
 from app.best_efforts import run_efforts
 from app.main import app
+from app.models.queue import WorkoutQueue
 
 NAN, INF = float("nan"), float("inf")
 # Valid ISO 8601. The first and last cannot be written in UTC, the other two
@@ -122,6 +123,47 @@ def test_a_figure_that_is_no_number_is_left_out_of_the_workout(client, bad):
     assert client.get("/api/workouts/load").json()["weekly"][0]["minutes"] == 90
 
 
+FIGURES = {
+    "duration": 3600.0,
+    "totalDistance": 10000.0,
+    "totalEnergyBurned": 600.0,
+    "effortScore": 7.0,
+    "estimatedEffortScore": 6.0,
+    "endHeartRate": 160.0,
+    "heartRateAfter1Min": 130.0,
+    "heartRateAfter2Min": 110.0,
+    "vo2Max": 50.0,
+}
+
+
+def _figures_after(client, second_upload):
+    run = workout(**FIGURES)
+    first = send(client, "POST", "/api/workouts", run).json()
+    names = [k for k in first if k.replace("_", "").lower() in {f.lower() for f in FIGURES}]
+    assert sorted(first[k] for k in names) == sorted(FIGURES.values())
+    for figure in FIGURES:
+        run.pop(figure)
+    r = send(client, "POST", "/api/workouts", {**run, **second_upload})
+    assert r.status_code == 201, r.text
+    return sorted((r.json()[k] for k in names), key=str), first, r.json()
+
+
+@pytest.mark.parametrize("bad", [NAN, INF, "NaN"], ids=str)
+def test_a_figure_that_is_no_number_does_not_erase_the_stored_one(client, bad):
+    _, first, again = _figures_after(client, dict.fromkeys(FIGURES, bad))
+    assert {**again, "updated_at": None} == {**first, "updated_at": None}
+
+
+@pytest.mark.parametrize("second", [{}, dict.fromkeys(FIGURES)], ids=["left out", "null"])
+def test_a_figure_that_is_not_there_any_more_still_goes(client, second):
+    assert _figures_after(client, second)[0] == [None] * len(FIGURES)
+
+
+def test_only_the_figure_that_is_no_number_stays(client):
+    _, _, again = _figures_after(client, {"duration": NAN, "totalDistance": 9000, "vo2Max": None})
+    assert (again["duration"], again["total_distance"], again["vo2_max"]) == (3600, 9000, None)
+
+
 @pytest.mark.parametrize("body", [[], [1], "run", 5])
 def test_a_body_that_is_not_a_workout(client, body):
     refused(client, "POST", "/api/workouts", body)
@@ -144,17 +186,30 @@ def test_session(client, when):
 
 
 @pytest.mark.parametrize("when", OFF_THE_CALENDAR)
-def test_a_composition_dated_off_the_calendar_is_an_undated_one(client, when):
-    """As one with a date that cannot be read at all always was."""
-    made = send(client, "POST", "/api/queue", session(workoutData={"scheduledDate": when}))
-    assert made.status_code == 201, made.text
-    action = send(
-        client, "POST", "/api/workouts/actions",
-        {"workoutId": made.json()["id"], "action": "edit", "composition": {"scheduledDate": when}},
-    ).json()
-    assert client.delete(f"/api/workouts/actions/{action['id']}").status_code == 200
+def test_the_date_inside_a_composition(client, when):
+    over = {"workoutData": {"scheduledDate": when}}
+    refused(client, "POST", "/api/queue", session(**over))
+    refused(client, "POST", "/api/queue/batch", [session(), session(**over)])
+    made = send(client, "POST", "/api/queue", session()).json()["id"]
+    refused(client, "PATCH", f"/api/queue/{made}", over)
+    edit = {"workoutId": made, "action": "edit", "composition": {"scheduledDate": when}}
+    refused(client, "POST", "/api/workouts/actions", edit)
+    refused(client, "POST", "/api/workouts/actions/batch", [edit])
+
+
+@pytest.mark.parametrize("when", OFF_THE_CALENDAR)
+def test_a_composition_stored_with_such_a_date_is_an_undated_one(client, session_factory, when):
+    """From before it was refused. The phone is not handed the session, as it
+    cannot read one without a date, and still gets the others."""
+    made = send(client, "POST", "/api/queue", session()).json()["id"]
+    with session_factory() as db:
+        db.get(WorkoutQueue, uuid.UUID(made)).workout_data = {"scheduledDate": when}
+        db.commit()
     for path in LISTS:
         assert client.get(path).status_code == 200, path
+    assert [i["scheduled_date"] for i in client.get("/api/queue").json()] == [None]
+    good = send(client, "POST", "/api/queue", session(workoutData={"scheduledDate": "2026-06-01T07:00:00Z"})).json()
+    assert [c["id"] for c in client.get("/api/workouts/queue").json()] == [good["id"]]
 
 
 @pytest.mark.parametrize("field", ["scheduledDate", "detectedAt", "acknowledgedAt", "newDate"])

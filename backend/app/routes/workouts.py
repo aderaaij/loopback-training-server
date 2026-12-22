@@ -23,6 +23,7 @@ from app.routes.schedule import STRENGTH_ACTIVITY, build_calendar
 from app.schemas.sleep import parse_timezone
 from app.schemas.training_load import TrainingLoadRead
 from app.schemas.workout import (
+    FIGURES,
     BestEffort,
     BestEffortDistance,
     BestEffortsRead,
@@ -182,9 +183,8 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
         # workout was recorded, so it leaves a zone already known alone.
         if recorded_in is not None:
             existing.time_zone = recorded_in
-        existing.duration = payload.duration
-        existing.total_distance = payload.total_distance
-        existing.total_energy_burned = payload.total_energy_burned
+        for name in FIGURES:
+            setattr(existing, name, payload.measured(name, getattr(existing, name)))
         existing.source = payload.source
         # A link the athlete made or removed by hand outlives a re-upload,
         # which only carries the app's automatic match.
@@ -200,12 +200,6 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
                 # can arrive with a later one, after the first upload put
                 # the run on the default pair.
                 _take_planned_shoe(db, user, existing)
-        existing.effort_score = payload.effort_score
-        existing.estimated_effort_score = payload.estimated_effort_score
-        existing.end_heart_rate = payload.end_heart_rate
-        existing.heart_rate_after_1min = payload.heart_rate_after_1min
-        existing.heart_rate_after_2min = payload.heart_rate_after_2min
-        existing.vo2_max = payload.vo2_max
         # `data` is deferred, so there is no old value here to hold the new
         # one against, and assigning the attribute would write the samples on
         # every upload, changed or not. The phone sends a run twice and a
