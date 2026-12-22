@@ -280,6 +280,7 @@ a:focus-visible {
 }
 
 .field-label {
+  display: block;
   font-family: var(--font-mono);
   font-size: 10.5px;
   letter-spacing: 0.5px;

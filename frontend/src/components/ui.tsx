@@ -1,6 +1,6 @@
 import { Warning } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { statusChip, statusLabel } from '../lib/activity'
 import { t } from '../lib/language'
 
@@ -82,21 +82,67 @@ export function ErrorNote({ error }: { error: unknown }) {
   )
 }
 
+/**
+ * A dialog over the page. The browser's own `<dialog>`, opened as a modal, so
+ * the keyboard stays inside it, Escape closes it and a screen reader is told
+ * what it is. Focus goes back to what opened it.
+ */
 export function Modal({
+  label,
   onClose,
   children,
   width = 420,
 }: {
+  /** What a screen reader calls the dialog: its title. */
+  label: string
   onClose: () => void
   children: ReactNode
   width?: number
 }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  // Read while rendering: by the time an effect runs, an autoFocus field has it.
+  const [opener] = useState(() => document.activeElement)
+  // A press that began on a field and ended outside the box is a text selection.
+  const pressedOutside = useRef(false)
+
+  useLayoutEffect(() => {
+    const dialog = ref.current
+    if (!dialog || dialog.open) return
+    const field = dialog.contains(document.activeElement) ? document.activeElement : null
+    dialog.showModal()
+    // Opening moves focus to the first button; keep the field that asked for it.
+    if (field instanceof HTMLElement) field.focus()
+  }, [])
+
+  // After the dialog has left the page: what is behind it cannot take focus before.
+  useEffect(
+    () => () => {
+      if (opener instanceof HTMLElement) opener.focus()
+    },
+    [opener],
+  )
+
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-box" style={{ width }} onClick={(e) => e.stopPropagation()}>
+    <dialog
+      ref={ref}
+      className="modal-overlay"
+      aria-label={label}
+      onCancel={(e) => {
+        // The caller decides, by no longer rendering it.
+        e.preventDefault()
+        onClose()
+      }}
+      onMouseDown={(e) => {
+        pressedOutside.current = e.target === e.currentTarget
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && pressedOutside.current) onClose()
+      }}
+    >
+      <div className="modal-box" style={{ width }}>
         {children}
       </div>
-    </div>
+    </dialog>
   )
 }
 
@@ -118,7 +164,7 @@ export function ConfirmDialog({
   onCancel: () => void
 }) {
   return (
-    <Modal onClose={onCancel}>
+    <Modal label={title} onClose={onCancel}>
       <div className="display" style={{ fontSize: 19, fontWeight: 600 }}>
         {title}
       </div>

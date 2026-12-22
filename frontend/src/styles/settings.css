@@ -13,7 +13,8 @@
   gap: 16px;
   flex-wrap: wrap;
 }
-.profile-card .avatar-lg {
+.avatar-lg {
+  flex-shrink: 0;
   width: 52px;
   height: 52px;
   border-radius: 14px;
@@ -111,10 +112,19 @@
 .users-table .u-head,
 .users-table .u-row {
   display: grid;
-  grid-template-columns: 2fr 0.9fr 0.7fr 1fr 0.8fr 1.4fr;
+  /* minmax: every row is a grid of its own, and a wide cell must not move its columns. */
+  grid-template-columns: minmax(0, 2fr) minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1.4fr);
   gap: 12px;
   align-items: center;
   padding: 13px 20px;
+}
+.u-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.users-table .only-sm {
+  display: none;
 }
 .u-actions {
   display: flex;
@@ -211,14 +221,26 @@
 }
 
 @media (max-width: 700px) {
-  /* Member · Tokens · Status · Actions — the tokens toggle stays reachable on
-     phones (it's the only way into per-device revoke). */
-  .users-table .u-head,
+  /* Two lines per member: who and the status, then tokens and actions. The
+     tokens toggle stays (it's the only way into per-device revoke). */
+  .users-table .u-head {
+    display: none;
+  }
   .users-table .u-row {
-    grid-template-columns: 2fr 0.55fr 0.85fr 1.2fr;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .users-table .u-row .u-status {
+    order: -1;
+    justify-content: flex-end;
+  }
+  .users-table .u-row > :first-child {
+    order: -2;
   }
   .users-table .hide-sm {
     display: none;
+  }
+  .users-table .only-sm {
+    display: inline;
   }
 }
 
