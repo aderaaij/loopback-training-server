@@ -144,9 +144,8 @@ def test_setup_validation(session_factory):
     assert _user_count(session_factory) == 0  # nothing slipped through
 
 
-# BOOTSTRAP_ADMIN_PASSWORD is set so that setup is never open, which the
-# Railway and Render setups promise on a public address. start.sh stops the
-# start when bootstrap exits non-zero with a password set.
+# BOOTSTRAP_ADMIN_PASSWORD is set so that setup is never open, which matters
+# most on a public address. start.sh stops the start when bootstrap exits non-zero with a password set.
 def test_bootstrap_with_a_password_refuses_to_leave_setup_open(session_factory, monkeypatch):
     monkeypatch.setattr(cli, "SessionLocal", session_factory)
     _seed_user(session_factory, username="admin", role="user", password="their-own-password")

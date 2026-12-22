@@ -655,6 +655,17 @@ export interface Plan {
   progress: PlanProgress | null
   /** Active plan that looks done — offer the celebrate-and-complete flow. */
   finishable: boolean
+  /** The races the plan names, soonest first, past ones too (since 0.1.51). */
+  races?: PlanRace[]
+}
+
+/** A race a plan names, read by the server from wherever the coach wrote it. */
+export interface PlanRace {
+  name: string | null
+  /** yyyy-MM-dd, a day, not a moment. */
+  date: string
+  /** "A": the race the plan builds to; "B": one on the way. */
+  priority: 'A' | 'B'
 }
 
 export interface PlanCompleteResponse {

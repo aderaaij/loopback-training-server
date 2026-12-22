@@ -34,7 +34,7 @@ Built with FastAPI, PostgreSQL, SQLAlchemy, and React. The MCP (Model Context Pr
 - **Training load** — How hard the weeks actually were, worked out from the workouts already stored: effort (1–10) times minutes, per day and per week over every activity, and the last seven days against the athlete's usual week. On the dashboard's overview and for the coach (`get_training_load`). It describes what was done; it is not a risk score, and workouts without an effort score are counted beside it instead of guessed
 - **Device inventory** — Track what workouts are currently on the user's Apple Watch
 - **Missed workout feedback** — Record and query feedback when users miss scheduled workouts, with pattern detection for coaching
-- **Training plans** — Create and manage training plans with goals, guardrails, phases, and athlete context stored as flexible JSONB metadata, plus an explicit completion flow (rating + feedback fed back to the coaching context); a block built ahead of time starts by itself on its start date
+- **Training plans** — Create and manage training plans with goals, guardrails, phases, and athlete context stored as flexible JSONB metadata (a race the plan builds to is one of its goals, and plan reads list the plan's races), plus an explicit completion flow (rating + feedback fed back to the coaching context); a block built ahead of time starts by itself on its start date
 - **Looking back on a plan** — A summary of any plan, worked out from what was recorded: each week's distance, the first week against the best and the last, the longest run, VO2 max and resting heart rate over the plan, and its goals with what was measured for them (`GET /api/plans/{id}/summary`). The coach reads the same figures (`get_plan_summary`) and saves its review of the block on the plan (`save_plan_review`), where the phone app shows it on the finished plan
 - **Scheduling & calendar** — Attach a recurring weekly cadence to a plan and query a unified calendar that merges queued runs with scheduled strength sessions, flagging conflicts
 - **Strength app** — Each athlete can say which app they log strength training in (Hevy for now), or that they use none. The coach is then told that the sets, reps and weights are in that app, to read them through the app's own connector in the same assistant, and how to find each session there; a strength workout's context names the planned strength sessions it counts for. Loopback never calls the app
@@ -212,12 +212,14 @@ If the server ends up publicly reachable: login is rate-limited (5/min per clien
 
 ## Hosting on Railway or Render
 
-No machine of your own to run it on? Loopback Server also runs on [Render](https://render.com) or [Railway](https://railway.com): the same image as in the Quick Start, a Postgres database from the platform, and an `https://` address on the internet, so there is nothing to expose and no certificate to look after. It costs money every month, and your health data is then stored on that company's machines; a server at home keeps it in your house. This needs Loopback Server 0.1.51 or newer: older versions cannot read the database address these platforms give the server.
+No machine of your own to run it on? Loopback Server is set up to run on [Render](https://render.com) or [Railway](https://railway.com): the same image as in the Quick Start, a Postgres database from the platform, and an `https://` address on the internet, so there is nothing to expose and no certificate to look after. It costs money every month, and your health data is then stored on that company's machines; a server at home keeps it in your house. This needs Loopback Server 0.1.53 or newer: older versions cannot read the database address these platforms give the server.
+
+> **Community-supported, and not tried on either platform yet.** These setups were written from the platforms' documentation, and the server was tested with the kind of database address and settings they use, but nobody has deployed one and reported back. The maintainer runs Loopback at home and does not run it on Render or Railway. Go through the checks after the first deploy before you rely on it, and please [open an issue](https://github.com/aderaaij/loopback-training-server/issues) with what worked and what didn't.
 
 Both set up the same things:
 
 - **The image of the 0.1 line**, `ghcr.io/aderaaij/loopback-training-server:0.1`, which follows every 0.1.x release and none of a 0.2 that may break things (see [Releases & upgrading](#releases--upgrading)).
-- **Postgres 16**, which the server's own `pg_dump` can back up. Both platforms default to a newer Postgres today, which it cannot.
+- **Postgres 16**, the version Docker Compose installs run, so a dump moves between the two. Both platforms default to 18 today, which the server backs up too, but nothing newer than 18.
 - **A disk at `/backups`** for the server's nightly and pre-upgrade dumps, so the **System** screen's backup check and **Back up now** work as they do at home. The dumps are kept by the same company as the database, so they protect you from a bad upgrade, not from losing the account.
 - **A generated admin password** (`BOOTSTRAP_ADMIN_PASSWORD`), so the setup screen, which lets whoever opens it first create the admin account, is never open on a public address.
 
@@ -225,15 +227,17 @@ After the first deploy:
 
 1. Copy the admin password from the platform (each platform's section below says where).
 2. Open the service's address, sign in as `admin` with it, click your name at the bottom of the sidebar to open **Settings**, and choose **Change password**. The variable can stay: it is only used while the admin has no password.
-3. Carry on with [4. Add your household](#4-add-your-household). The service's `https://` address is the one for the phone app and for assistants; the coach is at `/mcp` on it.
+3. On the **System** screen, choose **Back up now** and check that a backup appears.
+4. Carry on with [4. Add your household](#4-add-your-household). The service's `https://` address is the one for the phone app and for assistants; the coach is at `/mcp` on it.
 
-The settings under [Configuration](#configuration) work the same, set in the platform's variables instead of `.env`. Those that belong to Docker Compose (`IMAGE_TAG`, `API_PORT`, `POSTGRES_*`, `BACKUP_HOST_DIR`, `COMPOSE_FILE`, `DOMAIN`, `TS_*`) do nothing there. `PUBLIC_URL` is not needed: both platforms pass on the address and the `https` a request came in with, and the server reads its own address from each request, which keeps working when you add a domain of your own. Should an assistant fail to connect, open `https://<your address>/.well-known/oauth-protected-resource/mcp`: the `resource` in it should be your `https://` address followed by `/mcp`. If it starts with `http://`, set `PUBLIC_URL` to your `https://` address.
+The settings under [Configuration](#configuration) work the same, set in the platform's variables instead of `.env`. Those that belong to Docker Compose (`IMAGE_TAG`, `API_PORT`, `POSTGRES_*`, `BACKUP_HOST_DIR`, `COMPOSE_FILE`, `DOMAIN`, `TS_*`) do nothing there. `PUBLIC_URL` should not be needed: going by their documentation both platforms pass on the address and the `https` a request came in with, and the server reads its own address from each request, which keeps working when you add a domain of your own. Should an assistant fail to connect, open `https://<your address>/.well-known/oauth-protected-resource/mcp`: the `resource` in it should be your `https://` address followed by `/mcp`. If it starts with `http://`, set `PUBLIC_URL` to your `https://` address.
 
 ### Render
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/aderaaij/loopback-training-server)
+There is no Deploy to Render button until this has been tried once. To set it up:
 
-The button reads [`render.yaml`](render.yaml) and, once you approve it in your Render account, creates:
+1. Fork this repository on GitHub. Your fork is where Render reads [`render.yaml`](render.yaml), and later changes here reach your server only when you update the fork.
+2. In Render, choose **New → Blueprint**, connect the fork, and check what it is about to create and what that costs before you approve it:
 
 | What | Plan | Price (December 2026) |
 |---|---|---|
@@ -241,7 +245,7 @@ The button reads [`render.yaml`](render.yaml) and, once you approve it in your R
 | Disk `backups`, 5 GB at `/backups` | | $1.25 a month |
 | Postgres 16 `loopback-db`, not reachable from the internet | `0.1c-256mb`, 5 GB of storage | $6 + $1.50 a month |
 
-That is about $16 a month ([render.com/pricing](https://render.com/pricing)), in Render's Oregon region, its default. A region cannot be changed afterwards: for another one, fork this repository, add `region: frankfurt` (or `ohio`, `virginia`, `singapore`) to both entries in `render.yaml`, and deploy the fork.
+That is about $16 a month ([render.com/pricing](https://render.com/pricing)), in Render's Oregon region, its default. A region cannot be changed afterwards: for another one, add `region: frankfurt` (or `ohio`, `virginia`, `singapore`) to both entries in your fork's `render.yaml` before you create the Blueprint.
 
 **The free plan does not fit**, going by Render's own page ([render.com/docs/free](https://render.com/docs/free), read on 18 December 2026):
 
@@ -251,13 +255,13 @@ That is about $16 a month ([render.com/pricing](https://render.com/pricing)), in
 
 **The admin password** is under the `loopback` service's **Environment**, as `BOOTSTRAP_ADMIN_PASSWORD`. Render made it up when it created the service.
 
-**Upgrading:** **Manual Deploy → Deploy latest reference** on the service pulls the newest 0.1.x. Render pulls the image again on every deploy and never on its own. With a disk attached the server is down for the moment the new one takes to start, and an upgrade that changes the database writes a dump to the disk first. Render can also keep a Blueprint in step with later changes to `render.yaml` in this repository (Auto Sync, on by default); turn Auto Sync off on the Blueprint's settings page to decide every change yourself.
+**Upgrading:** **Manual Deploy → Deploy latest reference** on the service pulls the newest 0.1.x. Render pulls the image again on every deploy and never on its own. With a disk attached the server is down for the moment the new one takes to start, and an upgrade that changes the database writes a dump to the disk first. Render also applies later changes to your fork's `render.yaml` (Auto Sync, on by default); turn Auto Sync off on the Blueprint's settings page to decide every change yourself.
 
 **Client addresses:** Render's proxy is reported to pass on an `X-Forwarded-For` header the client wrote itself instead of replacing it (on [Render's feedback board](https://feedback.render.com/features/p/send-the-correct-xforwardedfor); its documentation does not say), and Render's own [FastAPI guide](https://render.com/articles/fastapi-production-best-practices) calls `*` a way to let anyone spoof their address. So `render.yaml` leaves `FORWARDED_ALLOW_IPS` unset: with `*`, anyone could choose the address the login limit counts. The price is that every client looks like Render's proxy: the login limit (5 a minute) is one limit shared by everybody, and the **System** screen's activity feed shows Render's addresses rather than people's. The same guide's way out is to trust only the address range Render's load balancers connect from; Render does not publish it, and once it is known, `FORWARDED_ALLOW_IPS` set to that range would give the server real addresses. Do not set it to `*` here.
 
 ### Railway
 
-There is no Deploy on Railway button yet: a Railway template is created and published from a Railway account, and Loopback's has not been made. [`deploy/railway/README.md`](deploy/railway/README.md) is its recipe, which works just as well by hand in a Railway project of your own. Two services, both from an image:
+There is no Deploy on Railway button yet: a Railway template is created and published from a Railway account, and Loopback's has not been made. [`deploy/railway/README.md`](deploy/railway/README.md) is its recipe, and lists the same settings for a Railway project you set up by hand. Two services, both from an image:
 
 | Service | Image | Volume | Settings |
 |---|---|---|---|
@@ -494,7 +498,7 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `POST` | `/api/plans` | Create a training plan |
-| `GET` | `/api/plans` | List plans (filters: `status`, `activity_type`; includes computed `progress` + `finishable`) |
+| `GET` | `/api/plans` | List plans (filters: `status`, `activity_type`; includes computed `progress`, `finishable` and `races`) |
 | `GET` | `/api/plans/{id}` | Get plan with metadata |
 | `PATCH` | `/api/plans/{id}` | Update plan fields |
 | `POST` | `/api/plans/{id}/complete` | Complete an active plan (rating/feedback stored as a coaching note) |

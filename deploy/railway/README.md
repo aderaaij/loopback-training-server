@@ -2,7 +2,9 @@
 
 A Railway template is made in a Railway account and published from there; nothing in this repository creates one. This file is the recipe for the maintainer who creates it, and it works the same for anyone who wants to set Loopback up by hand in a Railway project of their own. What a user reads is the README's [Hosting on Railway or Render](../../README.md#hosting-on-railway-or-render).
 
-It needs Loopback Server 0.1.51 or newer, the first release that reads the plain `postgresql://` address Railway hands out (`app/config.py`).
+**Not tried on Railway yet.** This was written from Railway's documentation and checked against the server on a computer, not on Railway itself. If you set it up, the checks under [Trying it once](#trying-it-once-before-the-button-goes-in) tell you whether it works, and [an issue](https://github.com/aderaaij/loopback-training-server/issues) with what you found helps the next person.
+
+It needs Loopback Server 0.1.53 or newer, the first release that reads the plain `postgresql://` address Railway hands out (`app/config.py`).
 
 ## Why there is no railway.json
 
@@ -12,7 +14,7 @@ Railway's config as code (`railway.json` / `railway.toml`) is read from a servic
 
 ### `Postgres`
 
-Railway's own Postgres image, version 16, added as a Docker image so that every value is one written here. The database Railway offers from its menu runs `postgres-ssl:18` today (the [template page](https://railway.com/deploy/postgres) names the image), and the server's `pg_dump` is version 17 (the image installs Debian's client, `backend/Dockerfile`), which refuses to dump a newer server: backups would fail. Compose installs run 16 as well.
+Railway's own Postgres image, version 16, added as a Docker image so that every value is one written here. The database Railway offers from its menu runs `postgres-ssl:18` today (the [template page](https://railway.com/deploy/postgres) names the image). The server backs that up too since 0.1.53, but nothing newer than 18. Compose installs run 16, so with 16 here a dump moves between the two.
 
 | Setting | Value |
 |---|---|

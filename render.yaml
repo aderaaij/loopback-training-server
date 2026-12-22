@@ -1,13 +1,14 @@
 # Loopback Server on Render: a web service running the published image, a
-# Postgres database, and a disk for the server's own backups. The Deploy to
-# Render button reads this file from the repository root. README "Hosting on
+# Postgres database, and a disk for the server's own backups. Render reads
+# this file from the root of a fork of this repository. Not tried on Render
+# yet. README "Hosting on
 # Railway or Render" says what it costs, what to do after the first deploy,
 # and why the free plan does not fit. Spec: https://render.com/docs/blueprint-spec
 # Schema: https://render.com/schema/render.yaml.json
 #
-# A Blueprint made from this file may follow it on later syncs (Render's
-# Auto Sync), so a change here can reach servers that are already running:
-# see CLAUDE.md "Deployment" before editing.
+# A Blueprint follows later changes to its file (Render's Auto Sync), so a
+# change here can reach running servers whose owners update their fork: see
+# CLAUDE.md "Deployment" before editing.
 
 services:
   - type: web
@@ -18,7 +19,7 @@ services:
       # safe, and nothing from a 0.2 that may break things. Not latest, which
       # follows unreleased main. Render pulls the tag again on every deploy
       # and never on its own, so "Manual Deploy > Deploy latest reference"
-      # is the upgrade. Needs 0.1.51 or newer, the first release that reads
+      # is the upgrade. Needs 0.1.53 or newer, the first release that reads
       # the database address Render hands out.
       url: ghcr.io/aderaaij/loopback-training-server:0.1
     # The cheapest paid instance (0.5 CPU, 512 MB). Free sleeps after 15
@@ -34,7 +35,7 @@ services:
       sizeGB: 5
     envVars:
       # postgresql://…, which the server reads as postgresql+psycopg:// since
-      # 0.1.51 (app/config.py).
+      # 0.1.53 (app/config.py).
       - key: DATABASE_URL
         fromDatabase:
           name: loopback-db
@@ -69,8 +70,9 @@ databases:
     user: loopback
     # The cheapest paid database. Free ones expire after 30 days.
     plan: 0.1c-256mb
-    # Not Render's default (18): the image's pg_dump is version 17, which
-    # cannot dump a newer server, and Compose installs run 16.
+    # What Compose installs run, so a dump moves between the two. Render's
+    # default is 18, which the server backs up too since 0.1.53. Write a
+    # version either way: the image's pg_dump refuses one newer than 18.
     postgresMajorVersion: "16"
     diskSizeGB: 5
     # Reachable from the web service over Render's private network only.
