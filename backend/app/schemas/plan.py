@@ -14,8 +14,9 @@ class PlanCreate(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     name: str
-    activity_type: str = Field(alias="activityType")
-    status: str = "active"
+    # The lengths the columns hold; past them the database refused the write.
+    activity_type: str = Field(alias="activityType", max_length=100)
+    status: str = Field(default="active", max_length=50)
     start_date: date = Field(alias="startDate")
     end_date: date | None = Field(default=None, alias="endDate")
     description: str | None = None
@@ -97,8 +98,8 @@ class PlanUpdate(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     name: str | None = None
-    activity_type: str | None = Field(default=None, alias="activityType")
-    status: str | None = None
+    activity_type: str | None = Field(default=None, alias="activityType", max_length=100)
+    status: str | None = Field(default=None, max_length=50)
     start_date: date | None = Field(default=None, alias="startDate")
     end_date: date | None = Field(default=None, alias="endDate")
     description: str | None = None
