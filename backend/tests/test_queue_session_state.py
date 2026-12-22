@@ -42,8 +42,7 @@ def check_in(client, session_id, **over):
         "dismissed": False,
         **over,
     }
-    r = client.post("/api/workouts/feedback", json=body)
-    assert r.status_code == 201, r.text
+    return client.post("/api/workouts/feedback", json=body)
 
 
 def workout(client, **over):
@@ -148,11 +147,20 @@ def test_a_check_in_finds_a_session_by_its_inner_id(client_a, client_b):
     sid = session(client_a, workoutData=composition(id=inner))["id"]
     theirs = session(client_b, workoutData=composition(id=inner))["id"]
 
-    check_in(client_a, inner, action="move", newDate="2027-01-07T07:00:00Z")
+    assert check_in(client_a, inner, action="move", newDate="2027-01-07T07:00:00Z").status_code == 201
     assert stored(client_a, sid)["workout_data"]["scheduledDate"] == "2027-01-07T07:00:00Z"
-    check_in(client_a, inner)
+    assert check_in(client_a, inner).status_code == 201
     assert stored(client_a, sid)["status"] == "skipped"
     assert stored(client_b, theirs)["status"] == "pending"
+
+
+def test_a_check_in_under_the_id_of_another_is_a_conflict(client_a, client_b):
+    """It was a 500, which the app retries. A 409 it takes as already sent."""
+    sid, fid = session(client_a)["id"], str(uuid.uuid4())
+    assert check_in(client_a, sid, id=fid).status_code == 201
+    assert check_in(client_a, sid, id=fid).status_code == 201  # sent again
+    assert check_in(client_a, session(client_a)["id"], id=fid).status_code == 409
+    assert check_in(client_b, sid, id=fid).status_code == 409
 
 
 # --- order -------------------------------------------------------------------

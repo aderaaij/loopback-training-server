@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
@@ -16,6 +16,9 @@ router = APIRouter()
 @router.post("", status_code=status.HTTP_201_CREATED)
 def submit_feedback(payload: FeedbackCreate, db: DbSession, user: CurrentUser):
     """Record feedback for a missed workout. Idempotent upsert per (user, workout_id)."""
+    known = db.get(WorkoutFeedback, payload.id)
+    if known is not None and (known.user_id, known.workout_id) != (user.id, payload.workout_id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Feedback id belongs to another check-in")
     values = {
         "id": payload.id,
         "user_id": user.id,
