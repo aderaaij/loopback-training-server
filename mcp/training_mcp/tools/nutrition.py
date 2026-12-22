@@ -1,12 +1,11 @@
 """MCP tools for querying dietary intake synced from HealthKit."""
 
 import logging
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastmcp import FastMCP
 from pydantic import Field
 
-from training_mcp.schemas import NutritionPeriod
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
 
@@ -67,7 +66,7 @@ async def get_nutrition(
 async def get_nutrition_summary(
     start_date: str,
     end_date: str | None = None,
-    period: NutritionPeriod = "week",
+    period: Literal["week", "month"] = "week",
     timezone: str | None = None,
 ) -> list | dict:
     """Diet, body weight and training load aligned on the same periods.

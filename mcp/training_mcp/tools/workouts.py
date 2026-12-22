@@ -6,10 +6,11 @@ from typing import Annotated
 from fastmcp import FastMCP
 from pydantic import Field
 
-from training_mcp.schemas import RecordedActivity, SummaryPeriod
+from training_mcp.schemas import SummaryPeriod
 from training_mcp.services.api_client import client
 from training_mcp.tools.pace import METERS_PER_MILE, clock
 from training_mcp.wire import text_result
+from training_mcp.workout_types import RecordedActivity
 
 logger = logging.getLogger(__name__)
 
