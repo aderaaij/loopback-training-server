@@ -1,5 +1,8 @@
-"""The answer to a request that fails validation, written so that it can
-always be written.
+"""Two answers to a request that is at fault: one that fails validation, and
+one that passes it and holds something the database cannot take.
+
+**A request that fails validation**, answered so that it can always be
+written.
 
 FastAPI answers such a request with a 422 that quotes the offending input
 back (`detail[].input`), as JSON in UTF-8. The body was read with
@@ -23,11 +26,28 @@ it always wrote. Only when it cannot is the quoted input cleaned: what cannot
 be encoded becomes U+FFFD, the usual mark for "something was here that could
 not be shown", and a number JSON cannot write becomes its name.
 
-This is about the 422 only. A body that passes validation and carries such
-text goes on to the route, and text Postgres cannot store is the route's to
-refuse (app/pairing.py and app/invites.py do).
+**A request that passes validation and cannot be stored or looked up**
+(`unstorable`, `unencodable`). Postgres keeps no NUL in text and none in JSONB,
+half a surrogate pair cannot be sent to it at all, and JSONB takes neither
+that nor `NaN`. A `str` or a `dict` field lets all of them through, from a
+body, a query string or a form, and the route found out when the statement
+failed: a 500, on the login as on nearly every route that stores text. The same
+went for text longer than its column and a number larger than its type.
+
+The answer hangs on the failure and not on a look through each request
+beforehand, for three reasons. It costs an ordinary request nothing, where
+looking would mean going through a workout upload of a megabyte a second time.
+It refuses only what really cannot be stored, so a route that drops such
+characters on purpose (app/pairing.py, app/invites.py, `_storable` in
+schemas/workout.py) goes on doing so. And a route added later is covered. The
+statement failed, so its transaction is rolled back when the session closes.
+
+Each one is logged with its route and the database's code for it, never with
+the value: if the server itself ever made such a value, that line is where it
+shows, now that there is no traceback.
 """
 
+import logging
 import math
 import re
 
@@ -36,6 +56,9 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
+
+logger = logging.getLogger("uvicorn.error")
 
 # A real pair is one character in a `str`, so any of these is half of one.
 _LONE_SURROGATE = re.compile("[\ud800-\udfff]")
@@ -63,3 +86,44 @@ async def request_invalid(request: Request, exc: RequestValidationError) -> JSON
         # What the three cases raise (UnicodeEncodeError, UnicodeDecodeError
         # and json's refusal of NaN) are all ValueErrors.
         return JSONResponse(status_code=422, content={"detail": jsonable_encoder(writable(exc.errors()))})
+
+
+_BAD_TEXT = (
+    "This request holds something that cannot be stored: a NUL character, half of a character, "
+    "or a number that is not one."
+)
+
+# What the caller is told, by Postgres' code for the failure. psycopg refuses
+# a NUL in text itself, before anything is sent, and gives no code.
+#
+# Any other data error (a division by zero, a zone name it does not know) is
+# the server's own mistake and stays a 500.
+_UNSTORABLE: dict[str | None, str] = {
+    None: _BAD_TEXT,
+    "22021": _BAD_TEXT,  # character_not_in_repertoire
+    "22P05": _BAD_TEXT,  # untranslatable_character: a NUL in JSONB
+    "22P02": _BAD_TEXT,  # invalid_text_representation: half a pair, or NaN, in JSONB
+    "22001": "This request holds a text that is too long for its field.",
+    "22003": "This request holds a number that is too large for its field.",
+}
+
+
+def _refused(request: Request, code: str, detail: str) -> JSONResponse:
+    route = getattr(request.scope.get("route"), "path", None)
+    logger.warning("%s %s: refused a value that cannot be stored (%s)", request.method, route, code)
+    return JSONResponse(status_code=422, content={"detail": detail})
+
+
+async def unstorable(request: Request, exc: DataError) -> JSONResponse:
+    code = getattr(exc.orig, "sqlstate", None)
+    if code not in _UNSTORABLE:
+        raise exc
+    return _refused(request, code or "NUL", _UNSTORABLE[code])
+
+
+async def unencodable(request: Request, exc: UnicodeEncodeError) -> JSONResponse:
+    # psycopg writing a parameter, or argon2 a password. The database cannot
+    # hold half a pair, so one can only have come in with the request.
+    if not _LONE_SURROGATE.search(exc.object[exc.start : exc.end]):
+        raise exc
+    return _refused(request, "half a surrogate pair", _BAD_TEXT)

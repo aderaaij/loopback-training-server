@@ -491,7 +491,7 @@ export function Health() {
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 18 }}>
         <div className="seg-toggle">
           {RANGES.map((r) => (
-            <button key={r.key} className={range.key === r.key ? 'on' : ''} onClick={() => setRange(r)}>
+            <button key={r.key} className={range.key === r.key ? 'on' : ''} aria-pressed={range.key === r.key} onClick={() => setRange(r)}>
               {rangeLabel(r.key)}
             </button>
           ))}

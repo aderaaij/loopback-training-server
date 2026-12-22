@@ -5,6 +5,7 @@ import os
 from datetime import date
 
 from fastmcp import FastMCP
+from starlette.middleware import Middleware
 
 from training_mcp import instructions
 from training_mcp.config import ENV_FILE, settings
@@ -34,6 +35,10 @@ mcp = FastMCP(
 )
 
 mcp.add_middleware(ConsentMiddleware())
+
+# For whatever serves `mcp` over HTTP: the date in the instructions is set
+# again for each session. Over stdio a process is one session.
+HTTP_MIDDLEWARE = [Middleware(instructions.DatedInstructions, server=mcp)]
 
 mcp.mount(coaching_router)
 mcp.mount(pace_router)
@@ -81,6 +86,7 @@ def main() -> None:
             transport="http",
             host=os.environ.get("MCP_HOST", "0.0.0.0"),
             port=int(os.environ.get("MCP_PORT", "8590")),
+            middleware=HTTP_MIDDLEWARE,
         )
     else:
         mcp.run()

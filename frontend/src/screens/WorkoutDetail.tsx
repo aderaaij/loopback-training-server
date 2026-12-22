@@ -1,7 +1,9 @@
-import { BracketsCurly, Brain, CaretDown, CaretUp, Trash } from '@phosphor-icons/react'
-import { Fragment, Suspense, lazy, useMemo, useState } from 'react'
+import { BracketsCurly, CaretDown, CaretUp, Trash } from '@phosphor-icons/react'
+import { Suspense, lazy, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { CoachTextCard } from '../components/CoachTextCard'
 import { usePageHeader } from '../components/PageHeader'
+import { WorkoutExtras } from '../components/WorkoutExtras'
 
 // Leaflet is ~150 kB — only fetched when a workout actually has a route.
 const RouteMap = lazy(() => import('../components/RouteMap').then((m) => ({ default: m.RouteMap })))
@@ -19,7 +21,7 @@ import {
   zoneBands,
 } from '../components/charts'
 import { ConfirmDialog, ErrorNote, Loading, SectionLabel, StatusPill } from '../components/ui'
-import { activityMeta, sourceMeta, statusLabel } from '../lib/activity'
+import { activityMeta, missedReasonLabel, sourceMeta, statusLabel } from '../lib/activity'
 import {
   distanceUnit,
   distanceValue,
@@ -35,7 +37,6 @@ import {
   paceUnit,
 } from '../lib/format'
 import { t, tn, tx } from '../lib/language'
-import { type Span, parseLightMarkdown } from '../lib/lightMarkdown'
 import { type Units, useUnits } from '../lib/units'
 import {
   useDeleteWorkout,
@@ -45,12 +46,12 @@ import {
   useWorkoutHeartRate,
   useWorkoutSplits,
 } from '../lib/queries'
+import { averageSplitPace, fastestSplitPace, isPartialSplit, splitPace } from '../lib/workoutTotals'
 import type {
   CompositionStep,
   PlanDeviation,
   RoutePoint,
   TimedSample,
-  WorkoutAnalysis,
   WorkoutComposition,
   WorkoutContext,
   WorkoutSplit,
@@ -152,17 +153,17 @@ function EffortCard({
     actual != null && estimated != null && Math.round(actual) !== Math.round(estimated)
       ? actual > estimated
         ? tn(
-            'Harder than the coach predicted ({n} point) — logged for plan calibration.',
-            'Harder than the coach predicted ({n} points) — logged for plan calibration.',
+            'Harder than the watch estimated ({n} point).',
+            'Harder than the watch estimated ({n} points).',
             points,
           )
         : tn(
-            'Easier than the coach predicted ({n} point) — logged for plan calibration.',
-            'Easier than the coach predicted ({n} points) — logged for plan calibration.',
+            'Easier than the watch estimated ({n} point).',
+            'Easier than the watch estimated ({n} points).',
             points,
           )
       : actual != null && estimated != null
-        ? t('Matched the coach’s estimate.')
+        ? t('Matched the watch’s estimate.')
         : null
 
   return (
@@ -191,7 +192,7 @@ function EffortCard({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {actual != null && estimated != null && (
             <div>
-              <div className="mono-label">{t('LLM estimated')}</div>
+              <div className="mono-label">{t('Watch estimate')}</div>
               <div className="display" style={{ fontSize: 24, fontWeight: 600, color: 'var(--blue)' }}>
                 {Math.round(estimated)}
                 <span style={{ fontSize: 12, color: 'var(--faint)' }}>/10</span>
@@ -414,7 +415,7 @@ function PlanLinkCard({ context, units }: { context: WorkoutContext; units: Unit
       )}
       {fb && !fb.dismissed && (
         <div style={{ fontSize: 13, color: 'var(--amber)', marginTop: qi ? 10 : 4, lineHeight: 1.5 }}>
-          {feedbackActionLabel(fb.action)} — {fb.reason}
+          {feedbackActionLabel(fb.action)} — {missedReasonLabel(fb.reason)}
           {fb.reason_note ? ` · ${fb.reason_note}` : ''}
           {fb.new_date ? ` → ${fmtDayYear(fb.new_date)}` : ''}
         </div>
@@ -433,89 +434,26 @@ function PlanLinkCard({ context, units }: { context: WorkoutContext; units: Unit
   )
 }
 
-function AnalysisLine({ spans }: { spans: Span[] }) {
-  return (
-    <>
-      {spans.map((s, i) =>
-        s.bold ? <strong key={i}>{s.text}</strong> : s.italic ? <em key={i}>{s.text}</em> : <Fragment key={i}>{s.text}</Fragment>,
-      )}
-    </>
-  )
-}
-
-/** What the coach concluded about this run, saved from a conversation. The
- *  text is the coach's own and stays in the language it was written in. */
-function AnalysisCard({ analysis, onRemove }: { analysis: WorkoutAnalysis; onRemove: () => void }) {
-  const blocks = useMemo(() => parseLightMarkdown(analysis.summary), [analysis.summary])
-  const replaced = analysis.updated_at !== analysis.created_at
-  return (
-    <div className="chart-card analysis-card">
-      <div className="chart-head">
-        <span className="analysis-label">
-          <Brain size={15} color="var(--accent)" />
-          <SectionLabel>{t('Coach’s analysis')}</SectionLabel>
-        </span>
-        <span className="mono-meta">
-          {replaced
-            ? t('Updated {date}', { date: fmtDayYear(analysis.updated_at) })
-            : t('Written {date}', { date: fmtDayYear(analysis.created_at) })}
-        </span>
-      </div>
-      {analysis.headline && <div className="analysis-headline">{analysis.headline}</div>}
-      <div className="analysis-text">
-        {blocks.map((block, i) =>
-          block.kind === 'list' ? (
-            <ul key={i}>
-              {block.lines.map((line, j) => (
-                <li key={j}>
-                  <AnalysisLine spans={line} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p key={i}>
-              {block.lines.map((line, j) => (
-                <Fragment key={j}>
-                  {j > 0 && <br />}
-                  <AnalysisLine spans={line} />
-                </Fragment>
-              ))}
-            </p>
-          ),
-        )}
-      </div>
-      <div className="analysis-foot">
-        <button className="analysis-remove" onClick={onRemove}>
-          <Trash size={14} />
-          {t('Remove')}
-        </button>
-      </div>
-    </div>
-  )
-}
-
 function Splits({ splits, units }: { splits: WorkoutSplit[]; units: Units }) {
-  const usable = splits.filter((s) => s.pace != null || (s.duration != null && s.distance != null))
-  if (usable.length === 0) return null
-  const paceOfSplit = (s: WorkoutSplit) =>
-    s.pace ?? (s.duration! / (s.distance! / 1000))
-  const paces = usable.map(paceOfSplit)
-  const fast = Math.min(...paces)
+  const usable = splits.filter((s) => splitPace(s) != null)
+  const fast = fastestSplitPace(usable)
+  if (fast == null) return null
+  const paces = usable.map((s) => splitPace(s)!)
   const slow = Math.max(...paces)
-  const avg = paces.reduce((a, b) => a + b, 0) / paces.length
 
   return (
     <div className="chart-card" style={{ background: 'var(--card)', paddingBottom: 10 }}>
       <div className="chart-head">
         {/* The server cuts splits per km. Rows stay km-indexed; only the pace converts. */}
         <SectionLabel>{t('1 km splits')}</SectionLabel>
-        <span className="mono-meta">{t('avg {pace}', { pace: fmtPaceWithUnit(avg, units) })}</span>
+        <span className="mono-meta">{t('avg {pace}', { pace: fmtPaceWithUnit(averageSplitPace(usable), units) })}</span>
       </div>
       {usable.map((s, i) => {
-        const pace = paceOfSplit(s)
+        const pace = splitPace(s)!
+        const partial = isPartialSplit(s)
         const isFast = pace === fast
-        const pct = slow === fast ? 100 : Math.round(45 + ((slow - pace) / (slow - fast)) * 55)
-        const partial = s.distance != null && s.distance < 950
+        // A short last piece can be faster than the fastest kilometre.
+        const pct = slow <= fast ? 100 : Math.min(100, Math.round(45 + ((slow - pace) / (slow - fast)) * 55))
         const label = partial ? fmtNumber(s.distance! / 1000, 2) : String(s.index ?? i + 1)
         return (
           <div className="split-row" key={i}>
@@ -704,8 +642,9 @@ export function WorkoutDetail() {
       </div>
 
       {context?.analysis && (
-        <AnalysisCard
-          analysis={context.analysis}
+        <CoachTextCard
+          label={t('Coach’s analysis')}
+          text={context.analysis}
           onRemove={() => {
             removeAnalysis.reset()
             setConfirmRemoveAnalysis(true)
@@ -732,6 +671,8 @@ export function WorkoutDetail() {
           />
         </div>
       )}
+
+      <WorkoutExtras workout={workout} units={units} />
 
       {context && <PlanLinkCard context={context} units={units} />}
 
@@ -799,7 +740,11 @@ export function WorkoutDetail() {
           )}
           confirmLabel={t('Delete')}
           busy={deleteWorkout.isPending}
-          onCancel={() => setConfirmDelete(false)}
+          error={deleteWorkout.error}
+          onCancel={() => {
+            deleteWorkout.reset()
+            setConfirmDelete(false)
+          }}
           onConfirm={() => {
             deleteWorkout.mutate(workout.id, {
               onSuccess: () => navigate('/workouts'),

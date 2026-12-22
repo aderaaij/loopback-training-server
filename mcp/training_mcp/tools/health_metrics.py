@@ -1,9 +1,12 @@
 """MCP tools for querying daily health metrics."""
 
 import logging
+from typing import Annotated
 
 from fastmcp import FastMCP
+from pydantic import Field
 
+from training_mcp.annotations import reads
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
 
@@ -12,15 +15,16 @@ logger = logging.getLogger(__name__)
 health_metrics_router = FastMCP("health-metrics")
 
 
-@health_metrics_router.tool()
+@health_metrics_router.tool(**reads("Daily health metrics"))
 @text_result
 async def get_health_metrics(
     start_date: str,
     end_date: str | None = None,
+    limit: Annotated[int, Field(ge=1, le=1000)] = 120,
 ) -> list | dict:
     """Get daily health metrics synced from HealthKit.
 
-    One row per day. Which metrics a row carries varies by athlete — sleep,
+    One row per day, newest first. Which metrics a row carries varies by athlete — sleep,
     resting HR, HRV, respiratory rate, SpO2, sleeping wrist temperature, weight, body composition, VO2Max,
     steps and energy are all possible. Read the fields that are present rather
     than assuming a fixed set; a field that isn't there is not a zero, and not
@@ -50,18 +54,29 @@ async def get_health_metrics(
     Args:
         start_date: Start date (YYYY-MM-DD)
         end_date: End date (YYYY-MM-DD), defaults to today
+        limit: Max days returned, newest first (default 120). A longer period
+            is cut off at its older end: ask for the part you need, or raise
+            the limit when it takes every day of a year.
     """
     try:
-        return await client.get_health_metrics(
+        rows = await client.get_health_metrics(
             start_date=start_date,
             end_date=end_date,
         )
+        if not isinstance(rows, list):
+            return rows
+        # When the row was stored says nothing about the athlete, and on a
+        # long period it is a fifth of the answer.
+        return [
+            {key: value for key, value in row.items() if key not in ("created_at", "updated_at")}
+            for row in rows[:limit]
+        ]
     except Exception as e:
         logger.error(f"Failed to get health metrics: {e}")
         return {"error": str(e)}
 
 
-@health_metrics_router.tool()
+@health_metrics_router.tool(**reads("Daily metrics against the usual"))
 @text_result
 async def get_metrics_vs_usual() -> list | dict:
     """The athlete's last 7 days of each daily metric against their own usual.

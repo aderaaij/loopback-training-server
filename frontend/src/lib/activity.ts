@@ -131,8 +131,36 @@ export function statusLabel(status: string): string {
       return t('active')
     case 'archived':
       return t('archived')
+    case 'upcoming':
+      return t('upcoming')
+    case 'abandoned':
+      return t('abandoned')
     default:
       return status
+  }
+}
+
+/** Why a session was missed, in words. Spelled out so each one is a text `t()` can find. */
+export function missedReasonLabel(reason: string): string {
+  switch (reason) {
+    case 'busy':
+      return t('Too busy')
+    case 'tired':
+      return t('Tired')
+    case 'weather':
+      return t('Weather')
+    case 'soreness':
+      return t('Soreness')
+    case 'sick':
+      return t('Sick')
+    case 'injured':
+      return t('Injured')
+    case 'motivation':
+      return t('Motivation')
+    case 'other':
+      return t('Other', undefined, 'reason')
+    default:
+      return reason
   }
 }
 

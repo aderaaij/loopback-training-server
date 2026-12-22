@@ -10,6 +10,8 @@ redundant event copies pruned, and float noise rounded away.
 The dashboard keeps the default full payload for its route map and charts.
 """
 
+import re
+
 # ≈ typical GPS verticalAccuracy; altitude moves smaller than this are jitter
 # and would inflate a summed elevation gain several-fold over 2000 points.
 _ELEVATION_HYSTERESIS_M = 2.0
@@ -145,11 +147,33 @@ def _is_series(value) -> bool:
     )
 
 
+_HUMIDITY = "HKWeatherHumidity"
+_PERCENT = re.compile(r"(\d+(?:\.\d+)?) %")
+
+
+def _readable_humidity(metadata: dict) -> dict:
+    """The workout's metadata with its humidity as a percentage.
+
+    The phone sends HealthKit's metadata as text, the way HealthKit writes it.
+    HealthKit counts a percentage as a share (56% is 0.56, written "56 %"), but
+    the watch reportedly stores 56% as 56, which is written "5600 %". Another
+    app may store the share, so the size tells the two apart: over 100 is the
+    watch's form. Anything else, a text not recognised included, stays as it
+    is. Only this compact view is corrected: the full answer is what was
+    stored, and the phone app corrects that for its own display."""
+    raw = metadata.get(_HUMIDITY)
+    found = _PERCENT.fullmatch(raw) if isinstance(raw, str) else None
+    if found is None or not 100 < float(found[1]) <= 10000:
+        return metadata
+    return {**metadata, _HUMIDITY: f"{round(float(found[1]) / 100, 2):g} %"}
+
+
 def strip_samples(data: dict) -> dict:
     """Return a copy of a workout data blob compacted for reasoning (LLM)
     consumers: the sample arrays removed with a `samplesSummary` key in their
     place (camelCase, matching the HealthKit-derived keys it sits alongside),
-    redundant events pruned, and floats rounded to 2 decimals.
+    redundant events pruned, the watch's humidity made a percentage, and
+    floats rounded to 2 decimals.
 
     The arrays are the ones in `_SAMPLE_ARRAYS`, and any other top-level list
     of `{timestamp, value}` points: a series a newer phone app sends before
@@ -173,6 +197,10 @@ def strip_samples(data: dict) -> dict:
         summary[key] = _fine_stats(out.pop(key))
     if summary:
         out["samplesSummary"] = summary
+
+    metadata = out.get("metadata")
+    if isinstance(metadata, dict):
+        out["metadata"] = _readable_humidity(metadata)
 
     activities = out.get("activities")
     if isinstance(activities, list):

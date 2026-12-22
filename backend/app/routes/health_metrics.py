@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app import local_day, metrics_usual
 from app.auth import CurrentUser
+from app.daily_writes import one_at_a_time
 from app.data_consent import ACTIVITY, METRIC_DOMAINS, RECOVERY, CurrentConsent, metric_fields_for
 from app.database import DbSession
 from app.models.health_metrics import DailyHealthMetrics
@@ -35,6 +36,7 @@ _DERIVED_SLEEP_COLUMNS = {"sleep_duration", "sleep_stages"}
 
 @router.post("", response_model=HealthMetricsBulkResponse)
 def bulk_upsert_metrics(payload: HealthMetricsBulkCreate, db: DbSession, user: CurrentUser):
+    one_at_a_time(db, user.id)
     sleep_is_derived = user_has_sleep_samples(db, user.id)
     upserted = 0
     for metric in payload.metrics:

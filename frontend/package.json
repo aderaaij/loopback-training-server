@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/compress.mjs",
     "lint": "oxlint",
     "test": "node --import ./tests/resolve.mjs --test \"tests/**/*.test.ts\"",
     "i18n": "node scripts/i18n-check.mjs",

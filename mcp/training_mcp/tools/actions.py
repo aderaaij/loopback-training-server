@@ -4,9 +4,11 @@ import logging
 
 from fastmcp import FastMCP
 
+from training_mcp.annotations import reads, replaces
 from training_mcp.schemas import (
     ActivityType,
     IntervalBlock,
+    IsoDateTime,
     JsonTolerant,
     Location,
     WorkoutActionItem,
@@ -21,7 +23,7 @@ logger = logging.getLogger(__name__)
 actions_router = FastMCP(name="Action Tools")
 
 
-@actions_router.tool
+@actions_router.tool(**reads("Workouts on the watch"))
 @text_result
 async def get_device_workouts() -> dict | list:
     """
@@ -41,7 +43,7 @@ async def get_device_workouts() -> dict | list:
         return {"error": str(e)}
 
 
-@actions_router.tool
+@actions_router.tool(**reads("Changes waiting for the watch"))
 @text_result
 async def get_pending_actions() -> dict | list:
     """
@@ -58,7 +60,7 @@ async def get_pending_actions() -> dict | list:
         return {"error": str(e)}
 
 
-@actions_router.tool
+@actions_router.tool(**replaces("Remove a workout from the watch"))
 @text_result
 async def delete_scheduled_workout(workout_id: str) -> dict | list:
     """
@@ -72,7 +74,11 @@ async def delete_scheduled_workout(workout_id: str) -> dict | list:
             original queue item that was synced to the watch.
 
     Returns:
-        The created action object.
+        The created action object. A `warning` in it means the workout is
+        neither in the queue nor on the watch as last reported, so the action
+        will most likely change nothing: check the id with
+        list_queued_workouts and get_device_workouts, and do not tell the
+        athlete it was done.
     """
     try:
         return await client.create_action(
@@ -84,14 +90,14 @@ async def delete_scheduled_workout(workout_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@actions_router.tool
+@actions_router.tool(**replaces("Replace a workout on the watch"))
 @text_result
 async def edit_scheduled_workout(
     workout_id: str,
     display_name: str,
     activity_type: ActivityType,
     location: Location,
-    scheduled_date: str,
+    scheduled_date: IsoDateTime,
     blocks: list[IntervalBlock],
     warmup: JsonTolerant[WorkoutStep | None] = None,
     cooldown: JsonTolerant[WorkoutStep | None] = None,
@@ -111,13 +117,18 @@ async def edit_scheduled_workout(
         display_name: Updated name shown on Apple Watch.
         activity_type: Sport for the WorkoutKit session.
         location: Either "outdoor" or "indoor".
-        scheduled_date: Updated scheduled date, ISO 8601 (e.g. "2026-03-25T07:00:00Z").
+        scheduled_date: Updated date and time: the athlete's local time with its UTC
+            offset (e.g. "2026-03-25T07:00:00+01:00").
         blocks: Updated interval blocks (replaces the whole structure).
         warmup: Optional updated warmup step.
         cooldown: Optional updated cooldown step.
 
     Returns:
-        The created action object.
+        The created action object. A `warning` in it means the workout is
+        neither in the queue nor on the watch as last reported, so the action
+        will most likely change nothing: check the id with
+        list_queued_workouts and get_device_workouts, and do not tell the
+        athlete it was done.
     """
     try:
         composition = {
@@ -140,7 +151,7 @@ async def edit_scheduled_workout(
         return {"error": str(e)}
 
 
-@actions_router.tool
+@actions_router.tool(**replaces("Change several workouts on the watch"))
 @text_result
 async def batch_actions(actions: list[WorkoutActionItem]) -> dict | list:
     """
@@ -161,7 +172,7 @@ async def batch_actions(actions: list[WorkoutActionItem]) -> dict | list:
             {"workoutId": "aaa-...", "action": "delete"},
             {"workoutId": "bbb-...", "action": "edit", "composition": {
                 "displayName": "Updated Run", "activityType": "running",
-                "location": "outdoor", "scheduledDate": "2026-03-25T07:00:00Z",
+                "location": "outdoor", "scheduledDate": "2026-03-25T07:00:00+01:00",
                 "blocks": [{"iterations": 1, "steps": [{"purpose": "work",
                     "goal": {"type": "time", "value": 1800, "unit": "seconds"},
                     "alert": {"type": "heartRateZone", "zone": 3}}]}]
@@ -169,7 +180,10 @@ async def batch_actions(actions: list[WorkoutActionItem]) -> dict | list:
         ]
 
     Returns:
-        List of created action objects.
+        List of created action objects. One with a `warning` names a workout
+        that is neither in the queue nor on the watch as last reported: that
+        action will most likely change nothing. Check its id with
+        list_queued_workouts and get_device_workouts.
     """
     try:
         payload: list[dict] = []

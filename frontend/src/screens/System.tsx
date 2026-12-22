@@ -70,7 +70,9 @@ function eventView(e: AuthEventRow): { icon: Icon; text: string; tone: 'ok' | 'w
               ? t('Invitation link rate limit tripped')
               : path.startsWith('/oauth/')
                 ? t('Assistant sign-in rate limit tripped')
-                : t('Sign-in rate limit tripped')
+                : path.includes('/me/export')
+                  ? t('Data download rate limit tripped')
+                  : t('Sign-in rate limit tripped')
       return { icon: Prohibit, text, tone: 'bad' }
     }
     case 'password_changed':

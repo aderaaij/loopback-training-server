@@ -7,23 +7,16 @@ import { EmptyState, ErrorNote, Loading, SectionLabel, StatusPill } from '../com
 import { activityMeta } from '../lib/activity'
 import { fmtDay, todayKey } from '../lib/format'
 import { t, tn } from '../lib/language'
+import { planFraction } from '../lib/planWeeks'
 import { usePlans } from '../lib/queries'
 import type { Plan } from '../lib/types'
 import '../styles/plans.css'
-
-function planProgress(plan: Plan): number | null {
-  if (!plan.end_date) return null
-  const start = new Date(plan.start_date).getTime()
-  const end = new Date(plan.end_date).getTime()
-  if (end <= start) return null
-  return Math.min(1, Math.max(0, (Date.now() - start) / (end - start)))
-}
 
 function PlanCard({ plan }: { plan: Plan }) {
   const navigate = useNavigate()
   const meta = activityMeta(plan.activity_type)
   const active = plan.status === 'active'
-  const frac = planProgress(plan)
+  const frac = planFraction(plan)
   const SEGS = 12
   const done = frac != null ? Math.floor(frac * SEGS) : 0
   const range = `${fmtDay(plan.start_date)} — ${plan.end_date ? fmtDay(plan.end_date) : t('open')}`

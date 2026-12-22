@@ -40,10 +40,12 @@ Built with FastAPI, PostgreSQL, SQLAlchemy, and React. The MCP (Model Context Pr
 - **Strength app** — Each athlete can say which app they log strength training in (Hevy for now), or that they use none. The coach is then told that the sets, reps and weights are in that app, to read them through the app's own connector in the same assistant, and how to find each session there; a strength workout's context names the planned strength sessions it counts for. Loopback never calls the app
 - **Plan validation** — A deterministic "linter" for upcoming schedules: weekly-ramp and taper checks, missing down weeks, back-to-back hard days, guardrail breaches, strength-day collisions — warnings, never blocks (`POST /api/plans/{id}/validate`, also returned when queueing)
 - **Health metrics** — Bulk upsert daily HealthKit metrics (sleep, HR, HRV, weight, VO2Max, steps, body composition) with date-based upsert
+- **Data received** — Settings shows, per kind of data, since when it arrives, the latest day and on how many of the last 30 days there was any, so a permission that was switched off does not go unnoticed for weeks. iOS does not tell an app that a permission was refused, so it shows the days and leaves the reason to you
 - **Nutrition** — Daily dietary totals from HealthKit (energy, macros, fiber, sodium, water, caffeine + open-ended micronutrients), and a summary endpoint that aligns intake with body weight and training load per week or month, including protein g/kg — so diet can be read against performance in one query. Only energy and the macros are true daily totals; the rest are lower bounds, because food databases record them on a fraction of entries — the MCP tells the coach so it can't read a sparse sum as a deficiency
 - **Plan-workout linking** — Link queued workouts to plans (`plan_id`) and recorded workouts to their planned counterpart (`plan_workout_id`) for planned-vs-actual analysis
 - **Run analysis** — When you talk a run through with your assistant, it saves what it concluded on that run: a short analysis written to you, shown on the run in the dashboard and the phone app, and handed back to the assistant in a later conversation
 - **Multi-user** — Username/password accounts with per-device API tokens (`POST /api/auth/login`); all data is scoped per user. The admin invites people with a link, and each picks their own username and password. The phone app connects by scanning a QR code in the dashboard, with nothing to type
+- **Your data is yours to take** — Every athlete can download everything stored for them from **Settings → Your data**, without asking whoever runs the server: a zip with JSON, CSV and a GPX file per route
 - **Web dashboard** — Authenticated React SPA served same-origin by the API: overview, calendar, workouts, plans, health charts, and queue for athletes; user management and system monitoring for admins
 - **Admin & monitoring** — Per-user token inspection/revoke (cut off one stolen device), sync-freshness per athlete, an auth audit trail (logins, password/token/user changes), and a system screen reporting DB size and backup freshness
 
@@ -183,6 +185,8 @@ The add-on also closes plain-HTTP port 8001 to everything but the host itself, a
 
 - **Tailscale on the host, without the add-on:** install Tailscale on the server and each phone; clients use `http://<machine-name>:8001` inside the tailnet and nothing is exposed to the internet. `tailscale serve --bg --https 8443 8001` adds HTTPS. An assistant in the cloud cannot connect to such a server; that is what the add-on above is for.
 - **Cloudflare Tunnel:** also works from behind a home router, with a domain on Cloudflare. Be aware that Cloudflare terminates the TLS connection, so it can read the health data passing through; with Caddy or Tailscale it is only ever decrypted on your own machine. [`deploy/demo/docker-compose.public.yml`](deploy/demo/docker-compose.public.yml) shows the pattern.
+- **Your own reverse proxy:** put nginx / Traefik / Caddy with a real certificate in front and forward to `127.0.0.1:8001`. Set `FORWARDED_ALLOW_IPS` in `.env` to the address the proxy connects from, or every client shares one rate limit (see [Configuration](#configuration)).
+- **LAN only:** fine for trying it out, but a phone that leaves the house stops syncing.
 
 ### What each person needs
 
@@ -203,8 +207,6 @@ Two things hold whichever row is yours:
 - **A certificate their devices trust**, when the address starts with `https`. Certificates from Let's Encrypt (the built-in HTTPS), Tailscale and Cloudflare are trusted everywhere. One your server signed itself, or one from a certificate authority of your own, has to be installed and trusted on each device first: without that a browser warns, and the app does not connect.
 
 The dashboard says what it can tell from the address when you invite someone (**Users → Invite someone**): for a Tailscale address the list above with the name and the port filled in, for a private address (`192.168.…`, `10.…`, a `.local` name) that their device has to be on that network or on a VPN that leads to it. For both it offers the invited person's part as a note to send with the link. A public name gets no list, since it asks nothing of them. On the phone, the app's sign-in screen says the same when nothing answers at a Tailscale address.
-- **Your own reverse proxy:** put nginx / Traefik / Caddy with a real certificate in front and forward to `127.0.0.1:8001`. Set `FORWARDED_ALLOW_IPS` in `.env` to the address the proxy connects from, or every client shares one rate limit (see [Configuration](#configuration)).
-- **LAN only:** fine for trying it out, but a phone that leaves the house stops syncing.
 
 If the server ends up publicly reachable: login is rate-limited (5/min per client address), there is no registration endpoint (the first-run setup endpoint closes permanently once the admin account exists), and the admin System screen shows an auth audit trail — but public exposure still means **strong passwords on every account**.
 
@@ -301,6 +303,20 @@ Prefer to manage backups yourself? Set `BACKUP_ENABLED=false`, mount the directo
 30 3 * * * docker exec postgres__training-api pg_dump -U training-api training-api | gzip > /path/to/backups/training-api-$(date +\%F).sql.gz
 ```
 
+### Downloading your own data
+
+A dump is the whole server and only its host has it. An athlete takes their own history away under **Settings → Your data → Download my data**, or with a full token of their own:
+
+```bash
+curl -OJ -H "Authorization: Bearer <token>" https://<your server>/api/me/export
+```
+
+The zip holds every workout with its samples (JSON), a GPX file for each one that has a route, spreadsheets (CSV) of workouts, daily health and nutrition, and lists of everything else: plans, notes, planned sessions, shoes, setbacks and fuelling. A `README.txt` inside explains the files, the units and the time zones. It is for reading and for other programs, not a backup: nothing loads it back into a server.
+
+**The file shows where you live**: it holds your GPS routes, next to your health history, and it is not encrypted. Keep it somewhere private.
+
+Years of GPS runs make a big file (1,500 one-hour runs came to about 600 MB). It is packed while it is sent, so the size is not known beforehand, and a download that breaks off does not open: start it again.
+
 ## Releases & upgrading
 
 Releases are git tags (`vX.Y.Z`) with notes in [CHANGELOG.md](CHANGELOG.md); each one publishes multi-arch Docker images to GHCR. Three kinds of image tags exist:
@@ -335,7 +351,7 @@ Everything is configured through environment variables in the root `.env` (read 
 |----------|---------|---------|
 | `BOOTSTRAP_ADMIN_PASSWORD` | *(unset)* | Headless alternative to the browser setup screen: pre-sets the first-run admin password. Applied only while the admin has none, so rotating it later is a no-op. If that account was deleted and another admin exists, it is not made again. While it is set, the server does not start when that step fails, rather than start with the setup screen open |
 | `BOOTSTRAP_ADMIN_USERNAME` | `admin` | First-run admin username |
-| `POSTGRES_PASSWORD` / `POSTGRES_USER` / `POSTGRES_DB` | `training-api` | Database credentials (not published outside the compose network; also fed to the app as `DATABASE_URL`) |
+| `POSTGRES_PASSWORD` / `POSTGRES_USER` / `POSTGRES_DB` | `training-api` | Database credentials (not published outside the compose network; also fed to the app as `DATABASE_URL`). Use letters, digits and hyphens: they become part of an address, and an `@` in the password, for instance, keeps the server from starting |
 | `API_PORT` | `8001` | Host port for the API + dashboard |
 | `MCP_ENABLED` | `true` | Serve the coach MCP at `/mcp` on the same port (see [MCP Server](#mcp-server)). `false` removes the endpoint |
 | `PUBLIC_URL` | *(unset)* | The server's address as an assistant reaches it, e.g. `https://loopback.example.com`. Only needed behind a proxy that does not pass the original `Host` header on: the server otherwise reads its address from each request (see [Signing in from an assistant](#signing-in-from-an-assistant)) |
@@ -396,6 +412,7 @@ All `/api` endpoints except `/api/health`, `/api/auth/login`, `/api/auth/pairing
 | `POST` | `/api/auth/invite/check` | Whether the code of an invitation link is still good, and who it is from: `{displayName, invitedBy, expiresAt}` (`{code}` in the body; unauthenticated, 10/min/IP; 404 for a code that is used, withdrawn, expired or unknown) |
 | `POST` | `/api/auth/invite/accept` | Make the account an invitation is for and sign in to it (`{code, username, password, displayName?}`; unauthenticated, 10/min/IP; answers like a login). The username is 1 to 32 lower-case letters, digits, dots, hyphens or underscores; the password at least 8 characters. 404 for a code that is no longer good, 409 for a taken username, 400 for a username or password that cannot be used; after a 409 or 400 the invitation is still good |
 | `GET` | `/api/coach/claude-desktop.mcpb` | The Claude Desktop extension for the coach, as a file (optional `serverUrl` fills in the server address; never contains a token) |
+| `GET` | `/api/me/export` | Everything stored for you, as a zip ([what is in it](#downloading-your-own-data)). Five per ten minutes for an account; 403 for a coach token and for a read-only account |
 | `GET` | `/api/me/strength-app` | The app you log strength training in: `{strengthApp, updatedAt}`, `strengthApp` being `hevy` or null (none of the listed apps). `updatedAt` null means never chosen. The coach reads it in the plan context instead (403 for a coach token) |
 | `PUT` | `/api/me/strength-app` | Choose it (`{"strengthApp": "hevy"}`) or say you use none (`{"strengthApp": null}`); anything else is a 422 |
 
@@ -532,6 +549,7 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 |--------|----------|-------------|
 | `POST` | `/api/health/metrics` | Bulk upsert daily health metrics (null fields preserved) |
 | `GET` | `/api/health/metrics` | Query metrics (required: `start_date`, optional: `end_date`) |
+| `GET` | `/api/me/data-coverage` | What has been arriving, workouts and nutrition included: `{today, windowDays, kinds: [{kind, firstDay, lastDay, recentDays}]}` (camelCase). `recentDays` counts days with data in the last 30; a kind that never arrived has nulls and a 0 (403 for a coach token) |
 
 ### Nutrition
 
@@ -724,7 +742,7 @@ need an address that works from the internet, over HTTPS on port 443.
 A token an assistant gets by signing in, and one the **Connect** dialog makes, is a **coach token**. The server accepts it for the requests the coach's tools make and answers 403 to everything else. So whoever holds one, whether that is Anthropic's or OpenAI's servers or a config file on a laptop:
 
 - **can** read your workouts, plans and notes and the health data you share with the coach, and create or change plans, watch workouts, notes, shoes, fuelling and illness or injury entries. That includes deleting a recorded workout. It can also save its analysis of a run on that run, and replace it. It has no tool for removing one, though an analysis goes with its workout when that is deleted.
-- **cannot** change your password, create or revoke tokens, change what you share with the coach, approve another assistant, or upload data as if it were your phone.
+- **cannot** change your password, create or revoke tokens, change what you share with the coach, approve another assistant, download your data as a file, or upload data as if it were your phone.
 - **cannot read what you chose not to share**, also not by calling the API directly. For a coach token the sharing setting in the app is enforced by the server on every request.
 
 It does not expire. If one leaks, or you stop using an assistant, revoke it under **Settings → Devices & tokens**, where coach tokens are marked **Coach only**.

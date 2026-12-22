@@ -14,10 +14,11 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 import app.auth as auth_module
+import app.hashing as hashing
 import app.main as main_module
 import app.routes.auth as auth_routes
 from app.config import get_settings
-from app.database import Base, _get_db
+from app.database import Base, _get_db, use_utc
 from app.main import app
 from app.models.api_token import ApiToken
 from app.models.user import User
@@ -39,7 +40,7 @@ def engine():
         c.execute(text(f"CREATE DATABASE {TEST_DB_NAME}"))
     maint.dispose()
 
-    eng = create_engine(_swap_db(base_uri, TEST_DB_NAME))
+    eng = use_utc(create_engine(_swap_db(base_uri, TEST_DB_NAME)))
     Base.metadata.create_all(eng)
     yield eng
     eng.dispose()
@@ -73,6 +74,7 @@ def wire(engine, session_factory, monkeypatch):
     # Same reason for the token_rejected throttle: one shared client IP would
     # let an unknown-token event in one test suppress them in every later one.
     auth_module._reject_event_last.clear()
+    hashing._vouched.clear()
     # And for the pairing_failed and invite_failed ones (app/routes/auth.py).
     auth_routes._pairing_failed_last.clear()
     auth_routes._invite_failed_last.clear()

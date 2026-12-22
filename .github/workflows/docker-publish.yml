@@ -5,6 +5,15 @@ on:
     branches: [main]
     tags: ["v*"]
 
+# One build of main at a time, so that `latest` ends up on the newest commit.
+# Side by side, the build of an earlier commit can finish last and put
+# `latest` back to it (it did, between two pushes seconds apart). A push that
+# arrives meanwhile waits, and takes the place of one already waiting. A tag
+# has a queue of its own.
+concurrency:
+  group: docker-publish-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -24,6 +33,9 @@ jobs:
         id: meta
         with:
           images: ghcr.io/${{ github.repository }}
+          # `latest` follows main and nothing else. Left to itself, the action
+          # also puts it on a version tag, which may finish after a newer main.
+          flavor: latest=false
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=semver,pattern={{version}}

@@ -1,8 +1,11 @@
-import { Brain, Check, Copy, Desktop, DeviceMobile, Key, Plus, SignOut } from '@phosphor-icons/react'
+import { Brain, Desktop, DeviceMobile, Key, Plus, SignOut } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { CoachCard, PhoneAppCard } from '../components/ConnectCards'
+import { CopyButton } from '../components/CopyButton'
+import { DataExportCard } from '../components/DataExportCard'
 import { usePageHeader } from '../components/PageHeader'
+import { DataCoverageCard } from '../components/DataCoverageCard'
 import { ConfirmDialog, ErrorNote, Loading, Modal, SectionLabel } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { clientLabel, fmtDayYear, relTime } from '../lib/format'
@@ -47,7 +50,7 @@ function PreferenceToggle<T extends string>({
   return (
     <div className="seg-toggle">
       {values.map((v) => (
-        <button key={v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
+        <button key={v} className={value === v ? 'on' : ''} aria-pressed={value === v} onClick={() => onChange(v)}>
           {labels[v]}
         </button>
       ))}
@@ -150,7 +153,7 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
   if (change.isSuccess) {
     const revoked = change.data.revokedTokens
     return (
-      <Modal onClose={onClose} width={420}>
+      <Modal label={t('Password changed')} onClose={onClose} width={420}>
         <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
           {t('Password changed')}
         </div>
@@ -171,7 +174,7 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal onClose={onClose} width={420}>
+    <Modal label={t('Change password')} onClose={onClose} width={420}>
       <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
         {t('Change password')}
       </div>
@@ -179,8 +182,9 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
         {t('Changing it signs out every other session; this device stays logged in.')}
       </div>
 
-      <div className="field-label">{t('Current password')}</div>
+      <label className="field-label" htmlFor="current-password">{t('Current password')}</label>
       <input
+        id="current-password"
         className="field-input"
         style={{ marginBottom: 14 }}
         type="password"
@@ -190,8 +194,9 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
         onChange={(e) => setCurrent(e.target.value)}
       />
 
-      <div className="field-label">{t('New password (min {n} characters)', { n: MIN_PASSWORD })}</div>
+      <label className="field-label" htmlFor="new-password">{t('New password (min {n} characters)', { n: MIN_PASSWORD })}</label>
       <input
+        id="new-password"
         className="field-input"
         style={{ marginBottom: 14 }}
         type="password"
@@ -200,8 +205,9 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
         onChange={(e) => setNext(e.target.value)}
       />
 
-      <div className="field-label">{t('Confirm new password')}</div>
+      <label className="field-label" htmlFor="confirm-new-password">{t('Confirm new password')}</label>
       <input
+        id="confirm-new-password"
         className="field-input"
         type="password"
         autoComplete="new-password"
@@ -247,7 +253,6 @@ function NewTokenModal({ onClose }: { onClose: () => void }) {
   const mint = useMintToken()
   const [name, setName] = useState('')
   const [expiryDays, setExpiryDays] = useState<number | null>(null)
-  const [copied, setCopied] = useState(false)
 
   const submit = () => {
     const expiresAt =
@@ -257,7 +262,7 @@ function NewTokenModal({ onClose }: { onClose: () => void }) {
 
   if (mint.isSuccess) {
     return (
-      <Modal onClose={onClose} width={460}>
+      <Modal label={t('Token created')} onClose={onClose} width={460}>
         <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
           {t('Token created')}
         </div>
@@ -277,24 +282,14 @@ function NewTokenModal({ onClose }: { onClose: () => void }) {
           <button className="btn-ghost" style={{ flex: 1 }} onClick={onClose}>
             {t('Done')}
           </button>
-          <button
-            className="btn-accent"
-            style={{ flex: 1 }}
-            onClick={() => {
-              void navigator.clipboard?.writeText(mint.data.token)
-              setCopied(true)
-            }}
-          >
-            {copied ? <Check size={15} weight="bold" /> : <Copy size={15} />}
-            {copied ? t('Copied') : t('Copy token')}
-          </button>
+          <CopyButton text={mint.data.token} label={t('Copy token')} />
         </div>
       </Modal>
     )
   }
 
   return (
-    <Modal onClose={onClose} width={460}>
+    <Modal label={t('New token')} onClose={onClose} width={460}>
       <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
         {t('New token')}
       </div>
@@ -305,8 +300,9 @@ function NewTokenModal({ onClose }: { onClose: () => void }) {
         )}
       </div>
 
-      <div className="field-label">{t('Name')}</div>
+      <label className="field-label" htmlFor="name">{t('Name')}</label>
       <input
+        id="name"
         className="field-input"
         style={{ marginBottom: 14 }}
         placeholder={t('My script')}
@@ -321,6 +317,7 @@ function NewTokenModal({ onClose }: { onClose: () => void }) {
           <button
             key={c.days ?? 'never'}
             className={`filter-chip${expiryDays === c.days ? ' on' : ''}`}
+            aria-pressed={expiryDays === c.days}
             style={{ flex: 1 }}
             onClick={() => setExpiryDays(c.days)}
           >
@@ -457,6 +454,10 @@ export function Settings() {
             <SectionLabel>{t('Phone app')}</SectionLabel>
           </div>
           <PhoneAppCard user={me} />
+          <div style={{ marginBottom: 12 }}>
+            <SectionLabel>{t('Data received')}</SectionLabel>
+          </div>
+          <DataCoverageCard />
         </>
       )}
 
@@ -466,6 +467,16 @@ export function Settings() {
             <SectionLabel>{t('AI coach')}</SectionLabel>
           </div>
           <CoachCard />
+        </>
+      )}
+
+      {/* Refused for a read-only account, whose password may be public. */}
+      {isAthlete && me && !me.readOnly && (
+        <>
+          <div style={{ marginBottom: 12 }}>
+            <SectionLabel>{t('Your data')}</SectionLabel>
+          </div>
+          <DataExportCard />
         </>
       )}
 
@@ -544,7 +555,11 @@ export function Settings() {
           )}
           confirmLabel={t('Revoke')}
           busy={revoke.isPending}
-          onCancel={() => setRevoking(null)}
+          error={revoke.error}
+          onCancel={() => {
+            revoke.reset()
+            setRevoking(null)
+          }}
           onConfirm={() =>
             revoke.mutate(revoking.id, {
               onSuccess: () => setRevoking(null),

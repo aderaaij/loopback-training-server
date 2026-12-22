@@ -73,7 +73,7 @@ export function ConnectPhoneModal({
 
   if (connected) {
     return (
-      <Modal onClose={onClose} width={420}>
+      <Modal label={t('Connect the phone app')} onClose={onClose} width={420}>
         <div className="pair-done">
           <CheckCircle size={44} weight="fill" color="var(--green)" />
           <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
@@ -93,7 +93,7 @@ export function ConnectPhoneModal({
   }
 
   return (
-    <Modal onClose={onClose} width={440}>
+    <Modal label={t('Connect the phone app')} onClose={onClose} width={440}>
       <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
         {t('Connect the phone app')}
       </div>
