@@ -1016,6 +1016,12 @@ def set_workout_shoe(
 
 @router.delete("/{workout_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_workout(workout_id: uuid.UUID, db: DbSession, user: CurrentUser):
+    """Remove a workout. The session it counted for is not done any more, so
+    it reopens as it does when the link is taken off."""
     workout = get_owned(db, Workout, workout_id, user)
+    session_id = workout.plan_workout_id
     db.delete(workout)
+    db.flush()
+    if session_id is not None:
+        _reopen_if_unfulfilled(db, user, session_id)
     db.commit()

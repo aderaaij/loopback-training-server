@@ -1,13 +1,13 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Query, status
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.auth import CurrentUser
 from app.database import DbSession
 from app.models.feedback import WorkoutFeedback
-from app.models.queue import WorkoutQueue
+from app.routes.queue import dated_composition, queue_item_for_session_id
 from app.schemas.feedback import FeedbackCreate, FeedbackRead
 
 router = APIRouter()
@@ -38,37 +38,32 @@ def submit_feedback(payload: FeedbackCreate, db: DbSession, user: CurrentUser):
     )
     db.execute(stmt)
 
+    # The session the check-in is about. The phone names it by the id the
+    # watch has it under, which for one edited before 0.1.37 is not the queue
+    # item's own. Held, so a sync confirmation cannot write in between.
+    item = None
+    if payload.action in ("skip", "move") and not payload.dismissed:
+        item = queue_item_for_session_id(db, user.id, payload.workout_id)
+    if item is not None:
+        db.refresh(item, with_for_update=True)
+        if item.status in ("completed", "skipped"):
+            item = None
+
     # A skip is a decision about the queued workout itself: retire the queue
-    # item (workout_id IS the queue item id — the app-facing GET injects it)
-    # so the watch stops being offered a run that was skipped. One-way, and a
-    # completed item is never downgraded.
-    if payload.action == "skip" and not payload.dismissed:
-        db.execute(
-            update(WorkoutQueue)
-            .where(
-                WorkoutQueue.id == payload.workout_id,
-                WorkoutQueue.user_id == user.id,
-                WorkoutQueue.status.notin_(("completed", "skipped")),
-            )
-            .values(status="skipped")
-        )
+    # item so the watch stops being offered a run that was skipped. One-way,
+    # and a completed item is never downgraded.
+    if item is not None and payload.action == "skip":
+        item.status = "skipped"
 
     # A move is the athlete re-dating the run on their watch (the app does
     # that locally before sending this). Carry the new date onto the queue
     # item, or every server view of the schedule keeps the old day, including
     # /workouts/queue/scheduled, which a fresh install restores the watch from.
-    if payload.action == "move" and payload.new_date is not None and not payload.dismissed:
-        item = db.get(WorkoutQueue, payload.workout_id)
-        if item is not None and item.user_id == user.id and item.status not in ("completed", "skipped"):
-            new_date = payload.new_date if payload.new_date.tzinfo else payload.new_date.replace(tzinfo=timezone.utc)
-            item.scheduled_date = new_date
-            # The composition's own date is what the app schedules from.
-            # Whole seconds with a Z: the app's ISO 8601 decoder rejects
-            # fractional seconds.
-            item.workout_data = {
-                **(item.workout_data or {}),
-                "scheduledDate": new_date.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            }
+    if item is not None and payload.action == "move" and payload.new_date is not None:
+        new_date = payload.new_date if payload.new_date.tzinfo else payload.new_date.replace(tzinfo=timezone.utc)
+        item.scheduled_date = new_date
+        # The composition's own date is what the app schedules from.
+        item.workout_data = dated_composition(item.workout_data or {}, new_date)
 
     db.commit()
     return {"ok": True, "id": str(payload.id)}

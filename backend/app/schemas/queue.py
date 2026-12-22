@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -78,7 +79,9 @@ class QueueItemUpdate(BaseModel):
 
 
 class QueueStatusUpdate(BaseModel):
-    status: str
+    # Every reader of the queue goes by these words: a session under any other
+    # would be on no list, neither due nor done.
+    status: Literal["pending", "fetched", "synced", "completed", "skipped"]
 
 
 class SessionShoeUpdate(BaseModel):

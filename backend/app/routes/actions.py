@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
@@ -83,8 +84,12 @@ def create_action(payload: ActionCreate, db: DbSession, user: CurrentUser):
 @router.post("/batch", response_model=list[ActionRead], status_code=status.HTTP_201_CREATED)
 def create_actions_batch(payload: list[ActionCreate], db: DbSession, user: CurrentUser):
     actions = []
-    for item in payload:
+    # A microsecond apart: the phone applies them in the order of created_at,
+    # and the database would give the whole batch the same one.
+    now = datetime.now(timezone.utc)
+    for n, item in enumerate(payload):
         action = _new_action(db, user, item)
+        action.created_at = now + timedelta(microseconds=n)
         db.add(action)
         actions.append(action)
     db.commit()
@@ -117,8 +122,10 @@ def acknowledge_action(action_id: uuid.UUID, db: DbSession, user: CurrentUser):
             # question, not a guess.
             old_name = (item.workout_data or {}).get("displayName")
             new_name = action.composition.get("displayName")
-            if new_name and item.title == old_name:
-                item.title = new_name
+            if isinstance(new_name, str) and new_name and item.title == old_name:
+                # Cut to the column: an edit that cannot be acknowledged is
+                # applied on the watch again at every sync.
+                item.title = new_name[:255]
             item.workout_data = action.composition
             item.scheduled_date = _scheduled_date_from_data(action.composition) or item.scheduled_date
         elif action.action == "delete" and item.status != "completed":
