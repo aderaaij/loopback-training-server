@@ -45,7 +45,7 @@ from app.schemas.workout import (
     WorkoutSummary,
 )
 from app.strength_apps import strength_app
-from app.tenancy import get_owned
+from app.tenancy import get_owned, one_at_a_time
 from app.training_load import (
     DEFAULT_WEEKS,
     MAX_WEEKS,
@@ -858,6 +858,9 @@ def set_workout_plan_link(workout_id: uuid.UUID, body: WorkoutPlanLinkUpdate, db
     A workout whose pair of shoes nobody has checked takes the pair planned
     on the session it is linked to, as an upload does.
     """
+    # One link at a time: it can change two workouts and two sessions, and two
+    # requests that trade sessions would each hold what the other one needs.
+    one_at_a_time(db, user)
     # The session first: of two workouts linked to it at once, the second then
     # finds the first and takes its place, instead of both counting for it.
     item = (

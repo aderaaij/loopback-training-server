@@ -183,6 +183,24 @@ def test_a_session_counts_one_of_the_workouts_linked_to_it(client_a):
         assert len(client_a.get("/api/workouts", params={"plan_workout_id": session}).json()) == 1
 
 
+def test_workouts_that_trade_sessions(client_a):
+    """Each link takes a session from another workout and gives one back. Held
+    one by one, those rows were taken in the opposite order by the next."""
+    sessions = [make_session(client_a) for _ in range(3)]
+    runs = [workout() for _ in range(3)]
+    for run in runs:
+        client_a.post("/api/workouts", json=run)
+    for turn in range(ROUNDS * 3):
+        answers = at_once(
+            client_a,
+            lambda c, i: c.put(
+                f"/api/workouts/{runs[i % 3]['id']}/plan-link",
+                json={"planWorkoutId": sessions[(i * 2 + turn) % 3]},
+            ),
+        )
+        assert [r.status_code for r in answers] == [200] * AT_ONCE
+
+
 def test_watch_snapshots(client_a):
     for _ in range(ROUNDS):
         snapshot = [
