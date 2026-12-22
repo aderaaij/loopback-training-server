@@ -14,6 +14,17 @@ System screen.
 
 ### Fixed
 
+- **Backups of a database on Postgres 18.** The image's `pg_dump` is now
+  version 18, from PostgreSQL's own package repository; it was Debian's
+  version 17. `pg_dump` refuses to dump a server of a newer version than its
+  own, so a server whose database ran Postgres 18, the default on Render and
+  Railway, could not back itself up: the nightly dump, the one before
+  migrations and **Back up now** all failed, with an error naming the two
+  versions. Postgres 16, 17 and 18 are backed up now; a newer Postgres than 18
+  still is not. Nothing changes for an install on the compose file's Postgres
+  16: a dump from the new `pg_dump` restores with the same steps (README
+  "Backups"), with the same one expected line of output about
+  `transaction_timeout`.
 - **The phone's QR button, named as it reads in Portuguese.** The dialog that
   connects the phone told a Portuguese reader to tap "Scan QR code"; on a
   phone set to Portuguese the button reads "Ler código QR", and the dialog
