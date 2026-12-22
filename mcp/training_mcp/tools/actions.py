@@ -4,6 +4,7 @@ import logging
 
 from fastmcp import FastMCP
 
+from training_mcp.annotations import reads, replaces
 from training_mcp.schemas import (
     ActivityType,
     IntervalBlock,
@@ -21,7 +22,7 @@ logger = logging.getLogger(__name__)
 actions_router = FastMCP(name="Action Tools")
 
 
-@actions_router.tool
+@actions_router.tool(**reads("Workouts on the watch"))
 @text_result
 async def get_device_workouts() -> dict | list:
     """
@@ -41,7 +42,7 @@ async def get_device_workouts() -> dict | list:
         return {"error": str(e)}
 
 
-@actions_router.tool
+@actions_router.tool(**reads("Changes waiting for the watch"))
 @text_result
 async def get_pending_actions() -> dict | list:
     """
@@ -58,7 +59,7 @@ async def get_pending_actions() -> dict | list:
         return {"error": str(e)}
 
 
-@actions_router.tool
+@actions_router.tool(**replaces("Remove a workout from the watch"))
 @text_result
 async def delete_scheduled_workout(workout_id: str) -> dict | list:
     """
@@ -84,7 +85,7 @@ async def delete_scheduled_workout(workout_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@actions_router.tool
+@actions_router.tool(**replaces("Replace a workout on the watch"))
 @text_result
 async def edit_scheduled_workout(
     workout_id: str,
@@ -140,7 +141,7 @@ async def edit_scheduled_workout(
         return {"error": str(e)}
 
 
-@actions_router.tool
+@actions_router.tool(**replaces("Change several workouts on the watch"))
 @text_result
 async def batch_actions(actions: list[WorkoutActionItem]) -> dict | list:
     """

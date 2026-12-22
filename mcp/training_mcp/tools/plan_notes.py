@@ -17,6 +17,7 @@ from fastmcp import FastMCP
 
 from pydantic import Field
 
+from training_mcp.annotations import adds, reads, replaces
 from training_mcp.schemas import NoteKind
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
@@ -26,7 +27,7 @@ logger = logging.getLogger(__name__)
 plan_notes_router = FastMCP(name="Plan Notes Tools")
 
 
-@plan_notes_router.tool
+@plan_notes_router.tool(**reads("Plan and notes"))
 @text_result
 async def get_plan_context(
     plan_id: str | None = None,
@@ -99,7 +100,7 @@ async def get_plan_context(
         return {"error": str(e)}
 
 
-@plan_notes_router.tool
+@plan_notes_router.tool(**adds("Save a note"))
 @text_result
 async def append_plan_note(
     kind: NoteKind,
@@ -182,7 +183,7 @@ async def append_plan_note(
         return {"error": str(e)}
 
 
-@plan_notes_router.tool
+@plan_notes_router.tool(**reads("Saved notes"))
 @text_result
 async def list_plan_notes(
     plan_id: str | None = None,
@@ -224,7 +225,7 @@ async def list_plan_notes(
         return {"error": str(e)}
 
 
-@plan_notes_router.tool
+@plan_notes_router.tool(**replaces("Change a note", repeatable=True))
 @text_result
 async def update_plan_note(
     note_id: str,
@@ -268,7 +269,7 @@ async def update_plan_note(
         return {"error": str(e)}
 
 
-@plan_notes_router.tool
+@plan_notes_router.tool(**replaces("Delete a note", repeatable=True))
 @text_result
 async def delete_plan_note(note_id: str) -> dict | list:
     """Delete a plan note. Use only when the note was incorrect or

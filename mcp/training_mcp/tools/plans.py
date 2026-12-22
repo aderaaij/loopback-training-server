@@ -6,6 +6,7 @@ from typing import Annotated, Any
 from fastmcp import FastMCP
 from pydantic import Field
 
+from training_mcp.annotations import adds, reads, replaces, sets
 from training_mcp.schemas import GoalOutcome, JsonTolerant, PlanStatus, WeeklyDays
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
@@ -15,7 +16,7 @@ logger = logging.getLogger(__name__)
 plans_router = FastMCP(name="Plan Tools")
 
 
-@plans_router.tool
+@plans_router.tool(**adds("Create a training plan"))
 @text_result
 async def create_plan(
     name: str,
@@ -111,7 +112,7 @@ async def create_plan(
         return {"error": str(e)}
 
 
-@plans_router.tool
+@plans_router.tool(**reads("Training plan"))
 @text_result
 async def get_plan(plan_id: str) -> dict | list:
     """Get a training plan by ID, including its metadata.
@@ -164,7 +165,7 @@ async def get_plan(plan_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@plans_router.tool
+@plans_router.tool(**reads("Training plans"))
 @text_result
 async def list_plans(
     status: PlanStatus | None = None,
@@ -204,7 +205,7 @@ async def list_plans(
         return {"error": str(e)}
 
 
-@plans_router.tool
+@plans_router.tool(**replaces("Change a training plan", repeatable=True))
 @text_result
 async def update_plan(
     plan_id: str,
@@ -268,7 +269,7 @@ async def update_plan(
         return {"error": str(e)}
 
 
-@plans_router.tool
+@plans_router.tool(**reads("Workouts of a plan"))
 @text_result
 async def get_plan_workouts(plan_id: str) -> dict | list:
     """List the workouts queued for the Apple Watch under one plan, in every
@@ -307,7 +308,7 @@ async def get_plan_workouts(plan_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@plans_router.tool
+@plans_router.tool(**replaces("Set the weekly strength schedule", repeatable=True))
 @text_result
 async def set_strength_schedule(
     plan_id: str,
@@ -375,7 +376,7 @@ async def set_strength_schedule(
         return {"error": str(e)}
 
 
-@plans_router.tool
+@plans_router.tool(**sets("Add a strength session"))
 @text_result
 async def add_strength_session(
     plan_id: str,
@@ -421,7 +422,7 @@ async def add_strength_session(
         return {"error": str(e)}
 
 
-@plans_router.tool
+@plans_router.tool(**sets("Move a strength session"))
 @text_result
 async def move_strength_session(plan_id: str, date: str, to_date: str) -> dict | list:
     """Move the strength session on one date to another date, keeping its
@@ -447,7 +448,7 @@ async def move_strength_session(plan_id: str, date: str, to_date: str) -> dict |
         return {"error": str(e)}
 
 
-@plans_router.tool
+@plans_router.tool(**replaces("Remove a strength session", repeatable=True))
 @text_result
 async def remove_strength_session(plan_id: str, date: str) -> dict | list:
     """Take the strength session on one date off the plan.
@@ -471,7 +472,7 @@ async def remove_strength_session(plan_id: str, date: str) -> dict | list:
         return {"error": str(e)}
 
 
-@plans_router.tool
+@plans_router.tool(**reads("Strength schedule"))
 @text_result
 async def get_plan_schedule(plan_id: str) -> dict | list:
     """Get a plan's schedule (weekly pattern and individual sessions) expanded
@@ -491,7 +492,7 @@ async def get_plan_schedule(plan_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@plans_router.tool
+@plans_router.tool(**replaces("Clear the strength schedule", repeatable=True))
 @text_result
 async def clear_plan_schedule(plan_id: str) -> dict | list:
     """Remove a plan's whole schedule: the weekly pattern and every individual
@@ -510,7 +511,7 @@ async def clear_plan_schedule(plan_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@plans_router.tool
+@plans_router.tool(**reads("Check the schedule"))
 @text_result
 async def validate_plan(plan_id: str) -> dict | list:
     """Deterministically check the athlete's upcoming schedule for soundness,
@@ -557,7 +558,7 @@ async def validate_plan(plan_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@plans_router.tool
+@plans_router.tool(**reads("Training calendar"))
 @text_result
 async def get_training_calendar(
     date_from: str | None = None,
@@ -593,7 +594,7 @@ async def get_training_calendar(
         return {"error": str(e)}
 
 
-@plans_router.tool
+@plans_router.tool(**reads("How a plan went"))
 @text_result
 async def get_plan_summary(plan_id: str) -> dict | list:
     """How a plan went, in figures, with your review of it when one was
@@ -676,7 +677,7 @@ async def get_plan_summary(plan_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@plans_router.tool
+@plans_router.tool(**replaces("Save a plan review", repeatable=True))
 @text_result
 async def save_plan_review(
     plan_id: str,

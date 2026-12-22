@@ -4,6 +4,7 @@ import logging
 
 from fastmcp import FastMCP
 
+from training_mcp.annotations import reads
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
 
@@ -12,7 +13,7 @@ logger = logging.getLogger(__name__)
 health_metrics_router = FastMCP("health-metrics")
 
 
-@health_metrics_router.tool()
+@health_metrics_router.tool(**reads("Daily health metrics"))
 @text_result
 async def get_health_metrics(
     start_date: str,
