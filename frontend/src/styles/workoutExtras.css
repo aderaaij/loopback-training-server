@@ -1,0 +1,44 @@
+/* ═══ workout page: heart rate after the end, VO2 max, shoes, fuelling ═══ */
+
+.wx-single {
+  margin-bottom: 16px;
+}
+.wx-card {
+  background: var(--card);
+}
+.wx-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 0;
+  border-top: 1px solid var(--row-line);
+  font-size: 13.5px;
+}
+/* Headings are inline by default, which ignores the margins below. */
+.wx-card > .section-label {
+  display: block;
+}
+/* The first row under a heading, and a heading after rows. */
+.wx-card > :not(.wx-row) + .wx-row {
+  margin-top: 10px;
+}
+.wx-card > .wx-row + :not(.wx-row) {
+  margin-top: 16px;
+}
+.wx-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+}
+.wx-sub {
+  margin-left: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+.wx-value {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}

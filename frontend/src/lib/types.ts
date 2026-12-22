@@ -196,6 +196,14 @@ export interface WorkoutListItem {
   plan_workout_id: string | null
   effort_score: number | null
   estimated_effort_score: number | null
+  /** Heart rate as the workout ended and one and two minutes later, bpm. */
+  end_heart_rate?: number | null
+  heart_rate_after_1min?: number | null
+  heart_rate_after_2min?: number | null
+  /** The estimate Apple Health recorded for this workout, mL/kg/min. */
+  vo2_max?: number | null
+  /** The pair it was done in (GET /api/shoes). */
+  shoe_id?: string | null
   /** Set when the run did not match the session it counts for. */
   plan_deviation?: PlanDeviation | null
   /** The coach's analysis of this workout was saved; its text is in the context. */
@@ -483,6 +491,31 @@ export interface WorkoutComposition {
   cooldown?: CompositionStep
   blocks?: { steps?: CompositionStep[]; iterations?: number }[]
   [key: string]: unknown
+}
+
+// ── shoes and fuelling (camelCase, meters, ml, g, mg) ──
+
+export interface Shoe {
+  id: string
+  name: string
+  distance: number // everything run in the pair so far
+  retiredAt: string | null
+}
+
+export interface FuelEntry {
+  id: string
+  name: string
+  kind: string // drink | gel | other
+  volumeMl: number | null
+  carbsG: number | null
+  caffeineMg: number | null
+  atDistance: number | null
+}
+
+/** GET /api/workouts/{id}/fuel: what was taken. The plan is there too. */
+export interface WorkoutFuel {
+  entries: FuelEntry[]
+  summary: { volumeMl: number; carbsG: number; caffeineMg: number }
 }
 
 // ── feedback (camelCase) ──

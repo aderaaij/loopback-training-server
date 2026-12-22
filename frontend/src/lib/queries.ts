@@ -32,11 +32,13 @@ import type {
   PlanValidateResponse,
   TimezoneSetting,
   QueueItem,
+  Shoe,
   SystemStatus,
   TimedSample,
   TokenScope,
   TrainingLoad,
   WorkoutContext,
+  WorkoutFuel,
   WorkoutListItem,
   WorkoutRead,
   WorkoutSplit,
@@ -443,6 +445,23 @@ export function useWorkoutSummary(period: 'week' | 'month' | 'year') {
   return useQuery({
     queryKey: ['workout-summary', period],
     queryFn: () => api.get<WorkoutSummaryRow[]>('/api/workouts/summary', { period }),
+  })
+}
+
+/** The athlete's pairs of shoes, retired ones included. */
+export function useShoes(enabled: boolean) {
+  return useQuery({
+    queryKey: ['shoes'],
+    queryFn: () => api.get<Shoe[]>('/api/shoes'),
+    enabled,
+  })
+}
+
+/** What was drunk and eaten on a workout. */
+export function useWorkoutFuel(id: string) {
+  return useQuery({
+    queryKey: ['workout', id, 'fuel'],
+    queryFn: () => api.get<WorkoutFuel>(`/api/workouts/${id}/fuel`),
   })
 }
 
