@@ -609,7 +609,8 @@ export interface NutritionSummary {
 
 export interface PlanPhase {
   name?: string
-  weeks?: string | number
+  /** The plan's week numbers; read them with lib/planWeeks.ts. */
+  weeks?: string | number | number[]
   focus?: string
   [key: string]: unknown
 }

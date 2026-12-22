@@ -19,8 +19,9 @@ import {
 } from '../lib/format'
 import { t, tn, tx } from '../lib/language'
 import { type RaceLine, splitRaceGoals } from '../lib/planGoals'
+import { currentPhaseIndex, goalWeek, phaseWeekRange, weekOffset } from '../lib/planWeeks'
 import { usePlan, usePlanSchedule, usePlanValidation, usePlanWorkouts } from '../lib/queries'
-import type { Plan, PlanPhase, ValidationWarning } from '../lib/types'
+import type { PlanPhase, ValidationWarning } from '../lib/types'
 import { type Units, useUnits } from '../lib/units'
 import '../styles/plans.css'
 import '../styles/screens.css'
@@ -36,8 +37,9 @@ const GOAL_KEYS = new Set(['type', 'target', 'unit', 'by_week', 'description', '
  * readable line from the known keys ("Weekly volume: 20 km by week 4") and
  * never let an object hit String() ("[object Object]"). Distance targets in
  * km or miles are shown in the user's units; other units pass through as authored.
+ * `weekShift` is the plan's `weekOffset`.
  */
-function fmtGoal(g: unknown, units: Units): string {
+function fmtGoal(g: unknown, units: Units, weekShift: number): string {
   if (typeof g === 'string') return g
   if (typeof g !== 'object' || g == null) return String(g)
   const o = g as Record<string, unknown>
@@ -52,7 +54,7 @@ function fmtGoal(g: unknown, units: Units): string {
     : o.target !== undefined
       ? String(o.target) + (typeof o.unit === 'string' ? ` ${o.unit}` : '')
       : null
-  const numeric = [target, o.by_week !== undefined ? t('by week {week}', { week: String(o.by_week) }) : null]
+  const numeric = [target, o.by_week !== undefined ? t('by week {week}', { week: goalWeek(o.by_week, weekShift) }) : null]
     .filter(Boolean)
     .join(' ')
   if (numeric) bits.push(numeric)
@@ -89,11 +91,11 @@ function fmtRace({ race, details }: RaceLine): string {
   return bits.join(' · ')
 }
 
-function phaseWeekLabel(phase: PlanPhase, index: number): string {
-  if (phase.weeks != null) {
-    return typeof phase.weeks === 'number' ? t('W{week}', { week: phase.weeks }) : String(phase.weeks)
-  }
-  return t('W{week}', { week: index + 1 })
+/** "W1–3"; weeks written some other way as they are, and nothing for a phase without any. */
+function phaseWeekLabel(phase: PlanPhase, offset: number): string | null {
+  const range = phaseWeekRange(phase, offset)
+  if (range) return t('W{week}', { week: range })
+  return typeof phase.weeks === 'string' ? phase.weeks : null
 }
 
 function ratioColor(ratio: number | null): string {
@@ -109,18 +111,6 @@ function WarningIcon({ severity }: { severity: ValidationWarning['severity'] }) 
   return (
     <Warning size={16} weight="fill" color={severity === 'critical' ? 'var(--red)' : 'var(--amber)'} style={style} />
   )
-}
-
-/** Which phase is current, assuming phases split the plan window evenly. */
-function currentPhaseIndex(plan: Plan, phaseCount: number): number {
-  if (phaseCount === 0) return -1
-  if (plan.status !== 'active') return -1
-  const start = new Date(plan.start_date).getTime()
-  const end = plan.end_date ? new Date(plan.end_date).getTime() : null
-  if (!end || end <= start) return -1
-  const frac = (Date.now() - start) / (end - start)
-  if (frac < 0 || frac > 1) return -1
-  return Math.min(phaseCount - 1, Math.floor(frac * phaseCount))
 }
 
 export function PlanDetail() {
@@ -171,7 +161,8 @@ export function PlanDetail() {
           return `${k.replace(/_/g, ' ')}: ${typeof v === 'string' || typeof v === 'number' ? v : JSON.stringify(v)}`
         })
       : []
-  const curPhase = currentPhaseIndex(plan, phases.length)
+  const curPhase = currentPhaseIndex(plan, phases)
+  const weekShift = weekOffset(phases)
   const weekSchedule = schedule?.schedule
   // A plan can be made of sessions on individual dates only, with no weekly
   // pattern to draw.
@@ -195,7 +186,7 @@ export function PlanDetail() {
           <div className="phases-track">
             {phases.map((ph, i) => (
               <div className={`phase-cell${i === curPhase ? ' current' : ''}`} key={i}>
-                <div className="ph-wk">{phaseWeekLabel(ph, i)}</div>
+                <div className="ph-wk">{phaseWeekLabel(ph, weekShift)}</div>
                 <div className="ph-name">{String(ph.name ?? t('Phase {n}', { n: i + 1 }))}</div>
                 {typeof ph.focus === 'string' && (
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 5, lineHeight: 1.4 }}>{ph.focus}</div>
@@ -232,7 +223,7 @@ export function PlanDetail() {
                   <span className="g-check">
                     <Check size={12} weight="bold" />
                   </span>
-                  <span className="g-text">{fmtGoal(g, units)}</span>
+                  <span className="g-text">{fmtGoal(g, units, weekShift)}</span>
                 </div>
               ))}
             </div>
@@ -245,7 +236,7 @@ export function PlanDetail() {
               {guardrails.map((g, i) => (
                 <div className="guardrail-row" key={i}>
                   <Warning size={16} weight="fill" color="var(--amber)" style={{ flexShrink: 0, marginTop: 1 }} />
-                  <span className="g-text">{fmtGoal(g, units)}</span>
+                  <span className="g-text">{fmtGoal(g, units, weekShift)}</span>
                 </div>
               ))}
             </div>
