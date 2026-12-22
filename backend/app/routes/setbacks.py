@@ -19,7 +19,7 @@ from app.data_consent import RECOVERY, CurrentConsent
 from app.database import DbSession
 from app.local_day import today_for
 from app.models.health_metrics import DailyHealthMetrics
-from app.models.setback import Setback, SetbackCheckin
+from app.models.setback import REMOVED, Setback, SetbackCheckin
 from app.plan_return_service import apply_choice, has_moved, options_for
 from app.schemas.setback import (
     CheckinUpsert,
@@ -41,6 +41,14 @@ router = APIRouter(dependencies=[Depends(_require_shared)])
 
 # How long a finished setback stays in the plan context.
 RECENT_DAYS = 21
+
+
+def _own(db: Session, setback_id: uuid.UUID, user) -> Setback:
+    """The athlete's setback, or a 404, also for one they deleted."""
+    setback = get_owned(db, Setback, setback_id, user)
+    if setback.kind == REMOVED:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Setback not found")
+    return setback
 
 
 def _out(db: Session, user, setback: Setback, today: date | None = None) -> SetbackOut:
@@ -92,7 +100,7 @@ def list_setbacks(
     limit: int = Query(default=50, ge=1, le=200),
 ):
     """Setbacks, open ones first, then the most recently started."""
-    q = select(Setback).where(Setback.user_id == user.id)
+    q = select(Setback).where(Setback.user_id == user.id, Setback.kind != REMOVED)
     if active is True:
         q = q.where(Setback.end_date.is_(None))
     elif active is False:
@@ -134,12 +142,12 @@ def create_setback(payload: SetbackCreate, response: Response, db: DbSession, us
 
 @router.get("/{setback_id}", response_model=SetbackOut)
 def get_setback(setback_id: uuid.UUID, db: DbSession, user: CurrentUser):
-    return _out(db, user, get_owned(db, Setback, setback_id, user))
+    return _out(db, user, _own(db, setback_id, user))
 
 
 @router.patch("/{setback_id}", response_model=SetbackOut)
 def update_setback(setback_id: uuid.UUID, payload: SetbackUpdate, db: DbSession, user: CurrentUser):
-    setback = get_owned(db, Setback, setback_id, user)
+    setback = _own(db, setback_id, user)
     fields = payload.model_fields_set
 
     for required in ("kind", "severity", "start_date"):
@@ -163,8 +171,21 @@ def update_setback(setback_id: uuid.UUID, payload: SetbackUpdate, db: DbSession,
 
 @router.delete("/{setback_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_setback(setback_id: uuid.UUID, db: DbSession, user: CurrentUser):
-    setback = get_owned(db, Setback, setback_id, user)
-    db.delete(setback)
+    """Delete a setback. When a plan was moved for it, a bare record of that
+    stays behind (REMOVED in models/setback.py): deleting does not move the
+    plan back, so the same days must not move it again when they are logged
+    anew."""
+    setback = _own(db, setback_id, user)
+    # A choice being carried out right now would otherwise go unseen.
+    db.refresh(setback, with_for_update=True)
+    if has_moved(setback):
+        setback.kind = REMOVED
+        setback.severity = "moderate"
+        setback.start_date = setback.end_date = date.fromisoformat(setback.plan_return["decidedOn"])
+        setback.body_part = setback.note = None
+        setback.checkins.clear()
+    else:
+        db.delete(setback)
     db.commit()
 
 
@@ -172,7 +193,7 @@ def delete_setback(setback_id: uuid.UUID, db: DbSession, user: CurrentUser):
 def put_checkin(setback_id: uuid.UUID, day: date, payload: CheckinUpsert, db: DbSession, user: CurrentUser):
     """Record how the athlete felt on one day. One entry per day; sending the
     day again replaces it."""
-    setback = get_owned(db, Setback, setback_id, user)
+    setback = _own(db, setback_id, user)
     if day < setback.start_date:
         raise HTTPException(status_code=422, detail="That day is before the setback started")
 
@@ -192,7 +213,7 @@ def put_checkin(setback_id: uuid.UUID, day: date, payload: CheckinUpsert, db: Db
 
 @router.delete("/{setback_id}/checkins/{day}", response_model=SetbackOut)
 def delete_checkin(setback_id: uuid.UUID, day: date, db: DbSession, user: CurrentUser):
-    setback = get_owned(db, Setback, setback_id, user)
+    setback = _own(db, setback_id, user)
     setback.checkins[:] = [c for c in setback.checkins if c.date != day]
     db.commit()
     db.refresh(setback)
@@ -206,7 +227,7 @@ def delete_checkin(setback_id: uuid.UUID, day: date, db: DbSession, user: Curren
 def get_plan_return(setback_id: uuid.UUID, db: DbSession, user: CurrentUser):
     """How the athlete can pick up the plan this setback interrupted, and
     what each choice would do to it. Changes nothing."""
-    return options_for(db, user, get_owned(db, Setback, setback_id, user), today_for(user))
+    return options_for(db, user, _own(db, setback_id, user), today_for(user))
 
 
 @router.post("/{setback_id}/plan-return", response_model=SetbackOut)
@@ -216,7 +237,7 @@ def choose_plan_return(setback_id: uuid.UUID, payload: PlanReturnChoice, db: DbS
     A plan is moved once per setback: a second tap, or the coach after the
     app, gets a 409. A choice that moved nothing can still be changed.
     """
-    setback = get_owned(db, Setback, setback_id, user)
+    setback = _own(db, setback_id, user)
     # Two requests at once would both see a plan that has not moved.
     db.refresh(setback, with_for_update=True)
     if setback.end_date is None:
@@ -238,6 +259,7 @@ def context_setbacks(db: Session, user, today: date | None = None) -> list[Setba
         select(Setback)
         .where(
             Setback.user_id == user.id,
+            Setback.kind != REMOVED,
             or_(Setback.end_date.is_(None), Setback.end_date >= today - timedelta(days=RECENT_DAYS)),
         )
         .order_by(Setback.end_date.is_not(None), Setback.start_date.desc())
