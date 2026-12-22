@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { activityMeta } from '../lib/activity'
 import { fmtDay } from '../lib/format'
 import { t, tn } from '../lib/language'
+import { planTotalWeeks } from '../lib/planWeeks'
 import { useCompletePlan, usePlans } from '../lib/queries'
 import type { Plan, PlanCompleteResponse } from '../lib/types'
 import { ErrorNote, Modal } from './ui'
@@ -44,12 +45,6 @@ function Confetti() {
   )
 }
 
-function planWeeks(plan: Plan): number | null {
-  if (!plan.end_date) return null
-  const ms = new Date(plan.end_date).getTime() - new Date(plan.start_date).getTime()
-  return ms > 0 ? Math.max(1, Math.round(ms / (7 * 86400_000))) : null
-}
-
 export function PlanCelebrationModal({ plan, onClose }: { plan: Plan; onClose: () => void }) {
   const [rating, setRating] = useState(0)
   const [feedback, setFeedback] = useState('')
@@ -57,7 +52,7 @@ export function PlanCelebrationModal({ plan, onClose }: { plan: Plan; onClose: (
   const complete = useCompletePlan()
 
   const meta = activityMeta(plan.activity_type)
-  const weeks = planWeeks(plan)
+  const weeks = planTotalWeeks(plan)
   const done = plan.progress?.runs_completed ?? 0
   const skipped = plan.progress?.runs_skipped ?? 0
 
