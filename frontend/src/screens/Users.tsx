@@ -46,7 +46,7 @@ function CreateUserModal({ onClose }: { onClose: () => void }) {
     )
 
   return (
-    <Modal onClose={onClose} width={460}>
+    <Modal label={t('Create an account by hand')} onClose={onClose} width={460}>
       <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
         {t('Create an account by hand')}
       </div>
@@ -56,8 +56,9 @@ function CreateUserModal({ onClose }: { onClose: () => void }) {
         )}
       </div>
 
-      <div className="field-label">{t('Display name')}</div>
+      <label className="field-label" htmlFor="display-name">{t('Display name')}</label>
       <input
+        id="display-name"
         className="field-input"
         style={{ marginBottom: 14 }}
         placeholder="Sam Rivera"
@@ -67,8 +68,9 @@ function CreateUserModal({ onClose }: { onClose: () => void }) {
 
       <div style={{ display: 'flex', gap: 12, marginBottom: 14 }}>
         <div style={{ flex: 1 }}>
-          <div className="field-label">{t('Username')}</div>
+          <label className="field-label" htmlFor="username">{t('Username')}</label>
           <input
+            id="username"
             className="field-input"
             placeholder="sam"
             autoCapitalize="none"
@@ -80,18 +82,19 @@ function CreateUserModal({ onClose }: { onClose: () => void }) {
         <div style={{ flex: 1 }}>
           <div className="field-label">{t('Role')}</div>
           <div style={{ display: 'flex', gap: 6 }}>
-            <button className={`filter-chip${!isAdmin ? ' on' : ''}`} style={{ flex: 1 }} onClick={() => setIsAdmin(false)}>
+            <button className={`filter-chip${!isAdmin ? ' on' : ''}`} aria-pressed={!isAdmin} style={{ flex: 1 }} onClick={() => setIsAdmin(false)}>
               {t('Member')}
             </button>
-            <button className={`filter-chip${isAdmin ? ' on' : ''}`} style={{ flex: 1 }} onClick={() => setIsAdmin(true)}>
+            <button className={`filter-chip${isAdmin ? ' on' : ''}`} aria-pressed={isAdmin} style={{ flex: 1 }} onClick={() => setIsAdmin(true)}>
               {t('Admin')}
             </button>
           </div>
         </div>
       </div>
 
-      <div className="field-label">{t('Password (min {n} characters)', { n: MIN_PASSWORD })}</div>
+      <label className="field-label" htmlFor="password">{t('Password (min {n} characters)', { n: MIN_PASSWORD })}</label>
       <input
+        id="password"
         className="field-input"
         type="password"
         autoComplete="new-password"
@@ -122,7 +125,7 @@ function ResetPasswordModal({ user, onClose }: { user: AdminUserRow; onClose: ()
   const [password, setPassword] = useState('')
 
   return (
-    <Modal onClose={onClose} width={420}>
+    <Modal label={t('Reset password')} onClose={onClose} width={420}>
       <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
         {t('Reset password')}
       </div>
@@ -134,8 +137,9 @@ function ResetPasswordModal({ user, onClose }: { user: AdminUserRow; onClose: ()
         )}
       </div>
 
-      <div className="field-label">{t('New password (min {n} characters)', { n: MIN_PASSWORD })}</div>
+      <label className="field-label" htmlFor="new-password">{t('New password (min {n} characters)', { n: MIN_PASSWORD })}</label>
       <input
+        id="new-password"
         className="field-input"
         type="password"
         autoComplete="new-password"
@@ -434,8 +438,10 @@ export function Users() {
                   className="mono-meta u-tokens-toggle"
                   style={{ fontSize: 12.5 }}
                   title={t("Show this member's tokens")}
+                  aria-expanded={expanded}
                   onClick={() => setExpandedId(expanded ? null : u.id)}
                 >
+                  <span className="only-sm">{t('Tokens')}</span>
                   {u.tokenCount}
                   {expanded ? <CaretDown size={11} weight="bold" /> : <CaretRight size={11} weight="bold" />}
                 </button>
@@ -462,7 +468,7 @@ export function Users() {
                     </span>
                   )}
                 </span>
-                <span>
+                <span className="u-status">
                   <span
                     className="status-pill"
                     style={{
@@ -475,7 +481,7 @@ export function Users() {
                   {u.readOnly && (
                     <span
                       className="status-pill"
-                      style={{ marginLeft: 6, color: 'var(--amber)', background: 'rgba(232,163,61,0.12)' }}
+                      style={{ color: 'var(--amber)', background: 'rgba(232,163,61,0.12)' }}
                       title={t('This account can be looked at and not changed')}
                     >
                       {t('Read-only')}
@@ -527,7 +533,7 @@ export function Users() {
       )}
 
       <div style={{ marginTop: 14, fontSize: 12, color: 'var(--faint)', lineHeight: 1.5, display: 'flex', gap: 8, alignItems: 'center' }}>
-        <UsersThree size={15} />
+        <UsersThree size={15} style={{ flexShrink: 0 }} />
         {t(
           'Deactivating a member revokes all their tokens — their devices stop authenticating immediately. A deactivated account keeps its data and can be reactivated, or deleted for good. Nobody can register on their own: an account is made here, or by someone you gave an invitation link.',
         )}

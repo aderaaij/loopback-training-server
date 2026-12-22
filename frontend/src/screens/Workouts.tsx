@@ -67,6 +67,7 @@ export function Workouts() {
       <div className="wo-filters">
         <button
           className={`filter-chip${typeFilter === undefined ? ' on' : ''}`}
+          aria-pressed={typeFilter === undefined}
           onClick={() => setTypeFilter(undefined)}
         >
           {t('All')}
@@ -77,6 +78,7 @@ export function Workouts() {
             <button
               key={type}
               className={`filter-chip${typeFilter === type ? ' on' : ''}`}
+              aria-pressed={typeFilter === type}
               style={{ ['--chip-color' as string]: meta.color }}
               onClick={() => setTypeFilter(type)}
             >

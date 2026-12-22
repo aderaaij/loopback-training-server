@@ -67,7 +67,7 @@ function NoteEditModal({ note, onClose }: { note: PlanNote; onClose: () => void 
   }
 
   return (
-    <Modal onClose={onClose} width={460}>
+    <Modal label={t('Edit note')} onClose={onClose} width={460}>
       <div className="display" style={{ fontSize: 19, fontWeight: 600 }}>
         {t('Edit note')}
       </div>
@@ -81,6 +81,7 @@ function NoteEditModal({ note, onClose }: { note: PlanNote; onClose: () => void 
           <button
             key={k}
             className={`filter-chip${kind === k ? ' on' : ''}`}
+            aria-pressed={kind === k}
             style={{ ['--chip-color' as string]: NOTE_KINDS[k].color, padding: '6px 11px', fontSize: 12 }}
             onClick={() => setKind(k)}
           >
@@ -89,8 +90,9 @@ function NoteEditModal({ note, onClose }: { note: PlanNote; onClose: () => void 
         ))}
       </div>
 
-      <div className="field-label">{tn('Summary · {n} left', 'Summary · {n} left', 280 - summary.length)}</div>
+      <label className="field-label" htmlFor="summary">{tn('Summary · {n} left', 'Summary · {n} left', 280 - summary.length)}</label>
       <textarea
+        id="summary"
         className="field-input"
         style={{ marginBottom: 14, resize: 'vertical', minHeight: 60 }}
         maxLength={280}
@@ -98,8 +100,9 @@ function NoteEditModal({ note, onClose }: { note: PlanNote; onClose: () => void 
         onChange={(e) => setSummary(e.target.value)}
       />
 
-      <div className="field-label">{t('Body (optional)')}</div>
+      <label className="field-label" htmlFor="body">{t('Body (optional)')}</label>
       <textarea
+        id="body"
         className="field-input"
         style={{ marginBottom: 14, resize: 'vertical', minHeight: 80 }}
         value={body}
@@ -114,6 +117,7 @@ function NoteEditModal({ note, onClose }: { note: PlanNote; onClose: () => void 
               <button
                 key={v}
                 className={`filter-chip${importance === v ? ' on' : ''}`}
+                aria-pressed={importance === v}
                 style={{ flex: 1, textAlign: 'center', justifyContent: 'center' }}
                 onClick={() => setImportance(v)}
               >
@@ -123,8 +127,9 @@ function NoteEditModal({ note, onClose }: { note: PlanNote; onClose: () => void 
           </div>
         </div>
         <div style={{ flex: 1 }}>
-          <div className="field-label">{t('Expires (optional)')}</div>
+          <label className="field-label" htmlFor="expires">{t('Expires (optional)')}</label>
           <input
+            id="expires"
             type="date"
             className="field-input"
             value={expiresAt}
@@ -259,6 +264,7 @@ export function Notes() {
           <div className="note-filters">
             <button
               className={`filter-chip${kindFilter === undefined ? ' on' : ''}`}
+              aria-pressed={kindFilter === undefined}
               onClick={() => setKindFilter(undefined)}
             >
               {t('All', undefined, 'notes')}
@@ -267,6 +273,7 @@ export function Notes() {
               <button
                 key={k}
                 className={`filter-chip${kindFilter === k ? ' on' : ''}`}
+                aria-pressed={kindFilter === k}
                 style={{ ['--chip-color' as string]: meta.color }}
                 onClick={() => setKindFilter(k)}
               >

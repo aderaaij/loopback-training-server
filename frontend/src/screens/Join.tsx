@@ -145,8 +145,9 @@ export function Join() {
           </div>
         )}
 
-        <div className="login-field-label">{t('Your name')}</div>
+        <label className="login-field-label" htmlFor="your-name">{t('Your name')}</label>
         <input
+          id="your-name"
           className="login-input"
           type="text"
           autoComplete="name"
@@ -154,8 +155,9 @@ export function Join() {
           value={displayName}
           onChange={(e) => setTypedName(e.target.value)}
         />
-        <div className="login-field-label">{t('Username')}</div>
+        <label className="login-field-label" htmlFor="username">{t('Username')}</label>
         <input
+          id="username"
           className="login-input"
           type="text"
           autoComplete="username"
@@ -166,16 +168,18 @@ export function Join() {
           value={username}
           onChange={(e) => setTypedUsername(e.target.value)}
         />
-        <div className="login-field-label">{t('Password (at least {n} characters)', { n: MIN_PASSWORD })}</div>
+        <label className="login-field-label" htmlFor="password">{t('Password (at least {n} characters)', { n: MIN_PASSWORD })}</label>
         <input
+          id="password"
           className="login-input"
           type="password"
           autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <div className="login-field-label">{t('Confirm password')}</div>
+        <label className="login-field-label" htmlFor="confirm-password">{t('Confirm password')}</label>
         <input
+          id="confirm-password"
           className="login-input"
           type="password"
           autoComplete="new-password"

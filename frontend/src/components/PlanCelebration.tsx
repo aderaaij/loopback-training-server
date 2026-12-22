@@ -63,7 +63,7 @@ export function PlanCelebrationModal({ plan, onClose }: { plan: Plan; onClose: (
     )
 
   return (
-    <Modal onClose={onClose} width={460}>
+    <Modal label={t('Plan complete!')} onClose={onClose} width={460}>
       <div className="celebrate">
         <Confetti />
         <div className="cel-trophy">

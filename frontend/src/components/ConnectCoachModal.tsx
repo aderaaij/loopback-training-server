@@ -67,7 +67,7 @@ export function ConnectCoachModal({ onClose }: { onClose: () => void }) {
   const locked = token != null || mint.isPending
 
   return (
-    <Modal onClose={onClose} width={560}>
+    <Modal label={t('Connect your coach')} onClose={onClose} width={560}>
       <div className="display" style={{ fontSize: 20, fontWeight: 600 }}>
         {t('Connect your coach')}
       </div>

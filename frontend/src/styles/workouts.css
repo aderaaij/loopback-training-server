@@ -507,10 +507,12 @@
   margin-bottom: 16px;
   overflow-x: auto;
 }
+.chart-card + .pva-card {
+  margin-top: 16px;
+}
 .pva-head {
   display: flex;
   justify-content: flex-end;
-  gap: 20px;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.5px;
