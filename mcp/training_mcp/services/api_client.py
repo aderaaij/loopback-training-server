@@ -1,6 +1,7 @@
 """HTTP client for Training API."""
 
 import logging
+import re
 from datetime import date, datetime
 from typing import Any
 
@@ -31,6 +32,45 @@ def _error_message(response: httpx.Response, method: str, path: str) -> str:
     if not detail:
         detail = response.text[:300] or response.reason_phrase
     return f"Training API returned {response.status_code} for {method} {path}: {detail}"
+
+
+# One TLS context for every request. httpx otherwise reads the certificate
+# store again for each client it makes, which is most of the work of a call
+# and is done even for a plain http address.
+_TLS = httpx.create_ssl_context()
+
+_PATH = re.compile(r"(/[A-Za-z0-9_-]+)+")
+
+
+def _check_path(path: str) -> None:
+    """Refuse a path that an argument has bent out of shape.
+
+    Ids and dates go into the path as the model wrote them. An empty one asks
+    for another resource ("/api/workouts/"), and one with dots or slashes in
+    it walks to another endpoint altogether ("../plans"), whose answer then
+    reads as the one that was asked for.
+    """
+    if not _PATH.fullmatch(path):
+        raise ValueError(
+            f"No request was made: {path!r} is not an address. An id or date in it is empty or has "
+            "characters that do not belong there. Pass ids exactly as another tool returned them, "
+            "and dates as YYYY-MM-DD."
+        )
+
+
+def _no_answer(error: httpx.TransportError, method: str, timeout: float) -> str:
+    """What a request that got no answer means. httpx's own text is empty for
+    a timeout, and an empty error tells the model nothing."""
+    if isinstance(error, (httpx.ConnectError, httpx.ConnectTimeout)):
+        return "Could not reach the Loopback server, so nothing was read or changed. Try again in a moment."
+    what = (
+        f"The Loopback server did not answer within {timeout:g} seconds."
+        if isinstance(error, httpx.TimeoutException)
+        else f"The connection to the Loopback server broke off ({type(error).__name__})."
+    )
+    if method == "GET":
+        return f"{what} Try again, or ask for a shorter period or fewer items."
+    return f"{what} The change may or may not have been saved: read it back before you send it again."
 
 
 def _feedback_settles(entry: dict, scheduled: date) -> bool:
@@ -107,40 +147,34 @@ class TrainingClient:
             "X-Consent-Scope": "coach",
         } | self._no_compression
 
-    async def _request(self, method: str, path: str, **kwargs: Any) -> list | dict:
-        """Make an HTTP request to the Training API."""
+    async def _send(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+        """Send one request. Anything but a good answer is raised as a
+        ValueError whose text is written for the model that reads it."""
+        _check_path(path)
         headers = self._headers()
         url = f"{self.base_url}{path}"
         logger.debug(f"Making {method} request to {url}")
 
-        async with httpx.AsyncClient(timeout=self.timeout) as http_client:
-            response = await http_client.request(
-                method=method,
-                url=url,
-                headers=headers,
-                **kwargs,
-            )
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout, verify=_TLS) as http_client:
+                response = await http_client.request(method, url, headers=headers, **kwargs)
+        except httpx.TransportError as e:
+            raise ValueError(_no_answer(e, method, self.timeout)) from e
 
-            if response.status_code == 401:
-                raise ValueError("Training API rejected the token (invalid, expired, or revoked).")
-            if response.status_code == 404:
-                raise ValueError(f"Resource not found: {path}")
+        if response.status_code == 401:
+            raise ValueError("Training API rejected the token (invalid, expired, or revoked).")
+        if response.status_code >= 400:
+            raise ValueError(_error_message(response, method, path))
+        return response
 
-            if response.status_code >= 400:
-                raise ValueError(_error_message(response, method, path))
-            return response.json()
+    async def _request(self, method: str, path: str, **kwargs: Any) -> list | dict:
+        """Make an HTTP request to the Training API."""
+        return (await self._send(method, path, **kwargs)).json()
 
-    async def _delete(self, path: str, noun: str) -> dict:
+    async def _delete(self, path: str) -> dict:
         """DELETE a resource. Separate from _request because a 204 has no JSON body."""
-        url = f"{self.base_url}{path}"
-        headers = self._headers()
-        async with httpx.AsyncClient(timeout=self.timeout) as http_client:
-            response = await http_client.request("DELETE", url, headers=headers)
-            if response.status_code == 404:
-                raise ValueError(f"{noun} not found: {path}")
-            if response.status_code >= 400:
-                raise ValueError(_error_message(response, "DELETE", path))
-            return {"deleted": path.rsplit("/", 1)[-1]}
+        await self._send("DELETE", path)
+        return {"deleted": path.rsplit("/", 1)[-1]}
 
     async def list_workouts(
         self,
@@ -188,7 +222,7 @@ class TrainingClient:
 
     async def delete_workout(self, workout_id: str) -> dict:
         """Delete a workout by ID."""
-        return await self._delete(f"/api/workouts/{workout_id}", "Workout")
+        return await self._delete(f"/api/workouts/{workout_id}")
 
     async def get_workout_splits(self, workout_id: str) -> list | dict:
         """Get splits for a workout."""
@@ -556,7 +590,7 @@ class TrainingClient:
 
     async def delete_plan_note(self, note_id: str) -> dict:
         """Delete a plan note."""
-        return await self._delete(f"/api/plan-notes/{note_id}", "Note")
+        return await self._delete(f"/api/plan-notes/{note_id}")
 
     async def get_health_metrics(
         self,

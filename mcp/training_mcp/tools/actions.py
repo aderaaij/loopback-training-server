@@ -8,6 +8,7 @@ from training_mcp.annotations import reads, replaces
 from training_mcp.schemas import (
     ActivityType,
     IntervalBlock,
+    IsoDateTime,
     JsonTolerant,
     Location,
     WorkoutActionItem,
@@ -92,7 +93,7 @@ async def edit_scheduled_workout(
     display_name: str,
     activity_type: ActivityType,
     location: Location,
-    scheduled_date: str,
+    scheduled_date: IsoDateTime,
     blocks: list[IntervalBlock],
     warmup: JsonTolerant[WorkoutStep | None] = None,
     cooldown: JsonTolerant[WorkoutStep | None] = None,
@@ -112,7 +113,8 @@ async def edit_scheduled_workout(
         display_name: Updated name shown on Apple Watch.
         activity_type: Sport for the WorkoutKit session.
         location: Either "outdoor" or "indoor".
-        scheduled_date: Updated scheduled date, ISO 8601 (e.g. "2026-03-25T07:00:00Z").
+        scheduled_date: Updated date and time: the athlete's local time with its UTC
+            offset (e.g. "2026-03-25T07:00:00+01:00").
         blocks: Updated interval blocks (replaces the whole structure).
         warmup: Optional updated warmup step.
         cooldown: Optional updated cooldown step.
@@ -162,7 +164,7 @@ async def batch_actions(actions: list[WorkoutActionItem]) -> dict | list:
             {"workoutId": "aaa-...", "action": "delete"},
             {"workoutId": "bbb-...", "action": "edit", "composition": {
                 "displayName": "Updated Run", "activityType": "running",
-                "location": "outdoor", "scheduledDate": "2026-03-25T07:00:00Z",
+                "location": "outdoor", "scheduledDate": "2026-03-25T07:00:00+01:00",
                 "blocks": [{"iterations": 1, "steps": [{"purpose": "work",
                     "goal": {"type": "time", "value": 1800, "unit": "seconds"},
                     "alert": {"type": "heartRateZone", "zone": 3}}]}]

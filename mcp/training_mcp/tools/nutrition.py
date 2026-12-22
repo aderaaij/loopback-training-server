@@ -1,8 +1,10 @@
 """MCP tools for querying dietary intake synced from HealthKit."""
 
 import logging
+from typing import Annotated, Literal
 
 from fastmcp import FastMCP
+from pydantic import Field
 
 from training_mcp.annotations import reads
 from training_mcp.services.api_client import client
@@ -18,7 +20,7 @@ nutrition_router = FastMCP("nutrition")
 async def get_nutrition(
     start_date: str,
     end_date: str | None = None,
-    limit: int | None = 60,
+    limit: Annotated[int | None, Field(ge=1, le=1000)] = 60,
 ) -> list | dict:
     """Get daily nutrition totals synced from HealthKit (food logging apps).
 
@@ -65,7 +67,7 @@ async def get_nutrition(
 async def get_nutrition_summary(
     start_date: str,
     end_date: str | None = None,
-    period: str = "week",
+    period: Literal["week", "month"] = "week",
     timezone: str | None = None,
 ) -> list | dict:
     """Diet, body weight and training load aligned on the same periods.
@@ -131,8 +133,9 @@ async def get_nutrition_summary(
         start_date: Start date (YYYY-MM-DD)
         end_date: End date (YYYY-MM-DD), defaults to today
         period: "week" (default) or "month"
-        timezone: IANA zone (e.g. "Europe/Amsterdam") used to attribute
-            workouts to a local day; defaults to UTC
+        timezone: Leave this out: workouts then count on the athlete's own
+            days. An IANA zone (e.g. "Europe/Amsterdam") counts the ones that
+            name no zone of their own somewhere else.
     """
     try:
         return await client.get_nutrition_summary(

@@ -14,6 +14,7 @@ is served to the iOS app exactly as stored, so do not "normalize" the casing.
 """
 
 import json
+import re
 from datetime import datetime
 from typing import Annotated, Any, Literal, TypeVar
 
@@ -74,16 +75,29 @@ FeedbackAction = Literal["move", "adjust", "skip"]
 SummaryPeriod = Literal["week", "month", "year"]
 
 
+# The one spelling the iOS app decodes: seconds, and an offset. Anything else
+# fails there, and not for that session alone: the app decodes the queue as one
+# list, so a single unreadable date stops every session from reaching the watch.
+_APP_DATETIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(Z|[+-]\d\d:\d\d)")
+
+_DATETIME_EXAMPLE = (
+    'Write the athlete\'s local time with its UTC offset, like "2026-03-18T07:00:00+01:00" '
+    "(timezone_hint in get_plan_context has the offset)."
+)
+
+
 def _validate_iso_datetime(v: str) -> str:
-    # Validate but return the original string untouched: the iOS app decodes
-    # scheduledDate as stored, so we must not rewrite "Z" to "+00:00". The
-    # backend silently nulls unparseable dates (item drops off the calendar),
-    # which is why this is checked here.
+    # The app decodes scheduledDate as stored, so a string it can read is
+    # returned untouched. One that is only spelled differently (no seconds, a
+    # space for the T) is respelled; one without an offset does not say when
+    # the session is, and only the model can find out.
     try:
-        datetime.fromisoformat(v.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(v.strip())
     except ValueError:
-        raise ValueError(f'not a valid ISO 8601 datetime (expected e.g. "2026-03-18T07:00:00Z"): {v!r}')
-    return v
+        raise ValueError(f"{v!r} is not a date and time. {_DATETIME_EXAMPLE}") from None
+    if parsed.utcoffset() is None:
+        raise ValueError(f"{v!r} has no UTC offset, so the phone cannot read it. {_DATETIME_EXAMPLE}")
+    return v if _APP_DATETIME.fullmatch(v) else parsed.isoformat(timespec="seconds")
 
 
 IsoDateTime = Annotated[str, AfterValidator(_validate_iso_datetime)]
@@ -244,7 +258,7 @@ class WorkoutComposition(BaseModel):
     displayName: str = Field(description="Name shown on Apple Watch.")
     activityType: ActivityType
     location: Location
-    scheduledDate: IsoDateTime = Field(description='ISO 8601, e.g. "2026-03-18T07:00:00Z".')
+    scheduledDate: IsoDateTime = Field(description='The athlete\'s local time with its UTC offset, e.g. "2026-03-18T07:00:00+01:00".')
     blocks: list[IntervalBlock] = Field(min_length=1)
     warmup: WorkoutStep | None = None
     cooldown: WorkoutStep | None = None

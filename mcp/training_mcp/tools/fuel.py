@@ -237,8 +237,20 @@ async def log_workout_fuel(
         if replace:
             return await client.set_workout_fuel(workout_id, [e.wire() for e in entries])
         result: dict | list = {}
-        for entry in entries:
-            result = await client.add_workout_fuel(workout_id, entry.wire())
+        for done, entry in enumerate(entries):
+            try:
+                result = await client.add_workout_fuel(workout_id, entry.wire())
+            except Exception as e:
+                if not done:
+                    raise
+                # They go one by one, and the ones before this stay logged:
+                # the whole list sent again would log those twice.
+                logger.exception(f"Error in log_workout_fuel at entry {done + 1}: {e}")
+                return {
+                    "error": f"Entry {done + 1} of {len(entries)} was not logged: {e}",
+                    "logged": done,
+                    "next": f"{done} logged already. Send only the rest, from entry {done + 1} on.",
+                }
         return result
     except Exception as e:
         logger.exception(f"Error in log_workout_fuel: {e}")

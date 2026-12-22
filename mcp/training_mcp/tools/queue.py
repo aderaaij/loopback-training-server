@@ -2,8 +2,10 @@
 
 import logging
 import uuid
+from typing import Annotated
 
 from fastmcp import FastMCP
+from pydantic import Field
 
 from training_mcp.annotations import adds, reads, replaces, sets
 from training_mcp.schemas import (
@@ -49,7 +51,7 @@ async def get_pending_workouts() -> dict | list:
 @text_result
 async def list_queued_workouts(
     status: QueueStatus | None = None,
-    limit: int = 50,
+    limit: Annotated[int, Field(ge=1, le=200)] = 50,
 ) -> dict | list:
     """
     List all queued workouts, including ones already synced to Apple Watch.
@@ -108,7 +110,9 @@ async def create_workout(
         activity_type: Sport for the WorkoutKit session.
         display_name: Name shown on Apple Watch (e.g. "6x400m Intervals", "Tempo Run").
         location: Where the workout happens (affects GPS).
-        scheduled_date: When the workout should appear, ISO 8601 (e.g. "2026-03-18T07:00:00Z").
+        scheduled_date: When the workout should appear, ISO 8601 (e.g. "2026-03-18T07:00:00+01:00"):
+            the athlete's local time with its UTC offset (timezone_hint in
+            get_plan_context).
         blocks: Interval blocks, each repeated `iterations` times.
         warmup: Optional warmup step (goal + optional alert).
         cooldown: Optional cooldown step (goal + optional alert).
@@ -128,7 +132,7 @@ async def create_workout(
         activity_type: "running"
         display_name: "6x400m Intervals"
         location: "outdoor"
-        scheduled_date: "2026-03-18T07:00:00Z"
+        scheduled_date: "2026-03-18T07:00:00+01:00"
         warmup: {"goal": {"type": "distance", "value": 800, "unit": "meters"}}
         blocks: [
             {
@@ -152,7 +156,7 @@ async def create_workout(
         activity_type: "running"
         display_name: "20min Tempo"
         location: "outdoor"
-        scheduled_date: "2026-03-19T07:00:00Z"
+        scheduled_date: "2026-03-19T07:00:00+01:00"
         warmup: {"goal": {"type": "distance", "value": 1600, "unit": "meters"}}
         blocks: [
             {
@@ -215,12 +219,17 @@ async def update_queued_workout(
     to Apple Watch. Steps support the same goals and alerts (incl.
     heart-rate zones) as create_workout — see that tool's input schema.
 
+    It changes the queue, which the phone reads once. A session the phone
+    already has (status "fetched" or "synced") stays as it was on the watch:
+    use edit_scheduled_workout for that one.
+
     Args:
         item_id: UUID of the queue item (from get_pending_workouts).
         display_name: New name shown on Apple Watch.
         activity_type: New activity type (running, cycling, etc.).
         location: New location ("outdoor" or "indoor").
-        scheduled_date: New scheduled date (ISO 8601).
+        scheduled_date: New date and time, local with its UTC offset, as in
+            create_workout.
         blocks: New interval blocks (replaces all existing blocks).
         warmup: New warmup step (omit to leave unchanged).
         cooldown: New cooldown step (omit to leave unchanged).
@@ -230,7 +239,8 @@ async def update_queued_workout(
         plan_id: UUID of the training plan to assign this workout to.
 
     Returns:
-        The updated queue item object.
+        The updated queue item object. `watch_note` is added when the phone
+        already had the session, so that this change did not reach the watch.
     """
     try:
         # Read back the current item so the fields we aren't changing survive.
@@ -243,7 +253,7 @@ async def update_queued_workout(
         current = await client.list_queue(limit=200)
         existing_data = None
         for item in current if isinstance(current, list) else []:
-            if str(item.get("id")) == item_id:
+            if str(item.get("id")) == item_id.strip().lower():
                 existing_data = dict(item.get("workout_data") or {})
                 break
 
@@ -281,14 +291,20 @@ async def update_queued_workout(
             existing_data["cooldown"] = dump_step(cooldown)
             updated = True
 
-        return await client.update_queue_item(
-            item_id=item_id,
+        result = await client.update_queue_item(
+            item_id=item_id.strip().lower(),
             activity_type=activity_type,
             title=display_name,
             description=description,
             workout_data=existing_data if updated else None,
             plan_id=plan_id,
         )
+        if updated and isinstance(result, dict) and result.get("status") in ("fetched", "synced"):
+            result["watch_note"] = (
+                "The phone already has this session, so the watch still shows it as it was. "
+                "Send the same change with edit_scheduled_workout."
+            )
+        return result
     except Exception as e:
         logger.exception(f"Error in update_queued_workout: {e}")
         return {"error": str(e)}
@@ -346,7 +362,7 @@ async def batch_create_workouts(workouts: list[BatchWorkoutItem]) -> dict | list
                     "displayName": "Easy Z2 5K",
                     "activityType": "running",
                     "location": "outdoor",
-                    "scheduledDate": "2026-03-20T07:00:00Z",
+                    "scheduledDate": "2026-03-20T07:00:00+01:00",
                     "blocks": [{"iterations": 1, "steps": [{"purpose": "work",
                         "goal": {"type": "distance", "value": 5000, "unit": "meters"},
                         "alert": {"type": "heartRateZone", "zone": 2}}]}]
