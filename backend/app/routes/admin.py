@@ -13,25 +13,27 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.alias_generators import to_camel
 from sqlalchemy import delete, func, inspect, select, text
+from sqlalchemy.exc import IntegrityError
 
-from app import invites, pairing
+from app import invites, oauth, pairing
+from app.account_lock import hold_account, hold_session
 from app.auth import CurrentAdmin, get_current_admin
 from app.auth_events import record_auth_event
 from app.backup import BackupError, run_backup
 from app.config import get_settings
 from app.data_consent import DEFAULT_DOMAINS
 from app.database import DbSession
+from app.hashing import hash_for_member
 from app.models.api_token import ApiToken
 from app.models.auth_event import AuthEvent
 from app.models.health_metrics import DailyHealthMetrics
 from app.models.invite import Invite
 from app.models.user import User
 from app.models.workout import Workout
-from app.security import hash_password
 from app.version import __version__
 
 router = APIRouter(dependencies=[Depends(get_current_admin)])
@@ -209,38 +211,53 @@ def list_users(db: DbSession) -> list[AdminUserOut]:
 
 
 @router.post("/users", response_model=AdminUserOut, status_code=status.HTTP_201_CREATED)
-def create_user(body: CreateUserRequest, admin: CurrentAdmin, db: DbSession) -> AdminUserOut:
+def create_user(body: CreateUserRequest, request: Request, admin: CurrentAdmin, db: DbSession) -> AdminUserOut:
     if db.scalar(select(User).where(User.username == body.username)):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username already exists")
     if body.read_only:
         _refuse_read_only_admin(body.role)
+    password_hash = hash_for_member(db, body.password)
+    # An account made by a session that a password change is closing would
+    # outlive it, and might be an admin's.
+    hold_session(db, request, admin)
     user = User(
         username=body.username,
         display_name=(body.display_name or "").strip() or body.username,
         role=body.role,
-        password_hash=hash_password(body.password),
+        password_hash=password_hash,
         read_only=body.read_only,
     )
     db.add(user)
-    db.flush()  # assign user.id so the event row can reference it
+    try:
+        db.flush()  # assign user.id so the event row can reference it
+    except IntegrityError:
+        # Someone took the name between the look above and here.
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username already exists") from None
     record_auth_event(
         db, "user_created", username=user.username, user_id=user.id, actor_user_id=admin.id,
         detail={"role": user.role, **({"read_only": True} if user.read_only else {})},
     )
-    db.commit()
     db.refresh(user)
-    return _to_out(user, 0, None)
+    out = _to_out(user, 0, None)
+    db.commit()
+    return out
 
 
 @router.post("/users/{user_id}/password", status_code=status.HTTP_204_NO_CONTENT)
-def reset_password(user_id: uuid.UUID, body: ResetPasswordRequest, admin: CurrentAdmin, db: DbSession) -> None:
+def reset_password(
+    user_id: uuid.UUID, body: ResetPasswordRequest, request: Request, admin: CurrentAdmin, db: DbSession
+) -> None:
+    _get_user_or_404(db, user_id)
+    password_hash = hash_for_member(db, body.password)
+    hold_session(db, request, admin, and_account=user_id)
     user = _get_user_or_404(db, user_id)
-    user.password_hash = hash_password(body.password)
+    user.password_hash = password_hash
     # A reset leaves tokens alone, but a code made before it would still sign
-    # a new phone in after it, and an invitation made before it would still
-    # make an account.
+    # a new phone in after it, an invitation made before it would still make
+    # an account, and an assistant approved before it would still get in.
     pairing.forget(db, user.id)
     invites.forget(db, user.id)
+    oauth.forget(db, user.id)
     record_auth_event(db, "password_reset", username=user.username, user_id=user.id, actor_user_id=admin.id)
     db.commit()
 
@@ -254,11 +271,13 @@ def update_user(user_id: uuid.UUID, body: UpdateUserRequest, admin: CurrentAdmin
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot deactivate your own account"
                 )
+            hold_account(db, user.id)
             # The UI promises "devices stop authenticating immediately" — auth
             # already rejects inactive users, deleting the rows keeps /me tidy.
             db.execute(delete(ApiToken).where(ApiToken.user_id == user.id))
             pairing.forget(db, user.id)
             invites.forget(db, user.id)
+            oauth.forget(db, user.id)
         record_auth_event(
             db,
             "user_deactivated" if not body.is_active else "user_reactivated",
@@ -387,12 +406,13 @@ def list_invites(db: DbSession) -> list[InviteOut]:
 
 
 @router.post("/invites", response_model=CreatedInviteOut, status_code=status.HTTP_201_CREATED)
-def create_invite(body: CreateInviteRequest, admin: CurrentAdmin, db: DbSession) -> CreatedInviteOut:
+def create_invite(body: CreateInviteRequest, request: Request, admin: CurrentAdmin, db: DbSession) -> CreatedInviteOut:
+    hold_session(db, request, admin)
     row, code = invites.create(db, admin, body.display_name)
     record_auth_event(db, "invite_created", actor_user_id=admin.id, detail=_invite_detail(row))
-    db.commit()
+    db.flush()
     db.refresh(row)
-    return CreatedInviteOut(
+    response = CreatedInviteOut(
         id=row.id,
         display_name=row.display_name,
         created_by=admin.username,
@@ -400,6 +420,8 @@ def create_invite(body: CreateInviteRequest, admin: CurrentAdmin, db: DbSession)
         expires_at=row.expires_at,
         code=code,
     )
+    db.commit()
+    return response
 
 
 @router.delete("/invites/{invite_id}", status_code=status.HTTP_204_NO_CONTENT)

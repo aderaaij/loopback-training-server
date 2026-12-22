@@ -9,8 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.auth_events import client_ip, record_auth_event
 from app.database import DbSession, SessionLocal
+from app.hashing import vouch
 from app.models.api_token import ApiToken
 from app.models.user import User
+from app.rate_limit import client_key
 from app.read_only import REFUSED as READ_ONLY_REFUSED
 from app.read_only import read_only_may
 from app.security import hash_token
@@ -82,18 +84,16 @@ def _touch_last_used(
         s.commit()
 
 
-def get_current_user(
-    request: Request,
-    db: DbSession,
-    credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)],
-) -> User:
-    token_hash = hash_token(credentials.credentials)
+def live_token(db: Session, request: Request, raw_token: str) -> ApiToken:
+    """The token's row, of an account that is active; a 401, and a line in the
+    audit trail, when there is none."""
+    token_hash = hash_token(raw_token)
     token = db.scalar(select(ApiToken).where(ApiToken.token_hash == token_hash))
     if token is None:
         # Revoked or never existed — no row to attribute. The hash suffix lets
         # the feed tell one dead token repeating from many different ones.
         _record_rejection(
-            db, request, reason="unknown", key=f"ip:{client_ip(request)}",
+            db, request, reason="unknown", key=f"ip:{client_key(request)}",
             detail={"token_hint": token_hash[-6:]},
         )
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or revoked token")
@@ -115,6 +115,16 @@ def get_current_user(
             detail={"name": token.name},
         )
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User is inactive")
+    return token
+
+
+def get_current_user(
+    request: Request,
+    db: DbSession,
+    credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)],
+) -> User:
+    token = live_token(db, request, credentials.credentials)
+    user = token.user
 
     # An account that is only for looking (app/read_only.py). No audit event:
     # every visitor's dashboard and phone would write one per refused request.
@@ -149,7 +159,12 @@ def get_current_user(
     # For routes that treat the token asking differently from the account's
     # others (`GET /api/auth/me` on a read-only account).
     request.state.token_id = token.id
+    # For limits that count by account (app/rate_limit.py).
+    request.state.user_id = user.id
+    if token.scope == FULL and not user.read_only:
+        vouch(client_key(request))
 
+    now = datetime.now(timezone.utc)
     ua = (request.headers.get("user-agent") or "").strip()[:300] or None
     _touch_last_used(token.id, token.last_used_at, now, ua, token.last_user_agent)
     return user

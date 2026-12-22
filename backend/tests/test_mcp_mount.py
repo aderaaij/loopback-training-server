@@ -116,3 +116,12 @@ def test_other_paths_are_untouched(live):
     assert live.get("/api/health").status_code == 200
     # A path that merely starts with "mcp" is not the MCP.
     assert live.post("/mcpx", json={}).status_code != 200
+
+
+# The coach's app reads the body itself and would call one that is broken off
+# a server error (app/body_limit.py).
+def test_a_large_message_of_a_coach_token_is_413(live, user_a):
+    full = live.post("/api/auth/tokens", json={"name": "c", "scope": "coach"}, headers=headers(user_a[1]))
+    sent = {**headers(full.json()["token"]), "Content-Type": "application/json"}
+    assert live.post("/mcp", content=b"a" * 2_000_000, headers=sent).status_code == 413
+    assert live.post("/mcp", content=iter([b"a" * 2_000_000]), headers=sent).status_code == 413
