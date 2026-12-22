@@ -20,7 +20,15 @@ from app.database import DbSession
 from app.local_day import today_for
 from app.models.health_metrics import DailyHealthMetrics
 from app.models.setback import Setback, SetbackCheckin
-from app.schemas.setback import CheckinUpsert, SetbackCreate, SetbackOut, SetbackUpdate
+from app.plan_return_service import apply_choice, has_moved, options_for
+from app.schemas.setback import (
+    CheckinUpsert,
+    PlanReturnChoice,
+    PlanReturnOptions,
+    SetbackCreate,
+    SetbackOut,
+    SetbackUpdate,
+)
 from app.setback_recovery import assess_recovery, baseline_window
 from app.tenancy import get_owned
 
@@ -194,6 +202,34 @@ def delete_checkin(setback_id: uuid.UUID, day: date, db: DbSession, user: Curren
 # ── plan context ────────────────────────────────────────────────────────────
 
 
+@router.get("/{setback_id}/plan-return", response_model=PlanReturnOptions)
+def get_plan_return(setback_id: uuid.UUID, db: DbSession, user: CurrentUser):
+    """How the athlete can pick up the plan this setback interrupted, and
+    what each choice would do to it. Changes nothing."""
+    return options_for(db, user, get_owned(db, Setback, setback_id, user), today_for(user))
+
+
+@router.post("/{setback_id}/plan-return", response_model=SetbackOut)
+def choose_plan_return(setback_id: uuid.UUID, payload: PlanReturnChoice, db: DbSession, user: CurrentUser):
+    """Pick the plan up again the way the athlete chose (app/plan_return.py).
+
+    A plan is moved once per setback: a second tap, or the coach after the
+    app, gets a 409. A choice that moved nothing can still be changed.
+    """
+    setback = get_owned(db, Setback, setback_id, user)
+    # Two requests at once would both see a plan that has not moved.
+    db.refresh(setback, with_for_update=True)
+    if setback.end_date is None:
+        raise HTTPException(status_code=409, detail="The setback is still open. Close it first")
+    if has_moved(setback):
+        raise HTTPException(status_code=409, detail="The plan was already moved for this setback")
+    if apply_choice(db, user, setback, payload.choice, today_for(user)) is None:
+        raise HTTPException(status_code=409, detail="No running plan to change this way for this setback")
+    db.commit()
+    db.refresh(setback)
+    return _out(db, user, setback)
+
+
 def context_setbacks(db: Session, user, today: date | None = None) -> list[SetbackOut]:
     """What the coach should know at the start of a conversation: every open
     setback, plus the ones that ended in the last few weeks."""
@@ -214,11 +250,49 @@ def _describe(s: SetbackOut) -> str:
     return f"{s.severity} {what}"
 
 
+def _return_hint(s: SetbackOut, moved: date | None) -> str:
+    """How the plan was picked up again, or that nobody has chosen yet."""
+    r = s.plan_return
+    if r is None:
+        # Too short to matter, or over before the plan was moved for another.
+        if s.days < 4 or (moved is not None and s.end_date < moved):
+            return ""
+        return (
+            "Nobody has decided how the plan goes on. Its weeks kept counting while the athlete was "
+            "out, so do not simply resume at the calendar week: get_plan_return_options says what "
+            "the choices are, ask the athlete, and carry it out with return_to_plan."
+        )
+    if r.choice == "keep":
+        return f"The athlete chose to keep the dates of '{r.plan_name}' as they are. Ease them back in within it."
+    wish = f"The athlete chose to pick '{r.plan_name}' up again from its week {r.from_week}"
+    if r.race is not None and not r.weeks_moved:
+        return (
+            f"{wish}, but the race on {r.race.date.isoformat()} can't move, so the plan was NOT changed. "
+            "Rework the weeks to the race with the athlete: an easy return, the work that matters "
+            "most, the taper. Say so if the race goal is no longer realistic."
+        )
+    text = (
+        f"{wish}. That is done: the plan moved {r.weeks_moved} week(s) on, its phases, end date and "
+        f"sessions with it, and that week starts again on {r.resumes_on.isoformat()}. Do not move it again. "
+    )
+    text += (
+        "The days before it have no sessions: plan easy runs there unless that is done, and check "
+        "that the first week back is not more than the athlete can take (validate_plan)."
+    )
+    if r.overlaps_plan:
+        text += f" The plan now runs into the next one, '{r.overlaps_plan}': move that one's start with the athlete."
+    return text
+
+
 def setback_hint(setbacks: list[SetbackOut]) -> str:
     """One paragraph telling the coach what to do about the setbacks above."""
     open_ones = [s for s in setbacks if s.active]
     recent = [s for s in setbacks if not s.active]
     parts: list[str] = []
+    moved = max(
+        (s.plan_return.decided_on for s in setbacks if s.plan_return and s.plan_return.weeks_moved),
+        default=None,
+    )
 
     for s in open_ones:
         line = f"The athlete has an open {_describe(s)} since {s.start_date.isoformat()} (day {s.days})."
@@ -249,6 +323,8 @@ def setback_hint(setbacks: list[SetbackOut]) -> str:
             f"Recovered from a {_describe(s)}: {s.start_date.isoformat()} to "
             f"{s.end_date.isoformat()} ({s.days} days)."
         )
+        if not open_ones and (hint := _return_hint(s, moved)):
+            parts.append(hint)
     if recent and not open_ones:
         parts.append(
             "Check that the plan since then builds back gradually (playbook: return to running) "

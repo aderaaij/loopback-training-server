@@ -114,7 +114,15 @@ An open setback comes before the plan.
 - **No quality and no long run while a setback is open.** Take them off the
   schedule or turn them into easy runs, with the athlete's agreement.
 - **Do not make up missed sessions.** The fitness lost in a week is small;
-  the cost of cramming is not. Missed work is dropped, not moved.
+  the cost of cramming is not. A missed session is never squeezed in next to
+  the ones already planned.
+- **Do not skip ahead either.** A plan's weeks count from its start date and
+  pass while the athlete is out, so the calendar week is not where they are.
+  After about a week or more out, go on from the last week they really
+  completed, or one before it, and let the rest of the plan move with it.
+  After a few days, keep the dates. The athlete chooses; the setback tools
+  work out the choices and carry one out. A race can't move: keep the easy
+  return and the taper, and cut from what is between.
 - **Building back after illness.** Wait for a full day without symptoms.
   Then plan roughly as many easy days as days were lost before the first
   quality session, starting at about half the usual run length. After more

@@ -631,6 +631,14 @@ class TrainingClient:
         """Change a setback; only the keys present are touched."""
         return await self._request("PATCH", f"/api/setbacks/{setback_id}", json=changes)
 
+    async def get_plan_return(self, setback_id: str) -> list | dict:
+        """How the plan a setback interrupted can be picked up again."""
+        return await self._request("GET", f"/api/setbacks/{setback_id}/plan-return")
+
+    async def choose_plan_return(self, setback_id: str, choice: str) -> list | dict:
+        """Pick that plan up again the way the athlete chose."""
+        return await self._request("POST", f"/api/setbacks/{setback_id}/plan-return", json={"choice": choice})
+
     async def put_setback_checkin(self, setback_id: str, day: str, checkin: dict) -> list | dict:
         """Record how the athlete felt on one day of a setback."""
         return await self._request("PUT", f"/api/setbacks/{setback_id}/checkins/{day}", json=checkin)
