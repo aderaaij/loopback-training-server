@@ -10,6 +10,15 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Fixed
+
+- **The phone's QR button, named as it reads in Portuguese.** The dialog that
+  connects the phone told a Portuguese reader to tap "Scan QR code"; on a
+  phone set to Portuguese the button reads "Ler código QR", and the dialog
+  now says so.
+
 ## [0.1.52] — 2026-12-21
 
 ### Added
