@@ -16,6 +16,7 @@ from app.auth import get_current_user
 from app.auth_events import client_ip, record_auth_event
 from app.backup import run_scheduler
 from app.body_limit import BodyLimit
+from app.compression import CompressJSON, static_file
 from app.database import SessionLocal
 from app.mcp_mount import MCPDispatch, mcp_app
 from app.plan_start import start_plans_hourly
@@ -48,6 +49,8 @@ app = FastAPI(title="Training API", version=__version__, lifespan=lifespan)
 
 # The coach MCP at /mcp, dispatched ahead of the router (see app/mcp_mount.py).
 app.add_middleware(MCPDispatch)
+# Outside of it, and never touching it (see app/compression.py).
+app.add_middleware(CompressJSON)
 
 # Nobody without a working token gets a large body read (app/body_limit.py).
 app.add_middleware(BodyLimit)
@@ -135,14 +138,14 @@ _ASSETS = "assets/"
 _ASSET_HEADERS = {**_FILE_HEADERS, "Cache-Control": "public, max-age=31536000, immutable"}
 
 
-def _dashboard() -> FileResponse:
-    return FileResponse(SPA_INDEX, headers=_DASHBOARD_HEADERS)
+def _dashboard(request: Request) -> FileResponse:
+    return static_file(SPA_INDEX, request.headers.get("accept-encoding", ""), _DASHBOARD_HEADERS)
 
 
 @app.get("/", include_in_schema=False)
-def root():
+def root(request: Request):
     if SPA_INDEX.is_file():
-        return _dashboard()
+        return _dashboard(request)
     return {"service": "training-api", "status": "ok"}
 
 
@@ -195,7 +198,7 @@ _NOT_DASHBOARD = ("api/", "mcp/", "oauth/token/", "oauth/authorize/")
 
 
 @app.get("/{full_path:path}", include_in_schema=False)
-def spa(full_path: str):
+def spa(full_path: str, request: Request):
     if full_path.startswith(_NOT_DASHBOARD) or not SPA_INDEX.is_file():
         return JSONResponse({"detail": "Not Found"}, status_code=404)
     try:
@@ -205,9 +208,10 @@ def spa(full_path: str):
         # A NUL in it, or a name longer than the file system takes.
         return JSONResponse({"detail": "Not Found"}, status_code=404)
     if candidate == SPA_INDEX:
-        return _dashboard()  # asked for by name: still the dashboard
+        return _dashboard(request)  # asked for by name: still the dashboard
     if is_file:
-        return FileResponse(candidate, headers=_ASSET_HEADERS if full_path.startswith(_ASSETS) else _FILE_HEADERS)
+        headers = _ASSET_HEADERS if full_path.startswith(_ASSETS) else _FILE_HEADERS
+        return static_file(candidate, request.headers.get("accept-encoding", ""), headers)
     # A script or stylesheet of another build, asked for by a page from before
     # an upgrade. The dashboard's HTML in its place is a script that does not
     # parse; it must not be kept under that name either.
@@ -219,4 +223,4 @@ def spa(full_path: str):
     # server has no OAuth" and the client reports that instead.
     if full_path.startswith(".well-known/"):
         return JSONResponse({"detail": "Not Found"}, status_code=404)
-    return _dashboard()
+    return _dashboard(request)

@@ -63,6 +63,10 @@ class TrainingClient:
         self.base_url = settings.training_api_url.rstrip("/")
         self.timeout = settings.request_timeout
         self._api_key = settings.training_api_key.get_secret_value()
+        # On the same machine, as in the Docker image, compressing an answer
+        # and undoing it again only costs time.
+        local = httpx.URL(self.base_url).host in ("localhost", "127.0.0.1", "::1")
+        self._no_compression = {"Accept-Encoding": "identity"} if local else {}
 
     def resolve_auth(self) -> str:
         """Resolve the Authorization header for this request.
@@ -101,7 +105,7 @@ class TrainingClient:
             # in. The backend drops unshared columns and refuses unshared
             # resources; unscoped callers (dashboard, iOS app) are untouched.
             "X-Consent-Scope": "coach",
-        }
+        } | self._no_compression
 
     async def _request(self, method: str, path: str, **kwargs: Any) -> list | dict:
         """Make an HTTP request to the Training API."""
