@@ -16,7 +16,8 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.alias_generators import to_camel
-from sqlalchemy import delete, func, inspect, select, text
+from sqlalchemy import delete, func, inspect, or_, select, text
+from sqlalchemy.exc import IntegrityError
 
 from app import invites, pairing
 from app.auth import CurrentAdmin, get_current_admin
@@ -176,6 +177,26 @@ def _get_user_or_404(db: DbSession, user_id: uuid.UUID) -> User:
     return user
 
 
+def _lock_admins_and(db: DbSession, user_id: uuid.UUID) -> None:
+    """Hold every admin's row, and `user_id`'s, until this request commits.
+
+    Nobody can deactivate themselves, which is what keeps one admin in place.
+    Two admins deactivating each other at the same moment got round that: each
+    request saw the other still active, and the server was left without an
+    admin and, with a password still set, without first-run setup. With the
+    rows held the second request waits and then sees what the first one did:
+    the session's copies are read again. In one order, so that two requests
+    never wait for each other.
+    """
+    db.execute(
+        select(User)
+        .where(or_(User.id == user_id, User.role == "admin"))
+        .order_by(User.id)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    ).all()
+
+
 @router.get("/users", response_model=list[AdminUserOut])
 def list_users(db: DbSession) -> list[AdminUserOut]:
     rows = db.execute(
@@ -222,7 +243,11 @@ def create_user(body: CreateUserRequest, admin: CurrentAdmin, db: DbSession) -> 
         read_only=body.read_only,
     )
     db.add(user)
-    db.flush()  # assign user.id so the event row can reference it
+    try:
+        db.flush()  # assign user.id so the event row can reference it
+    except IntegrityError:
+        # Someone took the name between the look above and here.
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username already exists") from None
     record_auth_event(
         db, "user_created", username=user.username, user_id=user.id, actor_user_id=admin.id,
         detail={"role": user.role, **({"read_only": True} if user.read_only else {})},
@@ -248,6 +273,12 @@ def reset_password(user_id: uuid.UUID, body: ResetPasswordRequest, admin: Curren
 @router.patch("/users/{user_id}", response_model=AdminUserOut)
 def update_user(user_id: uuid.UUID, body: UpdateUserRequest, admin: CurrentAdmin, db: DbSession) -> AdminUserOut:
     user = _get_user_or_404(db, user_id)
+    if body.is_active is False:
+        _lock_admins_and(db, user.id)
+        if not admin.is_active:
+            # Another admin deactivated this one while the request waited.
+            # The answer their next request gets anyway.
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User is inactive")
     if body.is_active is not None and body.is_active != user.is_active:
         if not body.is_active:
             if user.id == admin.id:

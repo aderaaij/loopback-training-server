@@ -5,9 +5,14 @@ wrong current — never 401, which the SPA reads as "token dead"), and
 self-service token minting.
 """
 
-from fastapi.testclient import TestClient
+import threading
 
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+import app.routes.admin as admin_routes
 from app.main import app
+from app.models.user import User
 from app.version import __version__
 
 
@@ -259,3 +264,56 @@ def test_system_status_shape(client_admin, user_a):
 
 def test_system_status_rejects_non_admin(client_a):
     assert client_a.get("/api/admin/system").status_code == 403
+
+
+# --- two requests at the same moment ------------------------------------------
+
+def _together(*requests):
+    """Run the requests side by side; their status codes, in order."""
+    codes = [None] * len(requests)
+
+    def run(i, request):
+        codes[i] = request().status_code
+
+    threads = [threading.Thread(target=run, args=(i, r)) for i, r in enumerate(requests)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(20)
+    return codes
+
+
+def _meet(monkeypatch, module, name):
+    """Make two requests wait for each other where `module.name` is called.
+    When the other cannot get there (it waits for a lock this one holds), go on
+    after a second."""
+    barrier = threading.Barrier(2)
+    real = getattr(module, name)
+
+    def wait(*args):
+        try:
+            barrier.wait(1)
+        except threading.BrokenBarrierError:
+            pass
+        return real(*args)
+
+    monkeypatch.setattr(module, name, wait)
+
+
+def test_two_admins_deactivating_each_other_leave_one(client_admin, admin_user, session_factory, monkeypatch):
+    other_id = _new_user(client_admin, "second", role="admin").json()["id"]
+    client_other = _client(_login("second", "hunter2secret").json()["token"])
+    _meet(monkeypatch, admin_routes.pairing, "forget")
+    codes = _together(
+        lambda: client_admin.patch(f"/api/admin/users/{other_id}", json={"isActive": False}),
+        lambda: client_other.patch(f"/api/admin/users/{admin_user[0]}", json={"isActive": False}),
+    )
+    assert sorted(codes) == [200, 401]
+    with session_factory() as db:
+        assert len(db.scalars(select(User).where(User.role == "admin", User.is_active)).all()) == 1
+
+
+def test_the_same_username_twice_at_once_is_one_account_and_a_409(client_admin, monkeypatch):
+    _meet(monkeypatch, admin_routes, "hash_password")
+    client_admin._transport.raise_server_exceptions = False
+    assert sorted(_together(*[lambda: _new_user(client_admin, "twice")] * 2)) == [201, 409]
