@@ -1,3 +1,4 @@
+import math
 import uuid
 from datetime import date, datetime, timezone
 from typing import Annotated, Any, Literal
@@ -18,7 +19,7 @@ _KNOWN_FIELDS = {
 
 
 class WorkoutCreate(BaseModel):
-    model_config = ConfigDict(populate_by_name=True, allow_inf_nan=False)
+    model_config = ConfigDict(populate_by_name=True)
 
     id: uuid.UUID
     activity_type: str = Field(alias="activityType")
@@ -47,6 +48,22 @@ class WorkoutCreate(BaseModel):
         """Anything that is not a zone name is dropped, never refused: a
         workout must not fail to upload over where it was recorded."""
         return value if zone(value) is not None else None
+
+    @field_validator(
+        "duration", "total_distance", "total_energy_burned", "effort_score", "estimated_effort_score",
+        "end_heart_rate", "heart_rate_after_1min", "heart_rate_after_2min", "vo2_max",
+        mode="before",
+    )
+    @classmethod
+    def number_or_nothing(cls, value: Any) -> Any:
+        """NaN and infinity are not figures, and one stored took every total
+        it was part of with it. Dropped rather than refused, for the same
+        reason as a zone: the rest of the workout is good, and the phone would
+        send it again for ever."""
+        try:
+            return value if value is None or math.isfinite(float(value)) else None
+        except (TypeError, ValueError, OverflowError):
+            return value  # not a number at all, which the field itself says
 
     @property
     def recorded_in(self) -> str | None:

@@ -6,10 +6,12 @@ and every list that held it failed from then on.
 
 import json
 import uuid
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app import local_day
 from app.best_efforts import run_efforts
 from app.main import app
 
@@ -92,8 +94,6 @@ def check_in(**over):
 @pytest.mark.parametrize(
     "over",
     [
-        {"duration": NAN},
-        {"totalDistance": INF},
         *({"startDate": when} for when in OFF_THE_CALENDAR),
         *({"endDate": when} for when in OFF_THE_CALENDAR),
     ],
@@ -101,6 +101,25 @@ def check_in(**over):
 )
 def test_workout(client, over):
     refused(client, "POST", "/api/workouts", workout(**over))
+
+
+@pytest.mark.parametrize("bad", [NAN, INF, -INF, "NaN"], ids=str)
+def test_a_figure_that_is_no_number_is_left_out_of_the_workout(client, bad):
+    """The workout is kept: the phone would send a refused one again for ever.
+    Stored, the figure turned every total it was part of into nothing."""
+    figures = ["duration", "totalDistance", "totalEnergyBurned", "effortScore", "endHeartRate", "vo2Max"]
+    when = local_day.now().replace(microsecond=0)
+    over = {"startDate": when.isoformat(), "endDate": (when + timedelta(minutes=30)).isoformat()}
+    assert send(client, "POST", "/api/workouts", workout(**over)).status_code == 201
+    r = send(client, "POST", "/api/workouts", workout(**over, **dict.fromkeys(figures, bad)))
+    assert r.status_code == 201, r.text
+    stored = r.json()
+    assert [stored[k] for k in ("duration", "total_distance", "total_energy_burned", "effort_score")] == [None] * 4
+
+    [week] = client.get("/api/workouts/summary", params={"period": "week"}).json()
+    assert (week["count"], week["total_distance"], week["total_duration"]) == (2, 10000, 3600)
+    # Without a duration the load goes by the clock.
+    assert client.get("/api/workouts/load").json()["weekly"][0]["minutes"] == 90
 
 
 @pytest.mark.parametrize("body", [[], [1], "run", 5])
