@@ -4,13 +4,15 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.bounds import Json
+
 
 class ActionCreate(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     workout_id: uuid.UUID = Field(alias="workoutId")
     action: Literal["edit", "delete"]
-    composition: dict | None = None
+    composition: Json | None = None
 
 
 class ActionRead(BaseModel):

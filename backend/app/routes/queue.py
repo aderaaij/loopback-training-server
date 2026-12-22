@@ -9,6 +9,7 @@ from app.database import DbSession
 from app.models.plan import Plan
 from app.models.queue import WorkoutQueue
 from app.models.shoe import Shoe
+from app.schemas.bounds import in_range
 from app.schemas.queue import (
     QueueBatchCreatedResponse,
     QueueItemCreate,
@@ -26,14 +27,16 @@ router = APIRouter()
 
 
 def _scheduled_date_from_data(workout_data: dict | None) -> datetime | None:
-    """Parse scheduledDate out of a workout composition, if present."""
+    """Parse scheduledDate out of a workout composition, if present. One the
+    server could not read back (app/schemas/bounds.py) is as good as none."""
     raw = (workout_data or {}).get("scheduledDate")
     if not isinstance(raw, str):
         return None
     try:
-        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
     except ValueError:
         return None
+    return parsed if in_range(parsed) else None
 
 
 def queue_item_for_session_id(db, user_id: uuid.UUID, session_id: uuid.UUID) -> WorkoutQueue | None:

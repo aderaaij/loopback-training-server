@@ -269,10 +269,12 @@ def list_workouts(
     start_before: datetime | None = None,
     plan_workout_id: uuid.UUID | None = None,
     shoe_id: uuid.UUID | None = None,
-    limit: int = Query(default=50, le=200),
-    offset: int = 0,
+    limit: int = Query(default=50, ge=0, le=200),
+    offset: int = Query(default=0, ge=0, le=1_000_000),
 ):
-    q = select(Workout).where(Workout.user_id == user.id).order_by(Workout.start_date.desc())
+    # Ties are broken by id: two workouts that started in the same instant
+    # (one run recorded by two apps) must not swap places between pages.
+    q = select(Workout).where(Workout.user_id == user.id).order_by(Workout.start_date.desc(), Workout.id)
 
     if activity_type:
         q = q.where(Workout.activity_type == activity_type)

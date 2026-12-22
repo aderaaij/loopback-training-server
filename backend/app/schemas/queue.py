@@ -3,20 +3,21 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.bounds import Instant, Json
 from app.schemas.validation import ValidationWarning
 
 
 class QueueItemCreate(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    activity_type: str = Field(alias="activityType")
-    title: str
+    activity_type: str = Field(alias="activityType", max_length=100)
+    title: str = Field(max_length=255)
     description: str | None = None
-    workout_data: dict | None = Field(default=None, alias="workoutData")
+    workout_data: Json | None = Field(default=None, alias="workoutData")
     plan_id: uuid.UUID | None = Field(default=None, alias="planId")
     # Optional explicit override; when omitted the route derives it from
     # workout_data.scheduledDate so existing callers keep working unchanged.
-    scheduled_date: datetime | None = Field(default=None, alias="scheduledDate")
+    scheduled_date: Instant | None = Field(default=None, alias="scheduledDate")
 
 
 class QueueItemRead(BaseModel):
@@ -69,12 +70,12 @@ class QueueBatchCreatedResponse(BaseModel):
 class QueueItemUpdate(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    activity_type: str | None = Field(default=None, alias="activityType")
-    title: str | None = None
+    activity_type: str | None = Field(default=None, alias="activityType", max_length=100)
+    title: str | None = Field(default=None, max_length=255)
     description: str | None = None
-    workout_data: dict | None = Field(default=None, alias="workoutData")
+    workout_data: Json | None = Field(default=None, alias="workoutData")
     plan_id: uuid.UUID | None = Field(default=None, alias="planId")
-    scheduled_date: datetime | None = Field(default=None, alias="scheduledDate")
+    scheduled_date: Instant | None = Field(default=None, alias="scheduledDate")
 
 
 class QueueStatusUpdate(BaseModel):

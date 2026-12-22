@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from app.local_day import zone
+from app.schemas.bounds import Instant, Json
 
 
 _KNOWN_FIELDS = {
@@ -17,16 +18,16 @@ _KNOWN_FIELDS = {
 
 
 class WorkoutCreate(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, allow_inf_nan=False)
 
     id: uuid.UUID
-    activity_type: str = Field(alias="activityType")
-    start_date: datetime = Field(alias="startDate")
-    end_date: datetime = Field(alias="endDate")
+    activity_type: str = Field(alias="activityType", max_length=100)
+    start_date: Instant = Field(alias="startDate")
+    end_date: Instant = Field(alias="endDate")
     duration: float | None = None
     total_distance: float | None = Field(default=None, alias="totalDistance")
     total_energy_burned: float | None = Field(default=None, alias="totalEnergyBurned")
-    source: str | None = None
+    source: str | None = Field(default=None, max_length=255)
     plan_workout_id: uuid.UUID | None = Field(default=None, alias="planWorkoutId")
     effort_score: float | None = Field(default=None, alias="effortScore", ge=1, le=10)
     estimated_effort_score: float | None = Field(default=None, alias="estimatedEffortScore", ge=1, le=10)
@@ -38,7 +39,7 @@ class WorkoutCreate(BaseModel):
     # Optional: without it the server looks for HealthKit's own record of the
     # zone, `HKTimeZone` in the metadata the app sends along.
     time_zone: str | None = Field(default=None, alias="timeZone")
-    data: dict = Field(default_factory=dict)
+    data: Json = Field(default_factory=dict)
 
     @field_validator("time_zone", mode="before")
     @classmethod
@@ -58,8 +59,10 @@ class WorkoutCreate(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def collect_extra_into_data(cls, values: dict[str, Any]) -> dict[str, Any]:
+    def collect_extra_into_data(cls, values: Any) -> Any:
         """Collect any extra top-level keys (splits, heartRate, etc.) into data."""
+        if not isinstance(values, dict):
+            return values  # not a workout, which the model itself says
         data = values.get("data", {})
         extra_keys = set(values.keys()) - _KNOWN_FIELDS
         if extra_keys:
@@ -111,7 +114,7 @@ class PlanDeviationUpdate(BaseModel):
     already stored stays.
     """
 
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, allow_inf_nan=False)
 
     kind: Literal["shorter", "longer", "different"]
     difference: Literal["structure", "pace"] | None = None
