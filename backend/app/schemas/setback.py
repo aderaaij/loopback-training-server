@@ -100,6 +100,60 @@ class RecoveryOut(_CamelModel):
     metrics: list[RecoveryMetricOut]
 
 
+class PlanReturnChoice(_CamelModel):
+    choice: Literal["continue", "step_back", "keep"]
+
+
+class PlanReturnRace(_CamelModel):
+    name: str | None
+    date: date
+
+
+class PlanReturnOption(_CamelModel):
+    """What one choice does to the plan (app/plan_return.py). Week numbers
+    count from 1, as the plan's own do."""
+
+    choice: str
+    # The week that comes again; null for "keep".
+    from_week: int | None
+    # The day that week starts again, and the easy weeks before it.
+    resumes_on: date | None
+    easy_weeks: int
+    # Whole weeks the plan moves on. 0 when it stays as it is.
+    weeks_moved: int
+    end_date: date | None
+
+
+class PlanReturnOptions(_CamelModel):
+    """How the athlete can pick their plan up again. No options when there is
+    nothing to choose: the setback is still open, no plan was running, or the
+    choice was made and the plan has moved."""
+
+    plan_id: uuid.UUID | None = None
+    plan_name: str | None = None
+    suggested: str | None = None
+    # A race still ahead. The plan is then not moved, whatever is chosen: the
+    # choice is recorded and the coach fits the plan to the race.
+    race: PlanReturnRace | None = None
+    options: list[PlanReturnOption] = []
+
+
+class PlanReturnOut(PlanReturnOption):
+    """The choice that was made, and what it did."""
+
+    plan_id: uuid.UUID
+    plan_name: str
+    race: PlanReturnRace | None = None
+    previous_end_date: date | None = None
+    # Sessions still ahead that moved on, and sessions of the lost weeks that
+    # were planned again.
+    sessions_moved: int = 0
+    sessions_repeated: int = 0
+    # The next block of the same activity, when this plan now runs into it.
+    overlaps_plan: str | None = None
+    decided_on: date
+
+
 class SetbackOut(_CamelModel):
     id: uuid.UUID
     kind: str
@@ -116,6 +170,8 @@ class SetbackOut(_CamelModel):
     checkins: list[CheckinOut]
     # Open setbacks only; null once it has an end date.
     recovery: RecoveryOut | None = None
+    # How the plan was picked up again; null until the athlete chose.
+    plan_return: PlanReturnOut | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -135,6 +191,7 @@ class SetbackOut(_CamelModel):
             days=(last - setback.start_date).days + 1,
             checkins=[CheckinOut.model_validate(c) for c in setback.checkins],
             recovery=recovery,
+            plan_return=PlanReturnOut.model_validate(setback.plan_return) if setback.plan_return else None,
             created_at=setback.created_at,
             updated_at=setback.updated_at,
         )

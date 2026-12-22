@@ -114,6 +114,8 @@ COACH_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/setbacks"),
         ("PATCH", "/api/setbacks/{setback_id}"),
         ("PUT", "/api/setbacks/{setback_id}/checkins/{day}"),
+        ("GET", "/api/setbacks/{setback_id}/plan-return"),
+        ("POST", "/api/setbacks/{setback_id}/plan-return"),
     }
 )
 

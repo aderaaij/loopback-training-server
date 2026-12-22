@@ -14,7 +14,9 @@ from training_mcp.services.api_client import client
 
 pytestmark = pytest.mark.anyio
 
-SETBACK_TOOLS = {"get_setbacks", "log_setback", "update_setback", "log_setback_status"}
+SETBACK_TOOLS = {
+    "get_setbacks", "log_setback", "update_setback", "log_setback_status", "get_plan_return_options", "return_to_plan",
+}
 SID = "bbbbbbbb-0000-0000-0000-000000000001"
 
 
@@ -111,4 +113,13 @@ async def test_listing_passes_the_filters(backend):
     assert backend == [
         ("GET", "/api/setbacks", {"active": "true", "since": "2026-11-01"}),
         ("GET", "/api/setbacks", {}),
+    ]
+
+
+async def test_returning_to_the_plan(backend):
+    await _call("get_plan_return_options", setback_id=SID)
+    await _call("return_to_plan", setback_id=SID, choice="step_back")
+    assert backend == [
+        ("GET", f"/api/setbacks/{SID}/plan-return", {}),
+        ("POST", f"/api/setbacks/{SID}/plan-return", {"choice": "step_back"}),
     ]

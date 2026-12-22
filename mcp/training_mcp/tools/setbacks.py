@@ -21,6 +21,7 @@ setbacks_router = FastMCP(name="Setback Tools")
 SetbackKind = Literal["illness", "injury"]
 SetbackSeverity = Literal["mild", "moderate", "severe"]
 SetbackStatus = Literal["worse", "same", "better", "fine"]
+PlanReturn = Literal["continue", "step_back", "keep"]
 
 
 @setbacks_router.tool
@@ -163,7 +164,7 @@ async def update_setback(
     still feel off, it stays open, and if they say they are fine while resting
     heart rate is still raised, close it and say what you see. After closing,
     the plan still needs a gradual build back (coaching playbook, return to
-    running).
+    running), and its weeks kept counting: get_plan_return_options.
 
     Args:
         setback_id: The setback's id, from get_plan_context or get_setbacks.
@@ -244,4 +245,81 @@ async def log_setback_status(
         return await client.put_setback_checkin(setback_id, day, body)
     except Exception as e:
         logger.exception(f"Error in log_setback_status: {e}")
+        return {"error": str(e)}
+
+
+@setbacks_router.tool
+@text_result
+async def get_plan_return_options(setback_id: str) -> dict | list:
+    """
+    How the running plan can go on after a setback, and what each choice
+    would do to it. Read-only.
+
+    A plan's weeks count from its start date, so they pass while the athlete
+    is out: after two weeks ill the calendar says week 7 while they stopped
+    in week 5. Use this once a setback is closed, tell the athlete the
+    choices in plain words with the dates, and carry out theirs with
+    return_to_plan. The app offers the same choice when the athlete marks
+    themselves recovered, so `planReturn` on the setback may already hold it.
+
+    Args:
+        setback_id: The setback's id. It has to be closed.
+
+    Returns:
+        - planId, planName: the plan. Null, with no options, when the setback
+          is still open, no plan was running, or the plan was already moved.
+        - suggested: "continue" after a week or more out, else "keep".
+        - race: a race still ahead (name, date). The plan is then not moved
+          whatever is chosen: the choice is recorded, and you rework the
+          weeks to the race with the athlete.
+        - options, each with: choice; fromWeek, the plan week (from 1) that
+          comes again; resumesOn, the day it starts again; easyWeeks, whole
+          empty weeks kept before it for easy running; weeksMoved, how far
+          the plan moves on; endDate, the plan's last day after it.
+    """
+    try:
+        return await client.get_plan_return(setback_id)
+    except Exception as e:
+        logger.exception(f"Error in get_plan_return_options: {e}")
+        return {"error": str(e)}
+
+
+@setbacks_router.tool
+@text_result
+async def return_to_plan(setback_id: str, choice: PlanReturn) -> dict | list:
+    """
+    Pick the plan up again after a setback, the way the athlete chose.
+
+    ONLY AFTER THE ATHLETE CHOSE. It moves their plan and their watch
+    schedule, once per setback, and there is no undo. Show them
+    get_plan_return_options first. Use this rather than update_plan: a new
+    start_date renumbers the weeks already run.
+
+    What it does for "continue" and "step_back": the phases, goals' by_week,
+    end date and sessions from the chosen week on move whole weeks later. The
+    lost weeks' sessions are planned again on their new dates, and the ones
+    that were not run read as skipped. The start date and the weeks before
+    stay as they are. A strength plan is not touched: move its sessions with
+    move_strength_session.
+
+    AFTERWARDS the days until the week that comes again are empty. Plan easy
+    runs there (coaching playbook, return to running), then run
+    validate_plan. With a race ahead nothing was moved (weeksMoved 0) and the
+    rework is yours to propose.
+
+    Args:
+        setback_id: The setback's id. It has to be closed.
+        choice: "continue" (the week they fell ill in comes again),
+            "step_back" (the week before it comes again first) or "keep"
+            (the plan keeps its dates).
+
+    Returns:
+        The setback, with what was done under `planReturn`: the chosen
+        option's fields, sessionsMoved, sessionsRepeated, previousEndDate,
+        and overlapsPlan when the plan now runs into the next one.
+    """
+    try:
+        return await client.choose_plan_return(setback_id, choice)
+    except Exception as e:
+        logger.exception(f"Error in return_to_plan: {e}")
         return {"error": str(e)}

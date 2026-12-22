@@ -49,6 +49,8 @@ TOOL_DOMAINS: dict[str, tuple[str, ...]] = {
     "log_setback": (RECOVERY,),
     "update_setback": (RECOVERY,),
     "log_setback_status": (RECOVERY,),
+    "get_plan_return_options": (RECOVERY,),
+    "return_to_plan": (RECOVERY,),
     "get_nutrition": (NUTRITION,),
     "get_nutrition_summary": (NUTRITION,),
     # Fuelling (what is drunk and eaten on a workout, and planned) is entered

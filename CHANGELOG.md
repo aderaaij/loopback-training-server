@@ -14,6 +14,18 @@ System screen.
 
 ### Added
 
+- **Going on with a plan after an illness or injury.** A plan's weeks count
+  from its start date, so two weeks ill used to mean coming back two weeks
+  further into the plan. `GET /api/setbacks/{id}/plan-return` now says how the
+  plan can go on once a setback is closed, and `POST` carries out the choice:
+  continue from the week the athlete fell ill in, go back one more week, or
+  keep the dates. The first two move the phases, the end date and the sessions
+  on by whole weeks, plan the lost weeks' sessions again and leave up to two
+  easy weeks before them for the coach to fill. The weeks already run keep
+  their numbers. With a race still ahead the plan stays as it is and the coach
+  is told what the athlete chose. The coach has the same through
+  `get_plan_return_options` and `return_to_plan`, and its playbook now says
+  not to resume at the calendar week.
 - **Instructions for hosting on Render or Railway.** For someone without a
   machine of their own to run the server on. `render.yaml` at the repository
   root is a Render Blueprint, and `deploy/railway/README.md` lists what to
