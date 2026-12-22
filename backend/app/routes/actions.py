@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
@@ -11,6 +12,7 @@ from app.models.queue import WorkoutQueue
 from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id
 from app.schemas.action import ActionCreate, ActionRead
 from app.tenancy import get_owned
+from app.was_skipped import set_composition
 
 router = APIRouter()
 
@@ -83,8 +85,12 @@ def create_action(payload: ActionCreate, db: DbSession, user: CurrentUser):
 @router.post("/batch", response_model=list[ActionRead], status_code=status.HTTP_201_CREATED)
 def create_actions_batch(payload: list[ActionCreate], db: DbSession, user: CurrentUser):
     actions = []
-    for item in payload:
+    # A microsecond apart: the phone applies them in the order of created_at,
+    # and the database would give the whole batch the same one.
+    now = datetime.now(timezone.utc)
+    for n, item in enumerate(payload):
         action = _new_action(db, user, item)
+        action.created_at = now + timedelta(microseconds=n)
         db.add(action)
         actions.append(action)
     db.commit()
@@ -117,9 +123,13 @@ def acknowledge_action(action_id: uuid.UUID, db: DbSession, user: CurrentUser):
             # question, not a guess.
             old_name = (item.workout_data or {}).get("displayName")
             new_name = action.composition.get("displayName")
-            if new_name and item.title == old_name:
-                item.title = new_name
-            item.workout_data = action.composition
+            # Both cut to the column: an edit that cannot be acknowledged is
+            # applied on the watch again at every sync, and a title that was
+            # cut is still tracking the name it was cut from.
+            tracking = item.title == (old_name[:255] if isinstance(old_name, str) else old_name)
+            if isinstance(new_name, str) and new_name and tracking:
+                item.title = new_name[:255]
+            set_composition(item, action.composition)
             item.scheduled_date = _scheduled_date_from_data(action.composition) or item.scheduled_date
         elif action.action == "delete" and item.status != "completed":
             # Removed from the watch: retire the item like a skipped session

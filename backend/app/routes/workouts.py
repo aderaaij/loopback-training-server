@@ -58,6 +58,7 @@ from app.training_load import (
     summarize,
     week_start,
 )
+from app.was_skipped import set_status, was_skipped
 from app.workout_summary import downsample_timed, round_floats, strip_samples
 
 router = APIRouter()
@@ -836,15 +837,24 @@ def _reopen_if_unfulfilled(db: DbSession, user, item_id: uuid.UUID) -> None:
     ).first()
     if still_fulfilled is not None:
         return
-    skipped = db.scalars(
+    # The check-in is under the id the watch had the session under, which for
+    # one edited before 0.1.37 is the one inside its composition.
+    ids = {item.id}
+    try:
+        inner = uuid.UUID(str((item.workout_data or {}).get("id")))
+    except ValueError:
+        inner = None
+    if inner is not None and queue_item_for_session_id(db, user.id, inner) is item:
+        ids.add(inner)
+    skipped = was_skipped(item) or db.scalars(
         select(WorkoutFeedback.id).where(
             WorkoutFeedback.user_id == user.id,
-            WorkoutFeedback.workout_id == item_id,
+            WorkoutFeedback.workout_id.in_(ids),
             WorkoutFeedback.action == "skip",
             WorkoutFeedback.dismissed.is_(False),
         )
     ).first()
-    item.status = "skipped" if skipped is not None else "synced"
+    set_status(item, "skipped" if skipped else "synced")
     item.completed_at = None
 
 
@@ -888,7 +898,7 @@ def set_workout_plan_link(workout_id: uuid.UUID, body: WorkoutPlanLinkUpdate, db
             other.plan_workout_id = None
             other.plan_link_manual = True
             other.plan_deviation = None
-        item.status = "completed"
+        set_status(item, "completed")
         item.completed_at = workout.end_date
 
     workout.plan_workout_id = item.id if item is not None else None
@@ -1046,6 +1056,12 @@ def set_workout_shoe(
 
 @router.delete("/{workout_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_workout(workout_id: uuid.UUID, db: DbSession, user: CurrentUser):
+    """Remove a workout. The session it counted for is not done any more, so
+    it reopens as it does when the link is taken off."""
     workout = get_owned(db, Workout, workout_id, user)
+    session_id = workout.plan_workout_id
     db.delete(workout)
+    db.flush()
+    if session_id is not None:
+        _reopen_if_unfulfilled(db, user, session_id)
     db.commit()
