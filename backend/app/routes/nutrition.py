@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.auth import CurrentUser
+from app.daily_writes import one_at_a_time
 from app.data_consent import ACTIVITY, BODY, NUTRITION, CurrentConsent
 from app.database import DbSession
 from app.local_day import athlete_zone, workout_day, zone
@@ -47,6 +48,7 @@ def bulk_upsert_nutrition(payload: NutritionBulkCreate, db: DbSession, user: Cur
     progress belong here with `partial: true`, which keeps them out of every
     average until a later sync completes them.
     """
+    one_at_a_time(db, user.id)
     upserted = 0
     for day in payload.days:
         values = {"user_id": user.id, "date": day.date}
