@@ -314,6 +314,6 @@ def test_two_admins_deactivating_each_other_leave_one(client_admin, admin_user, 
 
 
 def test_the_same_username_twice_at_once_is_one_account_and_a_409(client_admin, monkeypatch):
-    _meet(monkeypatch, admin_routes, "hash_password")
+    _meet(monkeypatch, admin_routes, "hash_for_member")
     client_admin._transport.raise_server_exceptions = False
     assert sorted(_together(*[lambda: _new_user(client_admin, "twice")] * 2)) == [201, 409]

@@ -26,6 +26,8 @@ export const ptPT: Catalog = {
     'Password must be at least 8 characters': 'A palavra-passe tem de ter pelo menos 8 caracteres',
     'Passwords do not match': 'As palavras-passe não coincidem',
     'Setup is already complete — sign in instead': 'A configuração já foi concluída — basta iniciar sessão',
+    'The server is busy — wait a moment and try again':
+      'O servidor está ocupado — é preciso esperar um momento antes de tentar de novo',
     'Setup failed — is the server reachable?': 'A configuração falhou — o servidor está acessível?',
     'Create your admin account': 'Criar a conta de administrador',
     'Fresh install — this account manages members and settings. Athletes, yourself included, get their own account from an invitation link you make afterwards.':
