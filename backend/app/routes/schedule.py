@@ -13,7 +13,7 @@ day. The dates of a strength schedule are calendar days as they are.
 import uuid
 from datetime import date, timedelta, tzinfo
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import select
 
 from app.auth import CurrentUser
@@ -28,6 +28,10 @@ router = APIRouter()
 
 # HealthKit source/activity for completed strength sessions (e.g. Hevy).
 STRENGTH_ACTIVITY = "traditionalStrength"
+
+# Two years, a leap day included. The dashboard asks for up to six weeks and
+# the phone app for ten.
+MAX_DAYS_APART = 731
 
 
 def build_calendar(
@@ -182,10 +186,13 @@ def get_calendar(
 ):
     """Unified run + strength calendar between ``from`` and ``to`` (defaults to
     today .. +28 days, today being the athlete's). Each entry carries a
-    ``conflict`` flag when a run and a strength session share a date."""
+    ``conflict`` flag when a run and a strength session share a date. At most
+    two years at a time."""
     today = today_for(user)
     date_from = date_from or today
     date_to = date_to or (today + timedelta(days=28))
+    if (date_to - date_from).days > MAX_DAYS_APART:
+        raise HTTPException(status_code=422, detail="Ask for at most two years at a time")
     # The window is read a day or two wider (instants_around), and there is
     # no day before the first or after the last one a date can hold.
     date_from = max(date_from, date.min + timedelta(days=1))

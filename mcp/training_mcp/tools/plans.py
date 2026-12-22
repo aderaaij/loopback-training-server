@@ -573,7 +573,8 @@ async def get_training_calendar(
 
     Args:
         date_from: Window start (YYYY-MM-DD). Defaults to today.
-        date_to: Window end (YYYY-MM-DD). Defaults to today + 28 days.
+        date_to: Window end (YYYY-MM-DD). Defaults to today + 28 days. At
+            most two years after date_from.
             Days are the athlete's: a run is on the date its scheduled
             time falls on where they live (get_plan_context: timezone).
 
