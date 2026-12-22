@@ -21,7 +21,7 @@ from collections.abc import Awaitable, Callable, MutableMapping
 from typing import Any
 
 from starlette.concurrency import run_in_threadpool
-from training_mcp.main import mcp
+from training_mcp.main import HTTP_MIDDLEWARE, mcp
 
 from app.auth import token_is_live
 from app.oauth import MCP_PATH, bearer_challenge, public_origin
@@ -36,7 +36,7 @@ MCP_ENABLED = os.environ.get("MCP_ENABLED", "true").strip().lower() not in ("0",
 
 # Streamable HTTP at the sub-app's root; its lifespan (the session manager)
 # is entered from the API's own lifespan in main.py.
-mcp_app = mcp.http_app(path="/") if MCP_ENABLED else None
+mcp_app = mcp.http_app(path="/", middleware=HTTP_MIDDLEWARE) if MCP_ENABLED else None
 
 _NO_TOKEN = json.dumps(
     {

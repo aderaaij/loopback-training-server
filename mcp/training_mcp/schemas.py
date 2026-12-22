@@ -144,9 +144,16 @@ class OpenGoal(BaseModel):
     type: Literal["open"]
 
 
+def _no_discriminator(schema: dict[str, Any]) -> None:
+    # Pydantic adds a map from each `type` to its definition. FastMCP writes the
+    # definitions out in place, which leaves the map pointing at nothing, and
+    # it is repeated for every step of every tool that takes a workout.
+    schema.pop("discriminator", None)
+
+
 Goal = Annotated[
     DistanceGoal | TimeGoal | EnergyGoal | OpenGoal,
-    Field(discriminator="type"),
+    Field(discriminator="type", json_schema_extra=_no_discriminator),
 ]
 
 
@@ -211,7 +218,7 @@ class PowerZoneAlert(BaseModel):
 
 Alert = Annotated[
     SpeedAlert | HeartRateAlert | HeartRateZoneAlert | CadenceAlert | PowerAlert | PowerZoneAlert,
-    Field(discriminator="type"),
+    Field(discriminator="type", json_schema_extra=_no_discriminator),
 ]
 
 
