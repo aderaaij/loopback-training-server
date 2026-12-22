@@ -70,8 +70,11 @@ def nights_touched(samples: list[Sample], tz: tzinfo) -> set[date]:
     return days
 
 
-def merge_window(samples: list[Sample], win_start: datetime, win_end: datetime) -> dict[str, float]:
-    """Seconds per stage inside [win_start, win_end), one winner per slice."""
+def merge_slices(
+    samples: list[Sample], win_start: datetime, win_end: datetime
+) -> list[tuple[datetime, datetime, str]]:
+    """The window as slices of (start, end, stage) in UTC, in order, one
+    winner per slice. Time no sample covers has no slice."""
     win_start, win_end = _utc(win_start), _utc(win_end)
     clipped: list[tuple[datetime, datetime, Sample]] = []
     for s in samples:
@@ -82,13 +85,21 @@ def merge_window(samples: list[Sample], win_start: datetime, win_end: datetime) 
             clipped.append((start, end, s))
 
     edges = sorted({t for start, end, _ in clipped for t in (start, end)})
-    totals: dict[str, float] = {}
+    slices: list[tuple[datetime, datetime, str]] = []
     for t0, t1 in zip(edges, edges[1:]):
         covering = [s for start, end, s in clipped if start <= t0 and end >= t1]
         if not covering:
             continue
         winner = max(covering, key=lambda s: (_STAGE_PRIORITY[s.stage], s.source, s.start))
-        totals[winner.stage] = totals.get(winner.stage, 0.0) + (t1 - t0).total_seconds()
+        slices.append((t0, t1, winner.stage))
+    return slices
+
+
+def merge_window(samples: list[Sample], win_start: datetime, win_end: datetime) -> dict[str, float]:
+    """Seconds per stage inside [win_start, win_end), one winner per slice."""
+    totals: dict[str, float] = {}
+    for start, end, stage in merge_slices(samples, win_start, win_end):
+        totals[stage] = totals.get(stage, 0.0) + (end - start).total_seconds()
     return totals
 
 

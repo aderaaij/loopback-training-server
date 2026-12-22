@@ -30,6 +30,7 @@ import type {
   PlanNoteContext,
   PlanScheduleResponse,
   PlanValidateResponse,
+  SleepNights,
   TimezoneSetting,
   QueueItem,
   SystemStatus,
@@ -602,6 +603,25 @@ export function useMetricsUsual() {
         // Decides what today is, and with it which days are complete.
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       }),
+  })
+}
+
+/**
+ * When the athlete slept. The clock times are in the zone set on their
+ * account; this browser's stands in only when none is, so the nights of an
+ * athlete looking at this on a trip do not all move with the laptop.
+ */
+export function useSleepNights(startDate: string) {
+  const zone = useTimezone()
+  const own = zone.data?.timezone
+  return useQuery({
+    queryKey: ['health-metrics', 'sleep-nights', startDate, own ?? null],
+    queryFn: () =>
+      api.get<SleepNights>('/api/health/sleep/nights', {
+        start_date: startDate,
+        timezone: own ? undefined : Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }),
+    enabled: zone.isFetched,
   })
 }
 

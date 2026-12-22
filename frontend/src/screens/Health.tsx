@@ -14,6 +14,7 @@ import {
   yFor,
 } from '../components/charts'
 import { NutritionSection } from '../components/NutritionCards'
+import { SleepTimesChart } from '../components/SleepTimesChart'
 import { NightlyCharts, UsualArea, UsualExplained, UsualLine } from '../components/UsualCharts'
 import { EmptyState, ErrorNote, Loading, SectionLabel } from '../components/ui'
 import { addDays, fmtDay, fmtHoursMinutes, fmtNumber, fmtWeight, toDateKey } from '../lib/format'
@@ -516,6 +517,7 @@ export function Health() {
           <RecoveryChart days={days} usual={usual} />
           <SleepChart days={days} range={range} />
           <WeightChart days={days} />
+          <SleepTimesChart start={start} weekly={range.weekly} />
           <StepsChart days={days} range={range} />
           <Vo2Chart days={days} />
           <NightlyCharts days={days} usual={usual} />

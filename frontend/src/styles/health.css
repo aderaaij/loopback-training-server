@@ -49,6 +49,29 @@
   line-height: 1.5;
   color: var(--muted);
 }
+.sleep-times {
+  grid-column: 1 / -1;
+}
+.sleep-plot {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+}
+.sleep-plot svg {
+  display: block;
+}
+.sleep-hours {
+  position: relative;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--faint);
+}
+.sleep-hours span {
+  position: absolute;
+  transform: translateY(-50%);
+}
+.sleep-note {
+  margin-top: 14px;
+}
 .night-grid {
   grid-column: 1 / -1;
   display: grid;

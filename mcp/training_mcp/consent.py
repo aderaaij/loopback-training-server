@@ -45,6 +45,7 @@ TOOL_DOMAINS: dict[str, tuple[str, ...]] = {
     "get_health_metrics": METRIC_DOMAINS,
     # Recovery and activity metrics only; the unshared ones are absent.
     "get_metrics_vs_usual": (RECOVERY, ACTIVITY),
+    "get_sleep_nights": (RECOVERY,),
     # Setbacks (illness and injury) are the athlete's own account of their
     # health; the backend 403s the same calls for a consent-scoped caller.
     "get_setbacks": (RECOVERY,),

@@ -548,6 +548,19 @@ export const ptPT: Catalog = {
       'As métricas diárias (sono, FC em repouso, VFC, peso, passos) são sincronizadas do HealthKit através da app de iOS. Convém alargar o intervalo ou confirmar que a app tem sessão iniciada.',
     'week of {date}': 'semana de {date}',
 
+    // components/SleepTimesChart.tsx
+    'Sleep times': 'Horários de sono',
+    'Sleep times · weekly average': 'Horários de sono · média semanal',
+    'Fell asleep': 'Adormeceu',
+    'Woke up': 'Acordou',
+    'Awake': 'Acordado',
+    'Awakenings': 'Despertares',
+    'Not enough nights yet for your usual times.': 'Ainda não há noites suficientes para as tuas horas habituais.',
+    'All times are in your home time zone ({zone}), also for nights on a trip.':
+      'Todas as horas estão no teu fuso horário ({zone}), também nas noites em viagem.',
+    'All times are in this browser’s time zone ({zone}). Set your own in Settings, under Calendar.':
+      'Todas as horas estão no fuso horário deste navegador ({zone}). Escolhe o teu em Definições, em Calendário.',
+
     // components/UsualCharts.tsx and lib/usualRange.ts
     'Not enough readings yet for your usual range': 'Ainda não há medições suficientes para o teu intervalo habitual',
     'Usual {low}–{high} {unit}': 'Habitual {low}–{high} {unit}',
@@ -1087,6 +1100,12 @@ export const ptPT: Catalog = {
       other: 'Média dos {n} dias com a ingestão e o gasto completos',
     },
     '{n} night recorded': { one: '{n} noite registada', other: '{n} noites registadas' },
+    // components/SleepTimesChart.tsx
+    'Usually asleep at {asleep} (± {asleepSpread} min) and awake at {awake} (± {awakeSpread} min), over {n} night.':
+      {
+        one: 'Hora habitual de adormecer: {asleep} (± {asleepSpread} min). Hora habitual de acordar: {awake} (± {awakeSpread} min). Em {n} noite.',
+        other: 'Hora habitual de adormecer: {asleep} (± {asleepSpread} min). Hora habitual de acordar: {awake} (± {awakeSpread} min). Em {n} noites.',
+      },
     '{n} day recorded': { one: '{n} dia registado', other: '{n} dias registados' },
     '{n} day of metrics in range': {
       one: '{n} dia de métricas no intervalo',

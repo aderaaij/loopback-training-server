@@ -193,6 +193,19 @@ export const nl: Catalog = {
       'Dagelijkse metingen (slaap, rusthartslag, HRV, gewicht, stappen) komen via de iOS-app uit HealthKit. Kies een langere periode of controleer of de app is ingelogd.',
     'week of {date}': 'week van {date}',
 
+    // components/SleepTimesChart.tsx
+    'Sleep times': 'Slaaptijden',
+    'Sleep times · weekly average': 'Slaaptijden · weekgemiddelde',
+    'Fell asleep': 'In slaap gevallen',
+    'Woke up': 'Wakker geworden',
+    'Awake': 'Wakker',
+    'Awakenings': 'Keren wakker',
+    'Not enough nights yet for your usual times.': 'Nog te weinig nachten voor je gebruikelijke tijden.',
+    'All times are in your home time zone ({zone}), also for nights on a trip.':
+      'Alle tijden zijn in je eigen tijdzone ({zone}), ook voor nachten op reis.',
+    'All times are in this browser’s time zone ({zone}). Set your own in Settings, under Calendar.':
+      'Alle tijden zijn in de tijdzone van deze browser ({zone}). Stel je eigen tijdzone in bij Instellingen, onder Agenda.',
+
     // components/UsualCharts.tsx and lib/usualRange.ts
     'Not enough readings yet for your usual range': 'Nog te weinig metingen voor je gebruikelijke bereik',
     'Usual {low}–{high} {unit}': 'Gebruikelijk {low}–{high} {unit}',
@@ -1094,6 +1107,12 @@ export const nl: Catalog = {
     },
     // screens/Health.tsx
     '{n} night recorded': { one: '{n} nacht vastgelegd', other: '{n} nachten vastgelegd' },
+    // components/SleepTimesChart.tsx
+    'Usually asleep at {asleep} (± {asleepSpread} min) and awake at {awake} (± {awakeSpread} min), over {n} night.':
+      {
+        one: 'Meestal in slaap om {asleep} (± {asleepSpread} min) en wakker om {awake} (± {awakeSpread} min), over {n} nacht.',
+        other: 'Meestal in slaap om {asleep} (± {asleepSpread} min) en wakker om {awake} (± {awakeSpread} min), over {n} nachten.',
+      },
     '{n} day recorded': { one: '{n} dag vastgelegd', other: '{n} dagen vastgelegd' },
     '{n} day of metrics in range': { one: '{n} dag met metingen', other: '{n} dagen met metingen' },
     // screens/Notes.tsx

@@ -101,3 +101,50 @@ async def get_metrics_vs_usual() -> list | dict:
     except Exception as e:
         logger.error(f"Failed to compare metrics with the usual: {e}")
         return {"error": str(e)}
+
+
+@health_metrics_router.tool()
+@text_result
+async def get_sleep_nights(
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> list | dict:
+    """When the athlete slept: each night's start and end, and their usual times.
+
+    get_health_metrics has how long they slept and in which stages; this has
+    the clock times. Use it for questions about bedtimes and rhythm, or before
+    putting a session early in the morning.
+
+    `nights` (newest first), each filed on the day the athlete woke up:
+    - `fell_asleep`, `woke_up`: first falling asleep and last waking up of the
+      day's main sleep. Not when they went to bed: the watch does not know that.
+    - `asleep_seconds`, `awake_seconds`, `awakenings`: a watch counts every
+      short stir as an awakening, and several a night is ordinary. Compare
+      only with this athlete's other nights.
+    - `unrecorded_seconds`: gaps nobody recorded; `other_sleep_seconds`: naps.
+    - `counted` false: still going on, or under three hours. Not in `typical`.
+
+    `typical` is the median clock time over the counted nights, with the
+    standard deviation in minutes as `..._spread_minutes`. "not_enough_nights"
+    means there is no usual time to give; do not work one out yourself.
+
+    All clock times are in `timezone`, the athlete's home zone, also for
+    nights somewhere else: a night on a trip looks shifted by the time
+    difference. Check for travel before reading a shift as a change of habit.
+    When `timezone_is_athletes` is false no zone is set on their account and
+    the times are UTC: say so, or ask where they live, before quoting one.
+
+    There is no sleep score here and you should not make one. An irregular
+    week usually has a plain reason (work, children, travel), so ask before
+    advising, and leave sleep problems to a doctor. A night that is missing
+    was not recorded, which is not something to bring up.
+
+    Args:
+        start_date: First night, YYYY-MM-DD (default: the last 28 nights)
+        end_date: Last night, YYYY-MM-DD (default: today)
+    """
+    try:
+        return await client.get_sleep_nights(start_date=start_date, end_date=end_date)
+    except Exception as e:
+        logger.error(f"Failed to get sleep nights: {e}")
+        return {"error": str(e)}
