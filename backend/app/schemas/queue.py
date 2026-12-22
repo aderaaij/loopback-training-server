@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.bounds import Composition, Instant, in_range
 from app.schemas.validation import ValidationWarning
+from app.session_dates import repaired
 
 
 class QueueItemCreate(BaseModel):
@@ -52,6 +53,13 @@ class QueueItemRead(BaseModel):
                     self.scheduled_date = when if in_range(when) else None
                 except ValueError:
                     pass
+        # The app decodes this one too, in a plan's sessions.
+        if self.scheduled_date is not None:
+            self.scheduled_date = self.scheduled_date.replace(microsecond=0)
+        # What the coach reads here it writes back when it changes a session,
+        # so it gets the same date the phone does.
+        if self.workout_data and self.workout_data.get("scheduledDate") is not None:
+            self.workout_data = repaired(self.workout_data, self.scheduled_date)
         return self
 
 

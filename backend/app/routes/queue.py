@@ -5,8 +5,10 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select, update
 
+from app import session_dates
 from app.auth import CurrentUser
 from app.database import DbSession
+from app.local_day import athlete_zone
 from app.models.plan import Plan
 from app.models.queue import WorkoutQueue
 from app.models.shoe import Shoe
@@ -141,6 +143,30 @@ def list_queue(
     return db.scalars(q).all()
 
 
+def with_readable_date(composition: dict, user) -> dict:
+    """A composition as it is stored: its date, if it has one, in the spelling
+    the phone reads (app/session_dates.py). 422 for a date that is none."""
+    raw = composition.get("scheduledDate")
+    if raw is None or session_dates.readable(raw):
+        return composition
+    when = session_dates.read(raw, athlete_zone(user))
+    if when is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="scheduledDate is not a date and time. Write it with its UTC offset, like 2026-03-18T07:00:00+01:00",
+        )
+    return {**composition, "scheduledDate": session_dates.written(when)}
+
+
+def _read_dates(payload: QueueItemCreate | QueueItemUpdate, user) -> None:
+    """Give both dates a request can carry, its own and the composition's,
+    their offset before anything is stored."""
+    if payload.scheduled_date is not None:
+        payload.scheduled_date = session_dates.with_offset(payload.scheduled_date, athlete_zone(user))
+    if payload.workout_data is not None:
+        payload.workout_data = with_readable_date(payload.workout_data, user)
+
+
 def _own_plan(db, user, plan_id: uuid.UUID | None) -> None:
     """404 unless the plan a run is being hung on is the caller's own.
 
@@ -154,6 +180,7 @@ def _own_plan(db, user, plan_id: uuid.UUID | None) -> None:
 
 @router.post("", response_model=QueueItemCreatedRead, status_code=status.HTTP_201_CREATED)
 def create_queue_item(payload: QueueItemCreate, db: DbSession, user: CurrentUser):
+    _read_dates(payload, user)
     _own_plan(db, user, payload.plan_id)
     item = _new_item(user, payload)
     db.add(item)
@@ -166,6 +193,8 @@ def create_queue_item(payload: QueueItemCreate, db: DbSession, user: CurrentUser
 
 @router.post("/batch", response_model=QueueBatchCreatedResponse, status_code=status.HTTP_201_CREATED)
 def create_queue_items_batch(payload: list[QueueItemCreate], db: DbSession, user: CurrentUser):
+    for p in payload:
+        _read_dates(p, user)
     # Before anything is added: one bad plan refuses the whole batch.
     for plan_id in {p.plan_id for p in payload}:
         _own_plan(db, user, plan_id)
@@ -189,6 +218,7 @@ def create_queue_items_batch(payload: list[QueueItemCreate], db: DbSession, user
 @router.patch("/{item_id}", response_model=QueueItemRead)
 def update_queue_item(item_id: uuid.UUID, payload: QueueItemUpdate, db: DbSession, user: CurrentUser):
     item = get_owned(db, WorkoutQueue, item_id, user)
+    _read_dates(payload, user)
 
     if payload.activity_type is not None:
         item.activity_type = payload.activity_type
@@ -247,8 +277,10 @@ workout_queue_router = APIRouter()
 def _as_composition(item: WorkoutQueue) -> dict:
     """An item's workout_data with the queue item's id injected, so the app
     can decode it as a QueuedWorkoutComposition, and the pair of shoes
-    planned on it (`plannedShoeId`, null when none is)."""
-    composition = dict(item.workout_data or {})
+    planned on it (`plannedShoeId`, null when none is). Its date is one the
+    app can read, whatever was stored: a single one it cannot fails the whole
+    list."""
+    composition = dict(session_dates.repaired(item.workout_data or {}, item.scheduled_date))
     # Use the queue item's ID so the app can DELETE /api/workouts/queue/{id}
     composition["id"] = str(item.id)
     # Held in a column, never in workout_data: whatever a stored composition
