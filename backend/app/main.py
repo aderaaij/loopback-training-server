@@ -100,11 +100,33 @@ app.add_exception_handler(RequestValidationError, request_invalid)
 # The dashboard is never meant to be shown inside another site's page. With
 # the approval page for assistants (/oauth/consent) it matters: a site that
 # could frame it could dress up its Allow button as something else.
-_NO_FRAMING = {"X-Frame-Options": "DENY", "Content-Security-Policy": "frame-ancestors 'none'"}
+#
+# Scripts come from this server only. The session's token is in localStorage,
+# where any script on the page can read it, so text that found its way into
+# the page as markup must not run. Vite's build has no inline script. Styles,
+# images and connections are left open: map tiles come from whichever provider
+# is configured, and the dashboard tries other addresses of the server.
+#
+# No Referrer-Policy: a tile provider may ask for the referrer (OpenStreetMap
+# does), and what browsers send by default is the address without the path.
+#
+# no-cache is "ask every time", not "never keep". Without it a browser goes by
+# the file's age and may show the dashboard of before an upgrade for days.
+_DASHBOARD_HEADERS = {
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-cache",
+}
+_FILE_HEADERS = {"X-Content-Type-Options": "nosniff"}
+# Vite puts a hash of the content in the name of everything under assets/, so
+# a file there never changes and a changed one has another name.
+_ASSETS = "assets/"
+_ASSET_HEADERS = {**_FILE_HEADERS, "Cache-Control": "public, max-age=31536000, immutable"}
 
 
 def _dashboard() -> FileResponse:
-    return FileResponse(SPA_INDEX, headers=_NO_FRAMING)
+    return FileResponse(SPA_INDEX, headers=_DASHBOARD_HEADERS)
 
 
 @app.get("/", include_in_schema=False)
@@ -166,11 +188,21 @@ _NOT_DASHBOARD = ("api/", "mcp/", "oauth/token/", "oauth/authorize/")
 def spa(full_path: str):
     if full_path.startswith(_NOT_DASHBOARD) or not SPA_INDEX.is_file():
         return JSONResponse({"detail": "Not Found"}, status_code=404)
-    candidate = (SPA_DIST / full_path).resolve()
+    try:
+        candidate = (SPA_DIST / full_path).resolve()
+        is_file = candidate.is_file() and candidate.is_relative_to(SPA_DIST)
+    except (OSError, ValueError):
+        # A NUL in it, or a name longer than the file system takes.
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
     if candidate == SPA_INDEX:
         return _dashboard()  # asked for by name: still the dashboard
-    if candidate.is_file() and candidate.is_relative_to(SPA_DIST):
-        return FileResponse(candidate)
+    if is_file:
+        return FileResponse(candidate, headers=_ASSET_HEADERS if full_path.startswith(_ASSETS) else _FILE_HEADERS)
+    # A script or stylesheet of another build, asked for by a page from before
+    # an upgrade. The dashboard's HTML in its place is a script that does not
+    # parse; it must not be kept under that name either.
+    if full_path.startswith(_ASSETS):
+        return JSONResponse({"detail": "Not Found"}, status_code=404, headers={"Cache-Control": "no-store"})
     # /.well-known/* is read by programs, not people. An MCP client that got
     # the 401 from /mcp looks here for OAuth metadata; the dashboard's HTML
     # with a 200 reads as a broken metadata document, where a 404 says "this

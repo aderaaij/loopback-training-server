@@ -33,7 +33,47 @@ def test_client_side_routes_get_the_dashboard(spa):
 def test_the_dashboard_refuses_to_be_framed(spa, path):
     r = TestClient(app).get(path)
     assert r.headers["x-frame-options"] == "DENY"
-    assert r.headers["content-security-policy"] == "frame-ancestors 'none'"
+    assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
+
+
+# The session's token is in localStorage, within reach of any script that runs
+# on the page.
+def test_the_dashboard_runs_its_own_scripts_only(spa):
+    policy = TestClient(app).get("/").headers["content-security-policy"]
+    assert "script-src 'self';" in policy
+    assert "unsafe-inline" not in policy
+
+
+# After an upgrade the page has to be the new one, and the files it names can
+# be kept for good: their names change with their content.
+def test_what_a_browser_may_keep(spa):
+    c = TestClient(app)
+    for path in ("/", "/index.html", "/workouts/123"):
+        assert c.get(path).headers["cache-control"] == "no-cache"
+    asset = c.get("/assets/app.js")
+    assert "immutable" in asset.headers["cache-control"]
+    assert asset.headers["x-content-type-options"] == "nosniff"
+    # Not under assets/, so its name says nothing about its content.
+    (spa / "favicon.svg").write_text("<svg/>")
+    assert "cache-control" not in c.get("/favicon.svg").headers
+
+
+def test_a_file_of_another_build_is_404_not_the_dashboard(spa):
+    r = TestClient(app).get("/assets/app-0ld.js")
+    assert r.status_code == 404
+    assert r.headers["cache-control"] == "no-store"
+    assert "Loopback" not in r.text
+
+
+@pytest.mark.parametrize("path", ["/%00", "/workouts/a%00b", "/" + "a" * 5000])
+def test_an_address_no_file_can_have_is_404(spa, path):
+    assert TestClient(app).get(path).status_code == 404
+
+
+def test_nothing_outside_the_build_is_served(spa):
+    (spa.parent / "secret.txt").write_text("secret")
+    for path in ("/..%2fsecret.txt", "/assets/..%2f..%2fsecret.txt", "/%2e%2e/secret.txt"):
+        assert "secret" not in TestClient(app).get(path).text
 
 
 def test_build_files_are_served_as_they_are(spa):
