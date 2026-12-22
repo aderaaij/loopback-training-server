@@ -106,6 +106,7 @@ export function ConfirmDialog({
   confirmLabel,
   danger = true,
   busy = false,
+  error,
   onConfirm,
   onCancel,
 }: {
@@ -114,6 +115,8 @@ export function ConfirmDialog({
   confirmLabel: string
   danger?: boolean
   busy?: boolean
+  /** Why confirming failed. The dialog stays open, so this is where it is said. */
+  error?: unknown
   onConfirm: () => void
   onCancel: () => void
 }) {
@@ -122,7 +125,14 @@ export function ConfirmDialog({
       <div className="display" style={{ fontSize: 19, fontWeight: 600 }}>
         {title}
       </div>
-      <div style={{ fontSize: 13.5, color: 'var(--text-3)', lineHeight: 1.55, margin: '10px 0 22px' }}>{body}</div>
+      <div style={{ fontSize: 13.5, color: 'var(--text-3)', lineHeight: 1.55, margin: '10px 0 22px' }}>
+        {body}
+        {error != null && (
+          <div style={{ marginTop: 12 }}>
+            <ErrorNote error={error} />
+          </div>
+        )}
+      </div>
       <div style={{ display: 'flex', gap: 10 }}>
         <button className="btn-ghost" style={{ flex: 1, justifyContent: 'center' }} onClick={onCancel}>
           {t('Cancel')}

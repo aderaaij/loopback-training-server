@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, mock, test } from 'node:test'
 import {
   addDays,
+  dayKeyOf,
   fmtDay,
   fmtDayYear,
   fmtDowDayTime,
@@ -69,6 +70,12 @@ test('a moment shows as the day it is here', () => {
   assert.equal(fmtDay('2026-07-01T02:30:00Z'), '30 JUN')
   assert.equal(fmtDayYear('2027-01-01T03:00:00Z'), '31 DEC 2026')
   assert.equal(fmtDay('2026-07-01T12:00:00+02:00'), '1 JUL')
+})
+
+test('the end of a day here is that day in a date input', () => {
+  // What the note editor saves for 31 December, already January in UTC.
+  assert.equal(dayKeyOf(new Date('2026-12-31T23:59:59').toISOString()), '2026-12-31')
+  assert.equal(dayKeyOf('2026-12-31'), '2026-12-31')
 })
 
 test('a moment shows weekday, day and time, the time in 24 hours', () => {

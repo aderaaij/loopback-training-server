@@ -235,6 +235,8 @@ export const esES: Catalog = {
     planned: 'previsto',
     active: 'activo',
     archived: 'archivado',
+    upcoming: 'próximo',
+    abandoned: 'abandonado',
 
     // screens/Overview.tsx
     'Hey {name}': 'Hola, {name}',
@@ -317,6 +319,8 @@ export const esES: Catalog = {
 
     // screens/Queue.tsx
     'Too busy': 'Demasiado ocupado',
+    Sick: 'Enfermedad',
+    Injured: 'Lesión',
     Tired: 'Cansado',
     Weather: 'Clima',
     Soreness: 'Agujetas',
@@ -416,6 +420,7 @@ export const esES: Catalog = {
     'Run distance': 'Distancia corrida',
     'Avg run pace': 'Ritmo medio de carrera',
     'all activity types': 'todos los tipos de actividad',
+    'No workouts of this type': 'No hay entrenamientos de este tipo',
     All: 'Todos',
     'Loading workouts…': 'Cargando entrenamientos…',
     'No workouts yet': 'Aún no hay entrenamientos',

@@ -663,6 +663,8 @@ export const nl: Catalog = {
     planned: 'gepland',
     active: 'actief',
     archived: 'gearchiveerd',
+    upcoming: 'komend',
+    abandoned: 'gestopt',
 
     // screens/Overview.tsx
     'Hey {name}': 'Hoi {name}',
@@ -747,6 +749,8 @@ export const nl: Catalog = {
 
     // screens/Queue.tsx
     'Too busy': 'Te druk',
+    Sick: 'Ziek',
+    Injured: 'Geblesseerd',
     Tired: 'Moe',
     Weather: 'Weer',
     Soreness: 'Spierpijn',
@@ -855,6 +859,7 @@ export const nl: Catalog = {
     'Run distance': 'Afstand gelopen',
     'Avg run pace': 'Gem. looptempo',
     'all activity types': 'alle soorten activiteit',
+    'No workouts of this type': 'Geen trainingen van dit type',
     All: 'Alle',
     'Loading workouts…': 'Trainingen laden…',
     'No workouts yet': 'Nog geen trainingen',
