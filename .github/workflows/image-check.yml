@@ -1,0 +1,78 @@
+name: Image check
+
+# Builds the Docker image on a pull request that changes how it is built, and
+# has it back up a real database. docker-publish.yml builds only on main and
+# tags, so without this a broken Dockerfile shows up after the merge.
+# Nothing is pushed, and no secret is used, so a fork's pull request is
+# checked too.
+
+on:
+  pull_request:
+    paths:
+      - backend/Dockerfile
+      - .dockerignore
+      - backend/app/backup.py
+      - .github/workflows/image-check.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    # The two platforms docker-publish.yml ships, each on a runner of its own
+    # architecture: no emulation.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          load: true
+          push: false
+          tags: loopback:check
+          cache-from: type=gha
+
+      - name: One pg_dump in the image
+        run: |
+          set -euo pipefail
+          docker run --rm loopback:check pg_dump --version
+          clients="$(docker run --rm loopback:check ls /usr/lib/postgresql)"
+          echo "clients installed: $clients"
+          test "$(echo "$clients" | wc -l)" -eq 1
+
+      # 16 is what docker-compose.yml runs, 18 the newest the image's pg_dump
+      # can dump. The backup goes through the server's own code.
+      - name: Back up Postgres 16 and 18 with the image
+        run: |
+          set -euo pipefail
+          docker network create check
+          for major in 16 18; do
+            echo "== Postgres $major"
+            docker run -d --name "pg$major" --network check -e POSTGRES_PASSWORD=check "postgres:$major"
+            # Over TCP: the image's first start runs a temporary server that
+            # listens on the socket only.
+            for _ in $(seq 60); do
+              docker exec "pg$major" pg_isready -h 127.0.0.1 -U postgres && break
+              sleep 1
+            done
+            docker exec "pg$major" psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 \
+              -c "CREATE TABLE marker AS SELECT 'row-from-$major' AS note"
+            docker run --rm --network check \
+              -e DATABASE_URL="postgresql+psycopg://postgres:check@pg$major:5432/postgres" \
+              -e BACKUP_DIR=/backups -v "$PWD/dumps-$major:/backups" \
+              loopback:check python -m app.backup now
+            sudo sh -c "gzip -dc dumps-$major/*.sql.gz" > "$major.sql"
+            grep "^-- Dumped" "$major.sql"
+            grep -q "row-from-$major" "$major.sql"
+          done
