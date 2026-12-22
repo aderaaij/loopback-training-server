@@ -4,13 +4,16 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.local_day import has_room
+
 Stage = Literal["rem", "core", "deep", "awake", "unspecified", "in_bed"]
 
 
 def parse_timezone(name: str) -> ZoneInfo:
     try:
         return ZoneInfo(name)
-    except (ZoneInfoNotFoundError, ValueError) as exc:
+    except (ZoneInfoNotFoundError, ValueError, OSError) as exc:
+        # OSError: a name too long to be a file name.
         raise ValueError(f"unknown IANA timezone: {name!r}") from exc
 
 
@@ -25,6 +28,8 @@ class SleepSampleIn(BaseModel):
     def _aware(cls, v: datetime) -> datetime:
         if v.tzinfo is None:
             raise ValueError("timestamps must carry a UTC offset")
+        if not has_room(v):
+            raise ValueError("year out of range")
         return v
 
     @model_validator(mode="after")
@@ -70,6 +75,13 @@ class SleepRederiveRequest(BaseModel):
     @classmethod
     def _valid_tz(cls, v: str) -> str:
         parse_timezone(v)
+        return v
+
+    @field_validator("start_date", "end_date")
+    @classmethod
+    def _in_range(cls, v: date) -> date:
+        if not has_room(v):
+            raise ValueError("year out of range")
         return v
 
     @model_validator(mode="after")

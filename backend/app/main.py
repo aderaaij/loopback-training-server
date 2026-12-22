@@ -10,16 +10,18 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from sqlalchemy.exc import DataError
 
 from app.auth import get_current_user
 from app.auth_events import client_ip, record_auth_event
 from app.backup import run_scheduler
+from app.body_limit import BodyLimit
 from app.compression import CompressJSON, static_file
 from app.database import SessionLocal
 from app.mcp_mount import MCPDispatch, mcp_app
 from app.plan_start import start_plans_hourly
-from app.rate_limit import limiter
-from app.request_errors import request_invalid
+from app.rate_limit import client_key, limiter
+from app.request_errors import request_invalid, unencodable, unstorable
 from app.routes import actions, admin, auth, coach, config, feedback, fuel, health, health_metrics, inventory, me, nutrition, oauth, plan_notes, plans, queue, schedule, setbacks, shoes, sleep, workouts
 from app.version import __version__
 
@@ -50,6 +52,9 @@ app.add_middleware(MCPDispatch)
 # Outside of it, and never touching it (see app/compression.py).
 app.add_middleware(CompressJSON)
 
+# Nobody without a working token gets a large body read (app/body_limit.py).
+app.add_middleware(BodyLimit)
+
 # React dashboard build (frontend/dist), baked into the image at /app/static.
 # Served same-origin so the existing Tailscale Funnel setup needs no CORS.
 # Absent in local dev, where Vite serves the frontend and proxies /api here.
@@ -69,12 +74,13 @@ _rl_event_last: dict[str, float] = {}
 
 def _rate_limited(request: Request, exc: Exception):
     ip = client_ip(request)
+    key = client_key(request)
     now = time.monotonic()
-    last = _rl_event_last.get(ip or "")
+    last = _rl_event_last.get(key)
     if last is None or now - last >= _RL_EVENT_WINDOW_S:
         if len(_rl_event_last) > 1024:  # bound the map under a many-IP flood
             _rl_event_last.clear()
-        _rl_event_last[ip or ""] = now
+        _rl_event_last[key] = now
         try:
             # The route's own DB session is unusable here (the request never
             # entered the route), so the audit row gets its own session.
@@ -95,6 +101,10 @@ app.add_exception_handler(RateLimitExceeded, _rate_limited)
 # A 422 quotes the input it refused, and some input cannot be written back:
 # without this such a request got a 500 (app/request_errors.py).
 app.add_exception_handler(RequestValidationError, request_invalid)
+
+# What passes validation and the database cannot take, for every route.
+app.add_exception_handler(DataError, unstorable)
+app.add_exception_handler(UnicodeEncodeError, unencodable)
 
 # The old unauthenticated server-rendered dashboard was removed 2026-07-18
 # (replaced by the authenticated SPA below); it lives on in git history only.

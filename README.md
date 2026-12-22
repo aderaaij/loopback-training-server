@@ -183,6 +183,8 @@ The add-on also closes plain-HTTP port 8001 to everything but the host itself, a
 
 - **Tailscale on the host, without the add-on:** install Tailscale on the server and each phone; clients use `http://<machine-name>:8001` inside the tailnet and nothing is exposed to the internet. `tailscale serve --bg --https 8443 8001` adds HTTPS. An assistant in the cloud cannot connect to such a server; that is what the add-on above is for.
 - **Cloudflare Tunnel:** also works from behind a home router, with a domain on Cloudflare. Be aware that Cloudflare terminates the TLS connection, so it can read the health data passing through; with Caddy or Tailscale it is only ever decrypted on your own machine. [`deploy/demo/docker-compose.public.yml`](deploy/demo/docker-compose.public.yml) shows the pattern.
+- **Your own reverse proxy:** put nginx / Traefik / Caddy with a real certificate in front and forward to `127.0.0.1:8001`. Set `FORWARDED_ALLOW_IPS` in `.env` to the address the proxy connects from, or every client shares one rate limit (see [Configuration](#configuration)).
+- **LAN only:** fine for trying it out, but a phone that leaves the house stops syncing.
 
 ### What each person needs
 
@@ -203,8 +205,6 @@ Two things hold whichever row is yours:
 - **A certificate their devices trust**, when the address starts with `https`. Certificates from Let's Encrypt (the built-in HTTPS), Tailscale and Cloudflare are trusted everywhere. One your server signed itself, or one from a certificate authority of your own, has to be installed and trusted on each device first: without that a browser warns, and the app does not connect.
 
 The dashboard says what it can tell from the address when you invite someone (**Users → Invite someone**): for a Tailscale address the list above with the name and the port filled in, for a private address (`192.168.…`, `10.…`, a `.local` name) that their device has to be on that network or on a VPN that leads to it. For both it offers the invited person's part as a note to send with the link. A public name gets no list, since it asks nothing of them. On the phone, the app's sign-in screen says the same when nothing answers at a Tailscale address.
-- **Your own reverse proxy:** put nginx / Traefik / Caddy with a real certificate in front and forward to `127.0.0.1:8001`. Set `FORWARDED_ALLOW_IPS` in `.env` to the address the proxy connects from, or every client shares one rate limit (see [Configuration](#configuration)).
-- **LAN only:** fine for trying it out, but a phone that leaves the house stops syncing.
 
 If the server ends up publicly reachable: login is rate-limited (5/min per client address), there is no registration endpoint (the first-run setup endpoint closes permanently once the admin account exists), and the admin System screen shows an auth audit trail — but public exposure still means **strong passwords on every account**.
 
@@ -335,7 +335,7 @@ Everything is configured through environment variables in the root `.env` (read 
 |----------|---------|---------|
 | `BOOTSTRAP_ADMIN_PASSWORD` | *(unset)* | Headless alternative to the browser setup screen: pre-sets the first-run admin password. Applied only while the admin has none, so rotating it later is a no-op. If that account was deleted and another admin exists, it is not made again. While it is set, the server does not start when that step fails, rather than start with the setup screen open |
 | `BOOTSTRAP_ADMIN_USERNAME` | `admin` | First-run admin username |
-| `POSTGRES_PASSWORD` / `POSTGRES_USER` / `POSTGRES_DB` | `training-api` | Database credentials (not published outside the compose network; also fed to the app as `DATABASE_URL`) |
+| `POSTGRES_PASSWORD` / `POSTGRES_USER` / `POSTGRES_DB` | `training-api` | Database credentials (not published outside the compose network; also fed to the app as `DATABASE_URL`). Use letters, digits and hyphens: they become part of an address, and an `@` in the password, for instance, keeps the server from starting |
 | `API_PORT` | `8001` | Host port for the API + dashboard |
 | `MCP_ENABLED` | `true` | Serve the coach MCP at `/mcp` on the same port (see [MCP Server](#mcp-server)). `false` removes the endpoint |
 | `PUBLIC_URL` | *(unset)* | The server's address as an assistant reaches it, e.g. `https://loopback.example.com`. Only needed behind a proxy that does not pass the original `Host` header on: the server otherwise reads its address from each request (see [Signing in from an assistant](#signing-in-from-an-assistant)) |

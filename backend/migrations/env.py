@@ -4,7 +4,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from app.config import get_settings
-from app.database import Base
+from app.database import Base, use_utc
 from app.models import Workout, WorkoutAction, WorkoutFeedback, WorkoutInventory, WorkoutQueue  # noqa: F401
 
 config = context.config
@@ -28,10 +28,14 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
+    # In UTC, as the server's own connections: a migration that turns an
+    # instant into a day or a plain timestamp gives every install the same.
+    connectable = use_utc(
+        engine_from_config(
+            config.get_section(config.config_ini_section, {}),
+            prefix="sqlalchemy.",
+            poolclass=pool.NullPool,
+        )
     )
     with connectable.connect() as connection:
         context.configure(connection=connection, target_metadata=target_metadata)

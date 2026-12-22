@@ -24,6 +24,7 @@ import gzip
 import logging
 import os
 import re
+import select
 import subprocess
 import tempfile
 from datetime import datetime, timedelta, timezone
@@ -37,7 +38,10 @@ _DUMP_GLOB = "training-api-*.sql.gz"
 # An empty-but-valid dump of this schema is a few KB of DDL; anything smaller
 # means pg_dump died before writing the schema.
 _MIN_PLAUSIBLE_BYTES = 1024
-_PG_DUMP_TIMEOUT_S = 600
+# How long pg_dump may go without writing anything before it counts as stuck: a
+# connection that died without a word, or a table somebody holds a lock on. Not
+# a limit on the whole dump, which on a slow disk takes as long as it takes.
+_PG_DUMP_SILENCE_S = 600
 
 
 class BackupError(Exception):
@@ -57,7 +61,25 @@ def _dumps(backup_dir: Path) -> list[Path]:
     return sorted(backup_dir.glob(_DUMP_GLOB))  # stamped names sort chronologically
 
 
-def run_backup(reason: str, *, tag: str = "") -> Path:
+def _copy_output(proc: subprocess.Popen, partial: Path) -> int:
+    """pg_dump's output into a gzip file; returns how much it wrote."""
+    assert proc.stdout is not None
+    total = 0
+    with gzip.open(partial, "wb") as gz:
+        while True:
+            ready, _, _ = select.select([proc.stdout], [], [], _PG_DUMP_SILENCE_S)
+            if not ready:
+                raise BackupError(f"pg_dump wrote nothing for {_PG_DUMP_SILENCE_S} seconds and was stopped")
+            chunk = proc.stdout.read(1024 * 1024)
+            if not chunk:
+                return total
+            gz.write(chunk)
+            total += len(chunk)
+
+
+def run_backup(reason: str, *, tag: str = "", replaces: Path | None = None) -> Path:
+    """Write one dump, then prune. `replaces` is an earlier dump that goes once
+    the new one is complete."""
     settings = get_settings()
     backup_dir = Path(settings.backup_dir)
     if not backup_dir.is_dir():
@@ -75,6 +97,12 @@ def run_backup(reason: str, *, tag: str = "") -> Path:
         except BlockingIOError:
             raise BackupError("a backup is already in progress") from None
 
+        # What a backup left behind that was killed halfway. Nobody is writing
+        # one now: that takes the lock.
+        for leftover in backup_dir.glob(_DUMP_GLOB + ".partial"):
+            leftover.unlink(missing_ok=True)
+            logger.info("backup: removed %s, left by a backup that was interrupted", leftover.name)
+
         logger.info("backup (%s): dumping to %s", reason, final.name)
         # stderr goes to a temp file, not a pipe: a failing pg_dump can write
         # more than a pipe buffer holds, which would deadlock the stdout read.
@@ -83,15 +111,11 @@ def run_backup(reason: str, *, tag: str = "") -> Path:
                 ["pg_dump", "--dbname", _pg_uri(settings.db_uri)],
                 stdout=subprocess.PIPE,
                 stderr=err,
+                bufsize=0,  # select() below sees the pipe, not Python's buffer
             )
-            total = 0
             try:
-                assert proc.stdout is not None
-                with gzip.open(partial, "wb") as gz:
-                    while chunk := proc.stdout.read(1024 * 1024):
-                        gz.write(chunk)
-                        total += len(chunk)
-                rc = proc.wait(timeout=_PG_DUMP_TIMEOUT_S)
+                total = _copy_output(proc, partial)
+                rc = proc.wait(timeout=_PG_DUMP_SILENCE_S)
                 if rc != 0:
                     err.seek(0)
                     stderr = err.read().decode(errors="replace").strip()
@@ -99,10 +123,17 @@ def run_backup(reason: str, *, tag: str = "") -> Path:
                 if total < _MIN_PLAUSIBLE_BYTES:
                     raise BackupError(f"dump implausibly small ({total} bytes uncompressed) — not keeping it")
                 partial.rename(final)
-            except BaseException:
+            except BaseException as e:
                 proc.kill()
+                proc.wait()
                 partial.unlink(missing_ok=True)
+                if isinstance(e, OSError):
+                    # A full disk, most of all. The older dumps stay.
+                    raise BackupError(f"could not write to {backup_dir}: {e.strerror or e}") from e
                 raise
+
+        if replaces is not None:
+            replaces.unlink(missing_ok=True)
 
         # Retention: newest backup_keep dumps stay, older ones go.
         for old in _dumps(backup_dir)[: -settings.backup_keep]:
@@ -112,13 +143,15 @@ def run_backup(reason: str, *, tag: str = "") -> Path:
     return final
 
 
-def _seconds_until(hhmm: str) -> float:
+def _seconds_until(hhmm: str, now: datetime | None = None) -> float:
     hour, minute = (int(p) for p in hhmm.split(":"))
-    now = datetime.now()
+    now = now or datetime.now()
     nxt = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
     if nxt <= now:
         nxt += timedelta(days=1)
-    return (nxt - now).total_seconds()
+    # Through timestamps, which know the local clock changes: subtracting the
+    # two clock readings is an hour off in the night it does.
+    return nxt.timestamp() - now.timestamp()
 
 
 async def run_scheduler() -> None:
@@ -166,6 +199,22 @@ def _has_revision(script, revision: str) -> bool:
         return False
 
 
+def _repeated(backup_dir: Path, tag: str) -> Path | None:
+    """The dump the next one with this tag may replace, if any.
+
+    A migration that fails stops the start, the container restarts, and every
+    restart dumps the same database again: thirty of those would push every
+    nightly dump out. So once the newest two dumps are both of this kind, the
+    next replaces the newest. The first of them always stays: if the database
+    changed under them after all (a restore that went wrong halfway), it is
+    the one worth having.
+    """
+    newest = _dumps(backup_dir)[-2:]
+    if len(newest) == 2 and all(d.name.endswith(f"-{tag}.sql.gz") for d in newest):
+        return newest[-1]
+    return None
+
+
 def pre_migrate() -> None:
     """Dump before pending migrations run. Warn-don't-block: never raises."""
     settings = get_settings()
@@ -211,7 +260,10 @@ def pre_migrate() -> None:
                 'README "Releases & upgrading")'
             )
             return
-        path = run_backup(f"pre-migrate {current} -> {head}", tag="premigrate")
+        # The revision is in the name so that two upgrades on one day are told
+        # apart from one upgrade that keeps failing.
+        tag = f"{current}-premigrate" if current else "premigrate"
+        path = run_backup(f"pre-migrate {current} -> {head}", tag=tag, replaces=_repeated(backup_dir, tag))
         print(f"pre-migration backup: {path.name} ({current} -> {head})")
     except BackupError as e:
         print(f"WARNING: pre-migration backup failed: {e} — continuing with migration")
