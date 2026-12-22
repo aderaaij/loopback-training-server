@@ -136,12 +136,43 @@ def test_guardrails_written_as_text_are_held_to():
         assert extract_guardrails({"guardrails": {"max_weekly_km": odd}}) == {}
 
 
-@pytest.mark.parametrize("url", [
-    "/api/schedule/calendar?from=0001-01-01&to=2026-01-01",
-    "/api/schedule/calendar?from=2026-01-01&to=9999-12-31",
+@pytest.mark.parametrize(("window", "answer"), [
+    # Both ends of the calendar.
+    ({"from": "0001-01-01", "to": "0001-02-01"}, 200),
+    ({"from": "9999-12-01", "to": "9999-12-31"}, 200),
+    # Two years, a leap day included, and a day more.
+    ({"from": "2027-03-01", "to": "2029-02-28"}, 200),
+    ({"from": "2027-03-01", "to": "2029-03-02"}, 422),
+    ({"from": "2026-01-01", "to": "9999-12-31"}, 422),
+    # The end that is left out is worked out from today.
+    ({"from": "0001-01-01"}, 422),
+    # What the phone app asks for on every launch.
+    ({"from": day(-14), "to": day(56)}, 200),
+    # Backwards is an empty calendar, as it was.
+    ({"from": "2026-02-01", "to": "2026-01-01"}, 200),
 ])
-def test_the_calendar_takes_any_range(client_a, url):
-    assert client_a.get(url).status_code == 200
+def test_the_calendar_takes_any_two_years(client_a, window, answer):
+    r = client_a.get("/api/schedule/calendar", params=window)
+    assert r.status_code == answer, r.text
+    if answer == 422:
+        assert "two years" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("composition", ODD_COMPOSITIONS.values(), ids=ODD_COMPOSITIONS)
+def test_the_plan_check_reads_past_a_session_it_cannot_make_out(client_a, composition):
+    plan = client_a.post("/api/plans", json={
+        "name": "Base", "activityType": "running", "startDate": day(0), "endDate": day(27),
+    }).json()
+    for offset, data in ((1, composition), (2, {"blocks": [{"steps": [
+        {"purpose": "work", "goal": {"type": "distance", "value": 5, "unit": "km"}},
+    ]}]})):
+        client_a.post("/api/queue", json={
+            "activity_type": "running", "title": "Run", "plan_id": plan["id"],
+            "workout_data": {"scheduledDate": f"{day(offset)}T07:00:00Z", **data},
+        })
+    r = client_a.post(f"/api/plans/{plan['id']}/validate")
+    assert r.status_code == 200, r.text
+    assert sum(w["planned_km"] for w in r.json()["weeks"]) >= 5
 
 
 def test_limits_the_database_cannot_take_are_refused_in_words(client_a):
