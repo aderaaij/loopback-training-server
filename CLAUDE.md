@@ -94,10 +94,13 @@ purpose. Don't "normalize" one side without the other.
 **Dashboard text goes through `t()`.** Write it in English and wrap it:
 `t('Daily steps')`, `t('Last synced {when}', { when })`, and
 `tn('{n} workout', '{n} workouts', n)` for counted text (all from
-`frontend/src/lib/language.ts`). The English text is the key, so a feature needs no
-catalog edit: the translations in `frontend/src/lib/locales/` catch up separately, and
-text without one shows in English. Call `t()` while rendering or in a handler, never at
-module scope: a label built when the file loads keeps the language it loaded in. Don't
+`frontend/src/lib/language.ts`). The English text is the key, and text
+without a translation shows in English. A change that adds or rewords text brings Dutch,
+Spanish and Portuguese with it, in `frontend/src/lib/locales/`, in the words each catalog
+already uses for the same thing; `npm run i18n` lists what is missing. An outside
+contributor doesn't have to write them: we add them before the change is released.
+Call `t()` while rendering or in a handler, never at module scope: a label built when the
+file loads keeps the language it loaded in. Don't
 glue a sentence together from translated pieces or pick a plural by hand; give `t()`
 the whole sentence with `{placeholders}`. Screens are being converted one pull request
 at a time, so many still hold bare English text: wrap what you add or change, and leave
