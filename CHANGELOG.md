@@ -18,6 +18,10 @@ System screen.
   connects the phone told a Portuguese reader to tap "Scan QR code"; on a
   phone set to Portuguese the button reads "Ler código QR", and the dialog
   now says so.
+- **A plan's races in Portuguese.** The race lines among a plan's goals,
+  new in 0.1.51, were the three texts still in English in Portuguese. A race
+  is a "prova" there ("Prova A", "Prova B"), since "corrida" already means a
+  run on the dashboard, and Portuguese is complete again.
 
 ## [0.1.52] — 2026-12-21
 
