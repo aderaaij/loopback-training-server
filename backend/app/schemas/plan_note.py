@@ -3,6 +3,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.bounds import Instant
 from app.schemas.plan import PlanRead
 from app.schemas.setback import SetbackOut
 
@@ -21,7 +22,7 @@ class PlanNoteCreate(BaseModel):
     body: str | None = None
     importance: int = Field(default=2, ge=1, le=3)
     conversation_id: str | None = Field(default=None, alias="conversationId", max_length=64)
-    expires_at: datetime | None = Field(default=None, alias="expiresAt")
+    expires_at: Instant | None = Field(default=None, alias="expiresAt")
     plan_id: uuid.UUID | None = Field(default=None, alias="planId")
 
 
@@ -32,7 +33,7 @@ class PlanNoteUpdate(BaseModel):
     summary: str | None = Field(default=None, min_length=1, max_length=280)
     body: str | None = None
     importance: int | None = Field(default=None, ge=1, le=3)
-    expires_at: datetime | None = Field(default=None, alias="expiresAt")
+    expires_at: Instant | None = Field(default=None, alias="expiresAt")
 
 
 class PlanNoteRead(BaseModel):

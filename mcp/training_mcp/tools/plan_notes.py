@@ -48,8 +48,10 @@ async def get_plan_context(
 
     Args:
         plan_id: UUID of a specific plan. Omit to use the active plan.
-        since_days: Only return notes created within this window (default 60).
-        limit: Maximum number of notes to return (default 40, max 200).
+        since_days: Return notes created within this window (default 60). Up
+            to 10 older ones come with them when their expires_at is still
+            ahead, such as a trip mentioned months before.
+        limit: Maximum number of notes from the window (default 40, max 200).
 
     Returns:
         Object with:
@@ -57,7 +59,8 @@ async def get_plan_context(
           - notes: list of PlanNote objects (id, kind, summary, body,
             importance, conversation_id, expires_at, created_at), ordered
             by importance desc then created_at desc
-          - last_note_age_days: age of the most recent note (or null)
+          - last_note_age_days: age of the most recent note in the window (or
+            null)
           - continuity_hint: a directive for how aggressively to save notes
             this conversation
           - units: "metric", "imperial" or null (the athlete has not chosen)
@@ -152,8 +155,9 @@ async def append_plan_note(
         importance: 1=low, 2=med (default), 3=high. Use 3 sparingly for
             hard constraints and committed decisions.
         expires_at: Optional ISO 8601 datetime. After this, the note is
-            excluded from `get_plan_context` results. Use for temporal
-            life_context notes (travel, short-term illness, etc.).
+            excluded from `get_plan_context` results; until then it is
+            included, however old the note. Use for temporal life_context
+            notes (travel, short-term illness, etc.).
         plan_id: Optional plan UUID. Omit for global notes that apply
             across all plans (e.g. stable preferences).
         conversation_id: Optional opaque string to group all notes from

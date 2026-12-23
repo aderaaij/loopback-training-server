@@ -85,7 +85,8 @@ Data leaves in four ways, each of your choosing:
 - **No second factor.** An account is a username and a password. On a server that is
   reachable from the internet, every account needs a strong one.
 - **The dashboard keeps its token in the browser's local storage.** A script injected
-  into the dashboard's page could read it. The dashboard loads no third-party scripts.
+  into the dashboard's page could read it. The dashboard loads no third-party scripts,
+  and tells the browser to run only scripts that come from the server itself.
 - **Nothing is encrypted at rest by the server.** The database and the nightly backups
   (plain `pg_dump` files, gzipped) are as safe as the disk they are on. Keep backups
   somewhere only you can read.
