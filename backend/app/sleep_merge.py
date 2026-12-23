@@ -35,6 +35,9 @@ def _utc(ts: datetime) -> datetime:
 # stage across the whole night and must never claim (or inflate) sleep time.
 _STAGE_PRIORITY = {"rem": 2, "core": 2, "deep": 2, "awake": 2, "unspecified": 1}
 
+# The stages that count as being asleep.
+SLEEP = ("rem", "core", "deep", "unspecified")
+
 
 @dataclass(frozen=True)
 class Sample:
@@ -112,7 +115,7 @@ def derive_night(samples: list[Sample], day: date, tz: tzinfo) -> tuple[float, d
     for stage in ("awake", "rem", "core", "deep", "unspecified"):
         if totals.get(stage, 0.0) > 0:
             stages[stage] = totals[stage]
-    duration = sum(stages.get(k, 0.0) for k in ("rem", "core", "deep", "unspecified"))
+    duration = sum(stages.get(k, 0.0) for k in SLEEP)
     if duration <= 0:
         return None
     return duration, stages

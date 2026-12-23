@@ -14,6 +14,7 @@ from app.models.sleep_sample import SleepSample
 from app.schemas.sleep import (
     SleepRederiveRequest,
     SleepRederiveResponse,
+    SleepSampleIn,
     SleepSampleRead,
     SleepSamplesBulkCreate,
     SleepSamplesBulkResponse,
@@ -21,7 +22,7 @@ from app.schemas.sleep import (
 )
 from app.schemas.sleep_timing import SleepNightsRead
 from app.sleep_merge import Sample, night_window, nights_touched
-from app.sleep_service import rederive_sleep
+from app.sleep_service import rederive_sleep, remove_samples
 
 router = APIRouter()
 
@@ -31,6 +32,11 @@ MAX_NIGHTS = 371  # a year, and the week it started in
 
 @router.post("/samples", response_model=SleepSamplesBulkResponse)
 def upload_samples(payload: SleepSamplesBulkCreate, db: DbSession, user: CurrentUser):
+    """Store raw samples, remove the ones deleted in Apple Health, and work out
+    the nights either of them touches.
+
+    A sample missing from `samples` means nothing. Only one named in
+    `deleted` is removed, and one that is in both lists stays."""
     tz = parse_timezone(payload.timezone)
     one_at_a_time(db, user.id)
 
@@ -56,13 +62,21 @@ def upload_samples(payload: SleepSamplesBulkCreate, db: DbSession, user: Current
             ).all()
         )
 
-    days = nights_touched(
-        [Sample(start=s.start, end=s.end, stage=s.stage, source=s.source) for s in payload.samples], tz
-    )
-    days_updated = rederive_sleep(db, user.id, days, tz)
+    sent = _as_samples(payload.samples)
+    deleted = _as_samples(payload.deleted or [])
+    removed = remove_samples(db, user.id, list(set(deleted) - set(sent)))
+
+    days = nights_touched(sent + deleted, tz)
+    days_updated = rederive_sleep(db, user.id, days, tz, removed)
     db.commit()
 
-    return SleepSamplesBulkResponse(received=len(payload.samples), stored=stored, days_updated=days_updated)
+    return SleepSamplesBulkResponse(
+        received=len(payload.samples), stored=stored, deleted=len(removed), days_updated=days_updated
+    )
+
+
+def _as_samples(samples: list[SleepSampleIn]) -> list[Sample]:
+    return [Sample(start=s.start, end=s.end, stage=s.stage, source=s.source) for s in samples]
 
 
 @router.get("/samples", response_model=list[SleepSampleRead])

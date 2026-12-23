@@ -1,9 +1,11 @@
+import uuid
 from datetime import date
 
 from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import JSONResponse
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
 
 from app import local_day, metrics_usual
 from app.auth import CurrentUser
@@ -36,10 +38,14 @@ _DERIVED_SLEEP_COLUMNS = {"sleep_duration", "sleep_stages"}
 
 @router.post("", response_model=HealthMetricsBulkResponse)
 def bulk_upsert_metrics(payload: HealthMetricsBulkCreate, db: DbSession, user: CurrentUser):
+    """Upsert whole days of metrics. A field left out never overwrites what is
+    stored; `clear` names the ones whose reading was deleted in Apple Health."""
     one_at_a_time(db, user.id)
     sleep_is_derived = user_has_sleep_samples(db, user.id)
-    upserted = 0
+    upserted = cleared = 0
     for metric in payload.metrics:
+        if metric.clear:
+            cleared += _clear(db, user.id, metric.date, set(metric.clear))
         values = {"user_id": user.id, "date": metric.date}
         # Only include non-null fields so we don't overwrite existing data
         set_on_conflict = {}
@@ -62,6 +68,10 @@ def bulk_upsert_metrics(payload: HealthMetricsBulkCreate, db: DbSession, user: C
                 # rewrites stayed invisible during the sleep-corruption bug.
                 set_={**set_on_conflict, "updated_at": func.now()},
             )
+        elif metric.clear:
+            # Nothing but `clear`: a day without a row stays without one.
+            upserted += 1
+            continue
         else:
             stmt = stmt.on_conflict_do_nothing(constraint="uq_daily_health_metrics_user_date")
 
@@ -69,7 +79,26 @@ def bulk_upsert_metrics(payload: HealthMetricsBulkCreate, db: DbSession, user: C
         upserted += 1
 
     db.commit()
-    return HealthMetricsBulkResponse(upserted=upserted)
+    return HealthMetricsBulkResponse(upserted=upserted, cleared=cleared)
+
+
+def _clear(db: Session, user_id: uuid.UUID, day: date, columns: set[str]) -> int:
+    """Null these columns of a day. Returns how many of them held a value; a
+    day where none did is left alone, `updated_at` included."""
+    row = db.execute(
+        select(DailyHealthMetrics.id, *(getattr(DailyHealthMetrics, c) for c in sorted(columns))).where(
+            DailyHealthMetrics.user_id == user_id, DailyHealthMetrics.date == day
+        )
+    ).one_or_none()
+    held = [c for c in sorted(columns) if row is not None and getattr(row, c) is not None]
+    if held:
+        db.execute(
+            update(DailyHealthMetrics)
+            .where(DailyHealthMetrics.id == row.id)
+            .values({**dict.fromkeys(held), "updated_at": func.now()})
+            .execution_options(synchronize_session=False)
+        )
+    return len(held)
 
 
 @router.get("", response_model=list[HealthMetricsRead])

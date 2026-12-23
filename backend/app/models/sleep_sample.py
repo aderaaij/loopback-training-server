@@ -16,8 +16,9 @@ SLEEP_STAGES = ("rem", "core", "deep", "awake", "unspecified", "in_bed")
 class SleepSample(Base):
     """A raw HealthKit sleep sample as shipped by the app.
 
-    Append-only: identity is the full (user, span, stage, source) tuple so
-    re-posting the same window is idempotent. The daily rollup in
+    Never changed: identity is the full (user, span, stage, source) tuple so
+    re-posting the same window is idempotent. A row goes only when the app names
+    it as deleted in Apple Health. The daily rollup in
     daily_health_metrics is *derived* from these rows (app/sleep_merge.py),
     never authored by clients once samples exist.
     """
