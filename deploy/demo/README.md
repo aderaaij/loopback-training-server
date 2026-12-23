@@ -26,8 +26,9 @@ to run code inside it should find nothing else within reach.
 
 - The app and its database are on a network with no route out and no host on
   it. They reach each other and the tunnel, and nothing else: not the host,
-  not its LAN, not the internet. The server makes no outgoing requests of its
-  own, so nothing is lost.
+  not its LAN, not the internet. The one outgoing request the server makes is
+  for an assistant that signs in, which the read-only account cannot
+  approve, so nothing is lost.
 - Only the tunnel container has a way out, to Cloudflare.
 - The app has no port on the host. `reset.sh` seeds it by running the seed
   script inside the app's own container, and anything else you want to ask

@@ -11,8 +11,9 @@
 # - The app and the database sit on a network with no way out and no host on
 #   it (`inside`, at the bottom of this file). From there nothing on the
 #   host, the host's LAN or the internet can be reached: only each other and
-#   the tunnel. The server makes no outgoing requests of its own, so it
-#   loses nothing by this.
+#   the tunnel. The one outgoing request the server makes is for an
+#   assistant that signs in, which the read-only account cannot approve, so
+#   it loses nothing by this.
 # - Only the tunnel has a second network with a route out, because it has to
 #   reach Cloudflare.
 # - The app publishes no port at all, so nothing on the host reaches it
