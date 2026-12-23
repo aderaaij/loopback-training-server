@@ -107,6 +107,14 @@ at a time, so many still hold bare English text: wrap what you add or change, an
 the rest of the screen to its own PR. Text the API sends (`detail` in an error) stays
 English.
 
+**Every colour is a variable in `styles/themes.css`** (since 0.1.57). Write `var(--…)` or a `color-mix` of one, in CSS and TSX alike; `tests/themes.test.ts` fails on a colour written anywhere else (allowed: the QR codes, Strava's dot). Things worth not re-deriving:
+- **The palettes are the phone app's** (`OpenHealthSync/DesignSystem/Palettes.swift`), value for value; a palette changed there is changed here too. The dashboard's own colours (teal, gold, orange, steel, the chart sets) have one value per mode, not per theme. Loopback dark keeps its two purples from before.
+- **`<html>` carries `data-theme` and `data-mode`**, and any element may: that is how Settings shows a theme on a swatch. Variables worked out from others are therefore set on `[data-theme]`, not on `:root`.
+- **Coloured text on a tint of the same colour uses the `-ink` variable** (`--green-ink` on 14% green): on light the plain colour drops under 4.5:1. Glows multiply by `--glow`, which is 0 on light.
+- **`--load-*`, `--macro-*` and `--energy-*` are sets** validated for colour blindness on every theme's cards. Change a set as a whole; the test measures it.
+- **The choice is `lib/appearance.ts`**, per browser like the language. `boot/theme.js` repeats its rules and the twelve page colours, because it has to run before the first paint, outside the bundle (the CSP allows no inline script; the plugin in `vite.config.ts` puts it in the head). `appearance.test.ts` holds the two together: a new theme needs a line in both.
+- **Leaflet draws the route as SVG**, so `var(--accent)` works as a line colour and follows a change by itself. Only the tiles are swapped (`lib/mapTiles.ts`: CARTO's `dark_` to `light_`, any other address untouched).
+
 **Charts are hand-rolled SVG in `components/charts.tsx`** (no charting library), and
 every one stretches a fixed viewBox to the container with `preserveAspectRatio="none"`.
 ⚠️ **That means viewBox units are NOT screen pixels** — a pointer event's SVG coordinate
