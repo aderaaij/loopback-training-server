@@ -9,7 +9,7 @@ updated server-side without any client changing configuration.
 import logging
 from typing import Literal
 
-from fastmcp import FastMCP
+from training_mcp.router import Router
 
 from training_mcp.annotations import reads
 from training_mcp.coaching import load_playbook
@@ -17,7 +17,7 @@ from training_mcp.wire import text_result
 
 logger = logging.getLogger(__name__)
 
-coaching_router = FastMCP(name="Coaching Tools")
+coaching_router = Router(name="Coaching Tools")
 
 Goal = Literal[
     "first_5k",

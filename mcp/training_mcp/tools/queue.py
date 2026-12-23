@@ -4,7 +4,7 @@ import logging
 import uuid
 from typing import Annotated
 
-from fastmcp import FastMCP
+from training_mcp.router import Router
 from pydantic import Field
 
 from training_mcp.annotations import adds, reads, replaces, sets
@@ -25,7 +25,7 @@ from training_mcp.wire import text_result
 
 logger = logging.getLogger(__name__)
 
-queue_router = FastMCP(name="Queue Tools")
+queue_router = Router(name="Queue Tools")
 
 
 @queue_router.tool(**reads("Workouts waiting for the phone"))

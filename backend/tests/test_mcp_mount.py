@@ -127,6 +127,30 @@ def test_the_challenge_carries_the_address_the_client_used(live):
     )
 
 
+# Knowing a session's id is not enough to use it, whoever you are signed in as.
+def test_a_session_belongs_to_the_token_that_opened_it(live, user_a, user_b):
+    session = live.post("/mcp", json=INITIALIZE, headers=headers(user_a[1])).headers["mcp-session-id"]
+    ping = {"jsonrpc": "2.0", "id": 2, "method": "ping"}
+
+    def use(token):
+        return live.post("/mcp", json=ping, headers={**headers(token), "mcp-session-id": session})
+
+    assert use(user_b[1]).status_code == 404
+    assert use(user_a[1]).status_code == 200
+    # Another token of the same athlete is another client.
+    other = live.post("/api/auth/tokens", json={"name": "c", "scope": "coach"}, headers=headers(user_a[1]))
+    assert use(other.json()["token"]).status_code == 404
+
+
+# Up to SDK 1.29 a session stayed in memory after the client ended it, and an
+# abandoned one until the server restarted.
+def test_a_session_that_ended_is_forgotten(live, user_a):
+    session = live.post("/mcp", json=INITIALIZE, headers=headers(user_a[1])).headers["mcp-session-id"]
+    sent = {**headers(user_a[1]), "mcp-session-id": session}
+    assert live.delete("/mcp", headers=sent).status_code == 200
+    assert live.post("/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "ping"}, headers=sent).status_code == 404
+
+
 def test_other_paths_are_untouched(live):
     assert live.get("/api/health").status_code == 200
     # A path that merely starts with "mcp" is not the MCP.

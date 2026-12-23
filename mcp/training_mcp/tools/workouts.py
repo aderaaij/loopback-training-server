@@ -3,7 +3,7 @@
 import logging
 from typing import Annotated
 
-from fastmcp import FastMCP
+from training_mcp.router import Router
 from pydantic import Field
 
 from training_mcp.annotations import reads, replaces
@@ -16,7 +16,7 @@ from training_mcp.workout_types import RecordedActivity
 
 logger = logging.getLogger(__name__)
 
-workouts_router = FastMCP(name="Workout Tools")
+workouts_router = Router(name="Workout Tools")
 
 
 @workouts_router.tool(**reads("Recent workouts"))
