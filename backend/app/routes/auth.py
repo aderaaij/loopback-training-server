@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.alias_generators import to_camel
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
@@ -26,6 +26,7 @@ from app.hashing import check_encodable, hash_for_member, login_lane, verify_for
 from app.models.api_token import ApiToken
 from app.models.user import User
 from app.rate_limit import account_key, client_key, limiter, site_key
+from app.schemas.bounds import AwareInstant
 from app.security import generate_token, hash_token, verify_password
 from app.token_scope import COACH, FULL
 
@@ -86,7 +87,7 @@ class ChangePasswordResponse(_CamelModel):
 
 class MintTokenRequest(_CamelModel):
     name: str
-    expires_at: AwareDatetime | None = None
+    expires_at: AwareInstant | None = None
     # "coach" for a token that is going into an assistant: it can do what the
     # coach's tools do and nothing else (app/token_scope.py). The default is
     # what this endpoint has always made.

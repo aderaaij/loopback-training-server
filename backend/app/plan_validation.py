@@ -6,7 +6,7 @@ imports — the caller (validation_service) fetches rows and passes plain data.
 
 The thresholds encode the numeric invariants of the coaching playbook served
 by the MCP (mcp/training_mcp/coaching/core.md): weekly volume within ~1.3× the 4-week
-baseline, a down week every few weeks, long run ≤ ~30% of the week, no
+baseline, a down week every few weeks, how much of the week the long run is, no
 back-to-back hard days, a taper that actually tapers. Warnings never block —
 the coach (LLM or human) decides; the validator's job is making sure the
 numbers get seen.
@@ -36,7 +36,7 @@ RAMP_CRITICAL_RATIO = 1.5
 MIN_BASELINE_KM = 10.0  # below this, ratios are meaningless — use absolute checks
 NO_BASELINE_WARN_KM = 25.0
 NO_BASELINE_CRITICAL_KM = 40.0
-LONG_RUN_SHARE_WARN = 0.35  # playbook guideline is 30%; warn with margin
+LONG_RUN_SHARE_NOTE = 0.35  # 25-30% is where the playbook starts; a goal's own long runs win over it
 LONG_RUN_MIN_WEEK_KM = 25.0  # at low volume a big long-run share is normal
 DOWN_WEEK_DROP = 0.85  # a week below 85% of the previous counts as recovery
 WEEKS_WITHOUT_DOWN = 4
@@ -329,11 +329,11 @@ def validate_schedule(
                  "to support it.",
                  week=wk, data=data, estimated=week_estimated[wk])
 
-        if week_km >= LONG_RUN_MIN_WEEK_KM and longest[wk] / week_km > LONG_RUN_SHARE_WARN:
-            warn("long_run_share", "warn",
+        if week_km >= LONG_RUN_MIN_WEEK_KM and longest[wk] / week_km > LONG_RUN_SHARE_NOTE:
+            warn("long_run_share", "info",
                  f"Week of {wk.isoformat()}: longest run {longest[wk]:.0f} km is "
                  f"{longest[wk] / week_km:.0%} of the week's {week_km:.0f} km "
-                 "(playbook guideline ≤30%).",
+                 "(25-30% is usual). Fine when the goal's long runs ask for it.",
                  week=wk, data={"longest_km": round(longest[wk], 1), **data},
                  estimated=week_estimated[wk])
 

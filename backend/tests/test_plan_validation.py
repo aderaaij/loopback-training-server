@@ -200,7 +200,7 @@ def test_long_run_share():
         history_weeks([36, 36, 36, 36]),
         today=TODAY,
     )
-    assert "long_run_share" in codes(warnings, "warn")
+    assert "long_run_share" in codes(warnings, "info")
     assert weeks[0]["longest_km"] == 18.0
 
 

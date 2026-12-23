@@ -5,8 +5,9 @@ If the athlete isn't there, build base first — a marathon plan cannot also be
 the base-building.
 
 **Plan shape (all levels):** 16–20 weeks (12 minimum on a strong base).
-- Long run caps: **≤30% of weekly volume AND ~3 h**, whichever comes first —
-  slower runners cap by time, not by chasing 32 km (core §5).
+- The long-run distances below lead, also where they are well over 30% of the
+  week (core §5). The cap is **~3 h**: slower runners stop there rather than
+  chase 32 km.
 - **Fueling is trainable and mandatory:** carbs + fluids on every long run
   ≥90 min; full race-day nutrition rehearsed at marathon pace at least 2–3
   times.
