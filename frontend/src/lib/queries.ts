@@ -198,15 +198,13 @@ export function useInviteCheck(code: string | null) {
 
 // ── OAuth approval page ──
 
-// The id comes straight from the page's address, which whoever sent the link
-// wrote. Encoded, so it stays one path segment and cannot aim these calls at
-// some other endpoint.
-const oauthRequestPath = (id: string | null) => `/api/oauth/requests/${encodeURIComponent(id ?? '')}`
-
+// The id in these two comes straight from the page's address, which whoever
+// sent the link wrote. Encoded, so it stays one path segment and cannot aim
+// these calls at some other endpoint.
 export function useOAuthRequest(id: string | null) {
   return useQuery({
     queryKey: ['oauth-request', id],
-    queryFn: () => api.get<OAuthConsentRequest>(oauthRequestPath(id)),
+    queryFn: () => api.get<OAuthConsentRequest>(`/api/oauth/requests/${encodeURIComponent(id ?? '')}`),
     enabled: id != null,
     // A request is answered once and then gone; asking again only turns the
     // page into an error while the browser is on its way out.
@@ -218,7 +216,8 @@ export function useOAuthRequest(id: string | null) {
 
 export function useAnswerOAuthRequest(id: string | null) {
   return useMutation({
-    mutationFn: (decision: 'approve' | 'deny') => api.post<OAuthRedirect>(`${oauthRequestPath(id)}/${decision}`),
+    mutationFn: (decision: 'approve' | 'deny') =>
+      api.post<OAuthRedirect>(`/api/oauth/requests/${encodeURIComponent(id ?? '')}/${decision}`),
   })
 }
 
