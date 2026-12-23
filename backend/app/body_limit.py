@@ -22,6 +22,10 @@ workout. The others get the answer that fits:
 and each of its seven series to 1,800, whatever its length, which with every
 one of them full comes to about 1.5 MB, and sends everything else in batches
 that are smaller.
+
+`FORM_LIMIT` is for the two paths of an assistant's sign-in that read a form.
+Nobody has a token there yet, the form is parsed while every other request
+waits, and what belongs in it is a few short values.
 """
 
 import logging
@@ -34,6 +38,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from app import auth
+from app.oauth import AUTHORIZE_PATH, TOKEN_PATH
 from app.read_only import REFUSED as READ_ONLY_REFUSED
 from app.read_only import read_only_may
 from app.token_scope import FULL
@@ -42,6 +47,8 @@ logger = logging.getLogger("uvicorn.error")
 
 LIMIT = 1024 * 1024
 CEILING = 16 * LIMIT
+FORM_LIMIT = 64 * 1024
+_FORMS = {AUTHORIZE_PATH, TOKEN_PATH}
 
 Scope = MutableMapping[str, Any]
 Message = MutableMapping[str, Any]
@@ -77,6 +84,7 @@ class BodyLimit:
             await self.app(scope, receive, send)
             return
 
+        form = scope["path"] in _FORMS
         declared = _header(scope, b"content-length")
         size = int(declared) if declared.isdecimal() else 0
         read = 0
@@ -90,7 +98,9 @@ class BodyLimit:
                 raise refused
             message = await receive()
             read += len(message.get("body", b""))
-            if max(size, read) > LIMIT and not allowed:
+            if form and max(size, read) > FORM_LIMIT:
+                refused = _TOO_LARGE
+            elif max(size, read) > LIMIT and not allowed:
                 refused = await run_in_threadpool(_refusal, scope)
                 allowed = refused is None
             if refused is None and max(size, read) > CEILING:
