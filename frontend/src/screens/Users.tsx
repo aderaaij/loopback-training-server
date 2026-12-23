@@ -472,8 +472,8 @@ export function Users() {
                   <span
                     className="status-pill"
                     style={{
-                      color: u.isActive ? 'var(--green)' : 'var(--muted)',
-                      background: u.isActive ? 'rgba(95,185,138,0.14)' : 'rgba(245,235,220,0.06)',
+                      color: u.isActive ? 'var(--green-ink)' : 'var(--muted)',
+                      background: u.isActive ? 'color-mix(in srgb, var(--green) 14%, transparent)' : 'var(--row-line)',
                     }}
                   >
                     {u.isActive ? t('Active') : t('Off')}
@@ -481,7 +481,7 @@ export function Users() {
                   {u.readOnly && (
                     <span
                       className="status-pill"
-                      style={{ color: 'var(--amber)', background: 'rgba(232,163,61,0.12)' }}
+                      style={{ color: 'var(--amber-ink)', background: 'color-mix(in srgb, var(--amber) 12%, transparent)' }}
                       title={t('This account can be looked at and not changed')}
                     >
                       {t('Read-only')}

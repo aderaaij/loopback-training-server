@@ -74,10 +74,7 @@ export function OAuthConsent() {
         <span className="corner br" />
 
         <div className="login-brand">
-          <LogoMark
-            height={28}
-            style={{ filter: 'drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 50%, transparent))' }}
-          />
+          <LogoMark height={28} />
           <div>
             <div className="brand-name">Loopback</div>
             <div className="brand-sub">{t('SELF-HOSTED TRAINING')}</div>

@@ -103,7 +103,7 @@ function WeekBars({ weeks, units }: { weeks: PlanSummaryWeek[]; units: Units }) 
                 width={width}
                 height={h}
                 rx={2}
-                fill={value(w) === max ? 'var(--accent)' : 'color-mix(in srgb, var(--accent) 45%, #4A4036)'}
+                fill={value(w) === max ? 'var(--accent)' : 'var(--bar-quiet)'}
                 opacity={dim ? 0.4 : 1}
               />
             )
@@ -228,7 +228,7 @@ function Goals({ summary, units }: { summary: Summary; units: Units }) {
               <span
                 className="status-pill"
                 style={{
-                  color: OUTCOME_COLOR[state],
+                  color: `color-mix(in srgb, ${OUTCOME_COLOR[state]} var(--tint-ink), var(--text))`,
                   background: `color-mix(in srgb, ${OUTCOME_COLOR[state]} 14%, transparent)`,
                 }}
               >

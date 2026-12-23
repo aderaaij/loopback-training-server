@@ -247,19 +247,19 @@ export function downsample(values: number[], n: number): number[] {
 
 /** HR zone bands (default bpm boundaries; drawn only where they intersect the y-domain). */
 export const HR_ZONES: { name: string; from: number; to: number; color: string }[] = [
-  { name: 'Z1', from: 0, to: 120, color: 'rgba(94,124,142,0.10)' },
-  { name: 'Z2', from: 120, to: 140, color: 'rgba(95,168,138,0.11)' },
-  { name: 'Z3', from: 140, to: 155, color: 'rgba(217,169,62,0.10)' },
-  { name: 'Z4', from: 155, to: 170, color: 'rgba(238,123,60,0.10)' },
-  { name: 'Z5', from: 170, to: 240, color: 'rgba(220,74,59,0.10)' },
+  { name: 'Z1', from: 0, to: 120, color: 'color-mix(in srgb, var(--zone-1) var(--zone-band), transparent)' },
+  { name: 'Z2', from: 120, to: 140, color: 'color-mix(in srgb, var(--zone-2) var(--zone-band), transparent)' },
+  { name: 'Z3', from: 140, to: 155, color: 'color-mix(in srgb, var(--zone-3) var(--zone-band), transparent)' },
+  { name: 'Z4', from: 155, to: 170, color: 'color-mix(in srgb, var(--zone-4) var(--zone-band), transparent)' },
+  { name: 'Z5', from: 170, to: 240, color: 'color-mix(in srgb, var(--zone-5) var(--zone-band), transparent)' },
 ]
 
 export const HR_ZONE_LEGEND: { name: string; color: string }[] = [
-  { name: 'Z1', color: '#5E7C8E' },
-  { name: 'Z2', color: '#5FA88A' },
-  { name: 'Z3', color: '#D9A93E' },
-  { name: 'Z4', color: '#EE7B3C' },
-  { name: 'Z5', color: '#DC4A3B' },
+  { name: 'Z1', color: 'var(--zone-1)' },
+  { name: 'Z2', color: 'var(--zone-2)' },
+  { name: 'Z3', color: 'var(--zone-3)' },
+  { name: 'Z4', color: 'var(--zone-4)' },
+  { name: 'Z5', color: 'var(--zone-5)' },
 ]
 
 export function zoneBands(min: number, max: number, w: number, h: number) {

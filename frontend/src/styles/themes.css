@@ -1,0 +1,543 @@
+/*
+ * Every colour of the dashboard. Nothing outside this file writes a colour
+ * down (tests/themes.test.ts looks), except the QR codes and one brand mark.
+ *
+ * <html> carries data-theme and data-mode: index.html has the default,
+ * boot/theme.js puts the stored choice there before anything is drawn, and
+ * lib/appearance.ts changes it. The blocks match any element with the two
+ * attributes, so Settings shows a theme by putting them on a swatch.
+ *
+ * Three parts: what each theme sets, with the values the phone app has for it
+ * (OpenHealthSync/DesignSystem/Palettes.swift); what only light or dark sets;
+ * and what is worked out from those two.
+ */
+
+/* ═══ the themes ═══ */
+
+/* The app's own: warm black, or paper with brown-black ink, and orange. */
+[data-theme='loopback'][data-mode='dark'] {
+  --bg: #0c0a09;
+  --card: #131009;
+  --modal-bg: #15110b;
+  --chip-bg: #16130e;
+  --card-deep: #0f0d08;
+  --tile-bg: #211c15;
+  --hero-top: #1b1610;
+  --hero-bottom: #130f09;
+  --hero-glow: 30%;
+  --track: #2a2520;
+  --text: #f2ece0;
+  --text-2: #c9c1b4;
+  --text-3: #9a9286;
+  --muted: #8a8276;
+  --faint: #5a5246;
+  --disabled: #4a4036;
+  --accent: #ff6a3d;
+  --accent-text-on: #0c0a09;
+  --line: #f5ebdc;
+  --green: #5fb98a;
+  --blue: #6e91ff;
+  --amber: #e8a33d;
+  --red: #dc4a3b;
+  /* The dashboard's own two, from before the themes; the app's is one, #a78bfa. */
+  --purple: #7c5cff;
+  --purple-light: #9c86ff;
+  --zone-1: #5e7c8e;
+  --zone-2: #5fa88a;
+  --zone-3: #d9a93e;
+  --zone-4: #ee7b3c;
+  --zone-5: #dc4a3b;
+}
+[data-theme='loopback'][data-mode='light'] {
+  --bg: #f9f3ea;
+  --card: #fffefb;
+  --modal-bg: #fdf9f2;
+  --chip-bg: #fffbf4;
+  --card-deep: #f9f2e8;
+  --tile-bg: #f3e6d8;
+  --hero-top: #fffefb;
+  --hero-bottom: #fff1e4;
+  --hero-glow: 0%;
+  --track: #e6daca;
+  --text: #281f17;
+  --text-2: #4f4237;
+  --text-3: #6c5c4f;
+  --muted: #78685b;
+  --faint: #948375;
+  --disabled: #bfafa1;
+  --accent: #ca3d00;
+  --accent-text-on: #ffffff;
+  --line: #4a2e1a;
+  --green: #0f7d4c;
+  --blue: #3d61da;
+  --amber: #9c6200;
+  --red: #ad0025;
+  --purple: #764ad3;
+  --purple-light: #764ad3;
+  --zone-1: #597d90;
+  --zone-2: #399b6e;
+  --zone-3: #bd8a00;
+  --zone-4: #e56504;
+  --zone-5: #c51c2b;
+}
+
+/* Dusty rose on plum black, raspberry on blush. */
+[data-theme='wildRose'][data-mode='dark'] {
+  --bg: #110a0c;
+  --card: #180f12;
+  --modal-bg: #1b1115;
+  --chip-bg: #1c1316;
+  --card-deep: #140c0f;
+  --tile-bg: #2a1b20;
+  --hero-top: #26151b;
+  --hero-bottom: #180e12;
+  --hero-glow: 24%;
+  --track: #34252a;
+  --text: #f8edef;
+  --text-2: #d0c4c5;
+  --text-3: #a19395;
+  --muted: #908385;
+  --faint: #625557;
+  --disabled: #504445;
+  --accent: #f18fa0;
+  --accent-text-on: #1a080e;
+  --line: #f8e4e6;
+  --green: #6cc195;
+  --blue: #76a0ff;
+  --amber: #e9ac4f;
+  --red: #ea4a34;
+  --purple: #b58ff6;
+  --purple-light: #b58ff6;
+  --zone-1: #6b7c93;
+  --zone-2: #5fa88a;
+  --zone-3: #d9a93e;
+  --zone-4: #ea7a45;
+  --zone-5: #d9443a;
+}
+[data-theme='wildRose'][data-mode='light'] {
+  --bg: #f9ede9;
+  --card: #fffcfa;
+  --modal-bg: #fdf5f2;
+  --chip-bg: #fff9f7;
+  --card-deep: #f9ede9;
+  --tile-bg: #f4ddd7;
+  --hero-top: #fffbf9;
+  --hero-bottom: #fce6e2;
+  --hero-glow: 0%;
+  --track: #ead2cc;
+  --text: #251617;
+  --text-2: #513b3c;
+  --text-3: #6f5454;
+  --muted: #7b6060;
+  --faint: #967a7a;
+  --disabled: #c2a5a5;
+  --accent: #b43458;
+  --accent-text-on: #ffffff;
+  --line: #5a1f30;
+  --green: #02784e;
+  --blue: #275ecc;
+  --amber: #906001;
+  --red: #a72800;
+  --purple: #753fc7;
+  --purple-light: #753fc7;
+  --zone-1: #5f7b93;
+  --zone-2: #359b71;
+  --zone-3: #bd8a00;
+  --zone-4: #e36300;
+  --zone-5: #c51e21;
+}
+
+/* Aqua on navy, deep teal on pale water. */
+[data-theme='sea'][data-mode='dark'] {
+  --bg: #040c14;
+  --card: #09121a;
+  --modal-bg: #0a141c;
+  --chip-bg: #0c161e;
+  --card-deep: #060f17;
+  --tile-bg: #151f27;
+  --hero-top: #101a22;
+  --hero-bottom: #08121a;
+  --hero-glow: 20%;
+  --track: #1f2932;
+  --text: #e7eef4;
+  --text-2: #bbc6cf;
+  --text-3: #8d9aa5;
+  --muted: #7c8893;
+  --faint: #4e5a64;
+  --disabled: #3b4650;
+  --accent: #3ddaf5;
+  --accent-text-on: #040c14;
+  --line: #e1edf8;
+  --green: #69c27e;
+  --blue: #698dfd;
+  --amber: #e9aa47;
+  --red: #e54d45;
+  --purple: #c987f0;
+  --purple-light: #c987f0;
+  --zone-1: #677b9b;
+  --zone-2: #62ab7d;
+  --zone-3: #ddac3f;
+  --zone-4: #e97d39;
+  --zone-5: #de463f;
+}
+[data-theme='sea'][data-mode='light'] {
+  --bg: #e5f1f9;
+  --card: #fafdff;
+  --modal-bg: #f5fafd;
+  --chip-bg: #edf6fc;
+  --card-deep: #f1f8fc;
+  --tile-bg: #d8e9f4;
+  --hero-top: #eaf7ff;
+  --hero-bottom: #fafdff;
+  --hero-glow: 0%;
+  --track: #c9dce9;
+  --text: #182125;
+  --text-2: #313f48;
+  --text-3: #485b67;
+  --muted: #566975;
+  --faint: #758996;
+  --disabled: #99aebb;
+  --accent: #02748a;
+  --accent-text-on: #ffffff;
+  --line: #0b2532;
+  --green: #1e793c;
+  --blue: #304ccc;
+  --amber: #975d05;
+  --red: #c32324;
+  --purple: #8d3cb6;
+  --purple-light: #8d3cb6;
+  --zone-1: #5e759b;
+  --zone-2: #368e5b;
+  --zone-3: #b98408;
+  --zone-4: #d2600c;
+  --zone-5: #c32324;
+}
+
+/* Orchid on plum indigo, and on lilac. */
+[data-theme='dusk'][data-mode='dark'] {
+  --bg: #0d071a;
+  --card: #130d20;
+  --modal-bg: #150e22;
+  --chip-bg: #171024;
+  --card-deep: #110a1d;
+  --tile-bg: #20192e;
+  --hero-top: #1b1429;
+  --hero-bottom: #130c20;
+  --hero-glow: 24%;
+  --track: #2a2339;
+  --text: #eeeaf9;
+  --text-2: #c6c0d7;
+  --text-3: #9b93ae;
+  --muted: #89819c;
+  --faint: #5a536c;
+  --disabled: #474057;
+  --accent: #e69de3;
+  --accent-text-on: #0d071a;
+  --line: #ece9f7;
+  --green: #5dc291;
+  --blue: #56baef;
+  --amber: #eaaf49;
+  --red: #e94740;
+  --purple: #9688fb;
+  --purple-light: #9688fb;
+  --zone-1: #627d9a;
+  --zone-2: #59ac85;
+  --zone-3: #ddac3f;
+  --zone-4: #e97d39;
+  --zone-5: #de463f;
+}
+[data-theme='dusk'][data-mode='light'] {
+  --bg: #f2ecf9;
+  --card: #fdfcff;
+  --modal-bg: #faf8fc;
+  --chip-bg: #f6f2fc;
+  --card-deep: #f8f5fc;
+  --tile-bg: #eae2f4;
+  --hero-top: #f7f2ff;
+  --hero-bottom: #fdfcff;
+  --hero-glow: 0%;
+  --track: #ddd5e9;
+  --text: #211d26;
+  --text-2: #403a49;
+  --text-3: #5c5368;
+  --muted: #6b6177;
+  --faint: #8b8198;
+  --disabled: #b0a6bd;
+  --accent: #973589;
+  --accent-text-on: #ffffff;
+  --line: #261d31;
+  --green: #0d794b;
+  --blue: #016fa9;
+  --amber: #945e04;
+  --red: #c32517;
+  --purple: #5c46ce;
+  --purple-light: #5c46ce;
+  --zone-1: #57789a;
+  --zone-2: #248f65;
+  --zone-3: #b98408;
+  --zone-4: #d2600c;
+  --zone-5: #c32324;
+}
+
+/* Hi-vis lime on carbon. Lime is no colour for text on a light page, so there it
+   fills the plan card and the accent is a dark olive. */
+[data-theme='volt'][data-mode='dark'] {
+  --bg: #090b08;
+  --card: #0f120d;
+  --modal-bg: #12150f;
+  --chip-bg: #151912;
+  --card-deep: #0c0f0a;
+  --tile-bg: #1f241a;
+  --hero-top: #1b2112;
+  --hero-bottom: #10140c;
+  --hero-glow: 17%;
+  --track: #2a3023;
+  --text: #f0f4e6;
+  --text-2: #c6cdb9;
+  --text-3: #989f8b;
+  --muted: #878e7a;
+  --faint: #575d4d;
+  --disabled: #474c3e;
+  --accent: #d4ff26;
+  --accent-text-on: #0b0e04;
+  --line: #eef7dc;
+  --green: #3dc487;
+  --blue: #7596ff;
+  --amber: #ffa63d;
+  --red: #ee5548;
+  --purple: #b08cff;
+  --purple-light: #b08cff;
+  --zone-1: #60808f;
+  --zone-2: #45ba87;
+  --zone-3: #e0c22e;
+  --zone-4: #f58238;
+  --zone-5: #e2473c;
+}
+[data-theme='volt'][data-mode='light'] {
+  --bg: #eef1e4;
+  --card: #fcfdf7;
+  --modal-bg: #f7f9ef;
+  --chip-bg: #e6ead9;
+  --card-deep: #f5f8ea;
+  --tile-bg: #e3e8d3;
+  --hero-top: #ddff4a;
+  --hero-bottom: #edff9c;
+  --hero-glow: 0%;
+  --track: #c2cb9c;
+  --text: #14180a;
+  --text-2: #2e3420;
+  --text-3: #4a5139;
+  --muted: #535a42;
+  --faint: #727a5e;
+  --disabled: #979e84;
+  --accent: #363f00;
+  --accent-text-on: #e2ff52;
+  --line: #1c2408;
+  --green: #006e48;
+  --blue: #2b4bd0;
+  --amber: #944a00;
+  --red: #b82219;
+  --purple: #6d3cc8;
+  --purple-light: #6d3cc8;
+  --zone-1: #5b7686;
+  --zone-2: #148a60;
+  --zone-3: #a98200;
+  --zone-4: #cf5a0c;
+  --zone-5: #b82219;
+}
+
+/* Black and white, with more contrast than the others. */
+[data-theme='ink'][data-mode='dark'] {
+  --bg: #000000;
+  --card: #0e0e0e;
+  --modal-bg: #121212;
+  --chip-bg: #1a1a1a;
+  --card-deep: #080808;
+  --tile-bg: #242424;
+  --hero-top: #1c1c1c;
+  --hero-bottom: #0e0e0e;
+  --hero-glow: 24%;
+  --track: #3a3a3a;
+  --text: #ffffff;
+  --text-2: #e6e6e6;
+  --text-3: #c4c4c4;
+  --muted: #ababab;
+  --faint: #858585;
+  --disabled: #666666;
+  --accent: #ffffff;
+  --accent-text-on: #000000;
+  --line: #ffffff;
+  --green: #4fd18b;
+  --blue: #7aa2ff;
+  --amber: #ffb938;
+  --red: #ff6257;
+  --purple: #b794ff;
+  --purple-light: #b794ff;
+  --zone-1: #7c93a3;
+  --zone-2: #4fc48a;
+  --zone-3: #f2c230;
+  --zone-4: #ff8a3d;
+  --zone-5: #ff4f45;
+}
+[data-theme='ink'][data-mode='light'] {
+  --bg: #f2f2f2;
+  --card: #ffffff;
+  --modal-bg: #fafafa;
+  --chip-bg: #eaeaea;
+  --card-deep: #f8f8f8;
+  --tile-bg: #e6e6e6;
+  --hero-top: #ffffff;
+  --hero-bottom: #f4f4f4;
+  --hero-glow: 0%;
+  --track: #cfcfcf;
+  --text: #000000;
+  --text-2: #242424;
+  --text-3: #3d3d3d;
+  --muted: #4d4d4d;
+  --faint: #6b6b6b;
+  --disabled: #8c8c8c;
+  --accent: #000000;
+  --accent-text-on: #ffffff;
+  --line: #000000;
+  --green: #006b3c;
+  --blue: #1f45d1;
+  --amber: #855000;
+  --red: #be1717;
+  --purple: #6b35cc;
+  --purple-light: #6b35cc;
+  --zone-1: #5f7787;
+  --zone-2: #16875a;
+  --zone-3: #a87900;
+  --zone-4: #d45500;
+  --zone-5: #be1717;
+}
+
+/* ═══ light and dark ═══ */
+
+/*
+ * Colours the app has no role for, one value per mode for all six themes, and
+ * how strong the see-through ones are. A line that is dark on light needs more
+ * of itself to be seen than a light one on dark; a glow is only light in the
+ * dark and a smudge on paper.
+ *
+ * --load-*, --macro-* and --energy-* are sets that have to be told apart next
+ * to each other, also with red-green colour blindness. tests/themes.test.ts
+ * measures them on every theme's cards; change a set as a whole.
+ */
+[data-mode='dark'] {
+  color-scheme: dark;
+
+  --teal: #48c7c7;
+  --gold: #d9a93e;
+  --orange: #ee7b3c;
+  --steel: #5e7c8e;
+
+  --load-running: #e2582c;
+  --load-walking: #3f9f6f;
+  --load-cycling: #2b6cb8;
+  --load-strength: #ad80f2;
+  --macro-carbs: #c07f28;
+  --macro-protein: #00a8a8;
+  --macro-fat: #7457f0;
+  --energy-in: #cc5f2e;
+  --energy-out: #2f80cc;
+  --sleep-deep: #3a4a6e;
+  --sleep-core: #6e91ff;
+  --sleep-rem: #48c7c7;
+
+  /* what a hover mixes in, and how much brighter it makes a filled mark */
+  --lift: #ffffff;
+  --lift-filter: brightness(1.25);
+  /* under what lies above the page, and over the page behind a dialog */
+  --shade: rgb(0 0 0);
+  --scrim: rgb(0 0 0);
+  --glow: 1;
+  --wash: 1;
+
+  --line-card: 7%;
+  --line-strong: 9%;
+  --line-input: 10%;
+  --line-row: 6%;
+  --line-soft: 5%;
+  --line-hover: 2%;
+  --line-highlight: 6%;
+  --zone-band: 10%;
+  --focus-field: 45%;
+  --focus-ring: 60%;
+  /* how much of a colour stays in text on a tint of that colour */
+  --tint-ink: 100%;
+}
+[data-mode='light'] {
+  color-scheme: light;
+
+  --teal: #0b7272;
+  --gold: #776600;
+  --orange: #ab4700;
+  --steel: #4b6878;
+
+  --load-running: #e83b0e;
+  --load-walking: #1a9379;
+  --load-cycling: #164bb7;
+  --load-strength: #b369d6;
+  --macro-carbs: #b57520;
+  --macro-protein: #008f8f;
+  --macro-fat: #7457f0;
+  --energy-in: #cc5f2e;
+  --energy-out: #2f80cc;
+  --sleep-deep: #2b3a66;
+  --sleep-core: #5b7cf0;
+  --sleep-rem: #1a9494;
+
+  --lift: #000000;
+  --lift-filter: brightness(0.9);
+  --shade: rgb(0 0 0 / 0.28);
+  --scrim: rgb(0 0 0 / 0.7);
+  --glow: 0;
+  --wash: 0.5;
+
+  --line-card: 12%;
+  --line-strong: 16%;
+  --line-input: 20%;
+  --line-row: 10%;
+  --line-soft: 8%;
+  --line-hover: 4%;
+  --line-highlight: 0%;
+  --zone-band: 16%;
+  --focus-field: 100%;
+  --focus-ring: 100%;
+  --tint-ink: 80%;
+}
+
+/* ═══ worked out from the two ═══ */
+
+/* On every element with a theme, not only the page: a variable is worked out
+   where it is set, and a swatch in Settings has other colours than the page. */
+[data-theme] {
+  --bg-sidebar: color-mix(in srgb, var(--bg) 50%, var(--card));
+  --input-bg: var(--card-deep);
+  /* the sign-in card and the coach's panel: not the hero, which is lime in Volt */
+  --panel-top: color-mix(in srgb, var(--hero-top) calc(100% * var(--glow)), var(--card));
+  --scroll-thumb: color-mix(in srgb, var(--track) calc(100% * var(--glow)), var(--disabled));
+  --code-bg: color-mix(in srgb, var(--bg) 85%, var(--shade));
+
+  --border: color-mix(in srgb, var(--line) var(--line-card), transparent);
+  --border-strong: color-mix(in srgb, var(--line) var(--line-strong), transparent);
+  --border-input: color-mix(in srgb, var(--line) var(--line-input), transparent);
+  --row-line: color-mix(in srgb, var(--line) var(--line-row), transparent);
+  --grid-line: color-mix(in srgb, var(--line) var(--line-soft), transparent);
+  --row-hover: color-mix(in srgb, var(--line) var(--line-hover), transparent);
+  --highlight: color-mix(in srgb, var(--line) var(--line-highlight), transparent);
+
+  /* a bar that is there but not the one to look at */
+  --bar-quiet: color-mix(in srgb, var(--accent) 45%, var(--disabled));
+  --bar-quieter: color-mix(in srgb, var(--accent) 40%, color-mix(in srgb, var(--track) 50%, var(--disabled)));
+  --focus: color-mix(in srgb, var(--accent) var(--focus-ring), transparent);
+
+  /* text in a colour on a tint of the same colour */
+  --accent-ink: color-mix(in srgb, var(--accent) var(--tint-ink), var(--text));
+  --green-ink: color-mix(in srgb, var(--green) var(--tint-ink), var(--text));
+  --blue-ink: color-mix(in srgb, var(--blue) var(--tint-ink), var(--text));
+  --amber-ink: color-mix(in srgb, var(--amber) var(--tint-ink), var(--text));
+  --red-ink: color-mix(in srgb, var(--red) var(--tint-ink), var(--text));
+  --purple-ink: color-mix(in srgb, var(--purple-light) var(--tint-ink), var(--text));
+}

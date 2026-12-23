@@ -177,7 +177,7 @@ function EffortCard({
       <div className="effort-ring-wrap">
         <div className="effort-ring">
           <svg width="120" height="120" viewBox="0 0 120 120" style={{ transform: 'rotate(-90deg)' }}>
-            <circle cx="60" cy="60" r="50" fill="none" stroke="#241F18" strokeWidth="10" />
+            <circle cx="60" cy="60" r="50" fill="none" stroke="var(--tile-bg)" strokeWidth="10" />
             <circle
               cx="60"
               cy="60"
@@ -473,7 +473,7 @@ function Splits({ splits, units }: { splits: WorkoutSplit[]; units: Units }) {
                   width: `${pct}%`,
                   background: isFast
                     ? 'var(--accent)'
-                    : 'color-mix(in srgb, var(--accent) 45%, #4A4036)',
+                    : 'var(--bar-quiet)',
                 }}
               />
             </div>
@@ -531,7 +531,7 @@ function CadenceChart({ samples }: { samples: TimedSample[] }) {
                 fill={
                   i === values.length - 1
                     ? 'var(--accent)'
-                    : 'color-mix(in srgb, var(--accent) 40%, #3A332A)'
+                    : 'var(--bar-quieter)'
                 }
               />
             )

@@ -51,7 +51,7 @@
   color: var(--muted);
 }
 .be-row {
-  border-top: 1px solid rgba(245, 235, 220, 0.05);
+  border-top: 1px solid var(--grid-line);
 }
 .be-distance {
   font-family: var(--font-display);
@@ -95,7 +95,7 @@
   font-weight: 600;
   letter-spacing: 0.4px;
   text-transform: uppercase;
-  color: var(--green);
+  color: var(--green-ink);
   background: color-mix(in srgb, var(--green) 14%, transparent);
 }
 .be-none {
@@ -109,7 +109,7 @@
   color: var(--muted);
 }
 .be-foot {
-  border-top: 1px solid rgba(245, 235, 220, 0.05);
+  border-top: 1px solid var(--grid-line);
 }
 .be-empty {
   padding-top: 0;
@@ -146,12 +146,12 @@
   color: var(--muted);
 }
 .wo-table .wo-row {
-  border-top: 1px solid rgba(245, 235, 220, 0.05);
+  border-top: 1px solid var(--grid-line);
   cursor: pointer;
   width: 100%;
 }
 .wo-table .wo-row:hover {
-  background: rgba(245, 235, 220, 0.02);
+  background: var(--row-hover);
 }
 .wo-row .wo-activity {
   display: flex;
@@ -331,7 +331,7 @@
   border-radius: 10px;
   background: var(--card);
   border: 1px solid var(--border);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--shade) 55%, transparent);
   font-size: 11.5px;
   line-height: 1.45;
   /* Never eats the pointer — it sits over the plot the pointer is tracking,
@@ -566,7 +566,7 @@
   flex: 1;
   height: 8px;
   border-radius: 4px;
-  background: #221c15;
+  background: var(--tile-bg);
   overflow: hidden;
 }
 .split-row .s-bar {

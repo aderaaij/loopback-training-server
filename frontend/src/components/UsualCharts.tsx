@@ -17,7 +17,7 @@ import { type UsualBand, chartDomain, usualBand, usualText } from '../lib/usualR
 import { ChartTooltip, Crosshair, GridLines, TipRow, linePath, nearestReading, useChartHover, yFor } from './charts'
 import { SectionLabel } from './ui'
 
-const NIGHT_COLOR = '#6E91FF'
+const NIGHT_COLOR = 'var(--sleep-core)'
 
 /** The usual range behind a line, in viewBox units. */
 export function UsualArea({ band, line, w, h, count, color }: {

@@ -285,8 +285,8 @@ function ActivePlanCard() {
           <span
             key={i}
             style={{
-              background: i < done ? 'var(--green)' : i === done ? 'var(--accent)' : '#2A2520',
-              boxShadow: i === done ? '0 0 10px color-mix(in srgb, var(--accent) 60%, transparent)' : 'none',
+              background: i < done ? 'var(--green)' : i === done ? 'var(--accent)' : 'var(--track)',
+              boxShadow: i === done ? '0 0 10px color-mix(in srgb, var(--accent) calc(60% * var(--glow)), transparent)' : 'none',
             }}
           />
         ))}

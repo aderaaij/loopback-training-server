@@ -18,7 +18,7 @@
   width: 52px;
   height: 52px;
   border-radius: 14px;
-  background: linear-gradient(150deg, #2a2018, #16110b);
+  background: linear-gradient(150deg, var(--tile-bg), var(--modal-bg));
   border: 1px solid var(--border-input);
   display: flex;
   align-items: center;
@@ -26,6 +26,103 @@
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 22px;
+  color: var(--accent);
+}
+
+/* ═══ appearance: the themes to choose from ═══ */
+
+.theme-choices {
+  flex-basis: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 16px 0 0;
+  border: none;
+  border-top: 1px solid var(--row-line);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+/* A legend does not take part in the grid; floated, it is an ordinary box. */
+.theme-choices legend {
+  float: left;
+  grid-column: 1 / -1;
+  padding: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.theme-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.theme-choice:hover {
+  background: var(--row-hover);
+}
+.theme-choice:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.theme-choice:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+/* Still there for the keyboard and a screen reader. */
+.theme-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.theme-samples {
+  display: flex;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.theme-sample {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  background: var(--bg);
+}
+.theme-sample i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+}
+.ts-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 4px;
+  background: linear-gradient(var(--hero-top), var(--hero-bottom));
+}
+.ts-week {
+  display: flex;
+  gap: 2px;
+}
+.ts-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.theme-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.theme-choice:has(input:checked) .theme-name {
   color: var(--accent);
 }
 
@@ -74,8 +171,8 @@
 .t-this {
   font-size: 9px;
   font-weight: 600;
-  color: var(--green);
-  background: rgba(95, 185, 138, 0.14);
+  color: var(--green-ink);
+  background: color-mix(in srgb, var(--green) 14%, transparent);
   padding: 2px 7px;
   border-radius: 6px;
   text-transform: uppercase;
@@ -208,8 +305,8 @@
 }
 .u-tokens-panel {
   padding: 4px 20px 14px 68px;
-  border-top: 1px solid rgba(245, 235, 220, 0.05);
-  background: rgba(245, 235, 220, 0.02);
+  border-top: 1px solid var(--grid-line);
+  background: var(--row-hover);
 }
 @media (max-width: 640px) {
   .u-tokens-panel {
@@ -225,7 +322,7 @@
   color: var(--muted);
 }
 .users-table .u-row {
-  border-top: 1px solid rgba(245, 235, 220, 0.05);
+  border-top: 1px solid var(--grid-line);
   padding: 15px 20px;
 }
 .connect-clients {

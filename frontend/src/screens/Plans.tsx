@@ -43,7 +43,7 @@ function PlanCard({ plan }: { plan: Plan }) {
             <span
               key={i}
               style={{
-                background: i < done ? 'var(--green)' : i === done ? 'var(--accent)' : '#2A2520',
+                background: i < done ? 'var(--green)' : i === done ? 'var(--accent)' : 'var(--track)',
               }}
             />
           ))}

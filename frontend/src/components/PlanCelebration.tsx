@@ -8,7 +8,7 @@ import { useCompletePlan, usePlans } from '../lib/queries'
 import type { Plan, PlanCompleteResponse } from '../lib/types'
 import { ErrorNote, Modal } from './ui'
 
-const CONFETTI_COLORS = ['#ff6a3d', '#5fb98a', '#6e91ff', '#d9a93e', '#7c5cff', '#48c7c7']
+const CONFETTI_COLORS = ['accent', 'green', 'blue', 'gold', 'purple', 'teal'].map((name) => `var(--${name})`)
 
 function Confetti() {
   const pieces = useMemo(

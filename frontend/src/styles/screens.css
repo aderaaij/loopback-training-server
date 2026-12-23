@@ -66,7 +66,7 @@
   width: 100%;
 }
 .row-item:hover {
-  background: rgba(245, 235, 220, 0.02);
+  background: var(--row-hover);
 }
 .row-item .row-title {
   font-family: var(--font-display);
@@ -108,12 +108,12 @@
 .plan-hero {
   position: relative;
   border-radius: 20px;
-  background: linear-gradient(165deg, #1b1610, #130f09);
+  background: linear-gradient(165deg, var(--hero-top), var(--hero-bottom));
   border: 1px solid var(--border-strong);
   padding: 20px;
   overflow: hidden;
   cursor: pointer;
-  box-shadow: inset 0 1px 0 rgba(255, 240, 220, 0.06);
+  box-shadow: inset 0 1px 0 var(--highlight);
   width: 100%;
   display: block;
 }
@@ -124,7 +124,7 @@
   width: 130px;
   height: 130px;
   border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) var(--hero-glow), transparent), transparent 70%);
 }
 .plan-hero .seg-track {
   position: relative;
@@ -232,7 +232,7 @@
   min-height: 74px;
   border-radius: 12px;
   background: var(--card-deep);
-  border: 1px solid rgba(245, 235, 220, 0.05);
+  border: 1px solid var(--grid-line);
   padding: 8px 9px;
   display: flex;
   flex-direction: column;
@@ -251,7 +251,7 @@
   border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 .cal-cell.today .cell-day {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .cal-cell .cell-head {
   display: flex;
@@ -283,7 +283,7 @@
   display: block;
 }
 a.cal-event:hover {
-  filter: brightness(1.25);
+  filter: var(--lift-filter);
 }
 .cal-event .cal-mark {
   vertical-align: -1px;
@@ -321,7 +321,7 @@ a.cal-event:hover {
   color: inherit;
 }
 .week-row.link:hover {
-  background: rgba(245, 235, 220, 0.02);
+  background: var(--row-hover);
 }
 .week-row .wr-date {
   width: 46px;

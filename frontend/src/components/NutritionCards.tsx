@@ -9,6 +9,9 @@
  * ENERGY_IN / ENERGY_OUT are a second validated pair (worst ΔE 22.6 deutan,
  * 28.4 normal) — warm/cool on purpose, so the two sides of the balance read as
  * opposites rather than as two members of one series.
+ * The values are in themes.css, one set for dark and one for light (there the
+ * protein step is darker, worst adjacent ΔE 13.2; the pair serves both), and
+ * tests/themes.test.ts checks them on the cards of all six themes.
  *
  * Deliberately NO dual-axis chart: intake and body weight are different scales,
  * so they get separate cards (weight already has one on this screen) rather
@@ -25,9 +28,9 @@ import { useUnits } from '../lib/units'
 import type { HealthMetricsDay, NutritionDay, NutritionPeriod } from '../lib/types'
 
 const MACROS = [
-  { key: 'carbs_g' as const, color: '#c07f28' },
-  { key: 'protein_g' as const, color: '#00a8a8' },
-  { key: 'fat_g' as const, color: '#7457f0' },
+  { key: 'carbs_g' as const, color: 'var(--macro-carbs)' },
+  { key: 'protein_g' as const, color: 'var(--macro-protein)' },
+  { key: 'fat_g' as const, color: 'var(--macro-fat)' },
 ]
 
 function macroLabel(key: (typeof MACROS)[number]['key']): string {
@@ -42,8 +45,8 @@ function macroLabel(key: (typeof MACROS)[number]['key']): string {
 }
 
 /** The two sides of the energy balance. Warm = in, cool = out. */
-const ENERGY_IN = '#cc5f2e'
-const ENERGY_OUT = '#2f80cc'
+const ENERGY_IN = 'var(--energy-in)'
+const ENERGY_OUT = 'var(--energy-out)'
 
 /** Athlete protein target, g per kg bodyweight — the band the chart shades. */
 const PROTEIN_BAND = { lo: 1.6, hi: 2.0 }
