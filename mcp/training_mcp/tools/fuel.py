@@ -17,6 +17,7 @@ from fastmcp import FastMCP
 from pydantic import BaseModel, Field
 
 from training_mcp.annotations import adds, reads, replaces
+from training_mcp.cut_lists import up_to
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
 
@@ -156,9 +157,18 @@ async def get_fuel_history(limit: Annotated[int, Field(ge=1, le=50)] = 10) -> di
         planned and plannedSummary (the plan on the session the workout
         counted for; empty and null when there was none), plannedSessionId.
         Entries and summaries are as get_workout_fuel describes them.
+
+        When `limit` cut the list short the answer is an object instead:
+        `truncated` says what is missing and how to get it, `items` is the list.
     """
     try:
-        return await client.get_fuel_history(limit)
+        return await up_to(
+            limit,
+            50,
+            client.get_fuel_history,
+            "newest workouts with a fuelling log",
+            "For one older workout, use get_workout_fuel with its id from get_recent_runs.",
+        )
     except Exception as e:
         logger.exception(f"Error in get_fuel_history: {e}")
         return {"error": str(e)}

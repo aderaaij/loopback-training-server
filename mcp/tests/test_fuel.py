@@ -101,7 +101,8 @@ async def test_a_workouts_fuelling_is_read(backend):
 
 async def test_history_is_read_with_its_limit(backend):
     await _call("get_fuel_history", limit=5)
-    assert backend[-1] == ("GET", "/api/fuel/history", {"limit": 5})
+    # One more than asked for, to know whether there are more.
+    assert backend[-1] == ("GET", "/api/fuel/history", {"limit": 6})
 
 
 async def test_logging_adds_each_entry_in_meters(backend):

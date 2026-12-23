@@ -7,6 +7,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from training_mcp.annotations import reads, replaces
+from training_mcp.cut_lists import up_to
 from training_mcp.schemas import SummaryPeriod
 from training_mcp.services.api_client import client
 from training_mcp.tools.pace import METERS_PER_MILE, clock
@@ -37,7 +38,9 @@ async def get_recent_runs(
                        "flexibility", "yoga", ... An empty list can mean the name
                        is not the one the workouts carry: leave it out to see
                        all types with their names.
-        limit: Maximum number of workouts to return (default 10, max 200).
+        limit: Maximum number of workouts to return, newest first (default 10,
+               max 200). For a period, set it to more than the workouts you
+               expect in it, all activities counted: 10 is often under two weeks.
         start_after: Only return workouts starting after this datetime (ISO 8601).
                      Example: "2026-03-01T00:00:00"
         start_before: Only return workouts starting before this datetime (ISO 8601).
@@ -52,6 +55,9 @@ async def get_recent_runs(
         shoe_id, shoe_confirmed, effort_score, estimated_effort_score,
         end_heart_rate, heart_rate_after_1min, heart_rate_after_2min, vo2_max,
         plan_deviation, has_analysis, created_at.
+
+        When `limit` cut the list short the answer is an object instead:
+        `truncated` says what is missing and how to get it, `items` is the list.
 
         - has_analysis: true when an analysis of this workout has been saved
           on it (save_workout_analysis). The text is not in this list: read
@@ -147,12 +153,18 @@ async def get_recent_runs(
           them to start tracking it.
     """
     try:
-        return await client.list_workouts(
-            activity_type=activity_type,
-            start_after=start_after,
-            start_before=start_before,
-            limit=limit,
-            shoe_id=shoe_id,
+        return await up_to(
+            limit,
+            200,
+            lambda n: client.list_workouts(
+                activity_type=activity_type,
+                start_after=start_after,
+                start_before=start_before,
+                limit=n,
+                shoe_id=shoe_id,
+            ),
+            "newest workouts that match",
+            "For older ones, set start_before to the start_date of the last one here, which then comes first.",
         )
     except Exception as e:
         logger.exception(f"Error in get_recent_runs: {e}")
@@ -702,14 +714,24 @@ async def get_training_summary(
         `period` is the first day of the week (Monday), month or year, and
         a workout counts in the period its local_date falls in (see
         get_recent_runs), so the weeks are the athlete's own.
+
+        When `limit` cut the list short the answer is an object instead:
+        `truncated` says what is missing and how to get it, `items` is the list.
     """
     try:
-        return await client.get_workout_summary(
-            activity_type=activity_type,
-            period=period,
-            start_after=start_after,
-            start_before=start_before,
-            limit=limit,
+        return await up_to(
+            limit,
+            500,
+            lambda n: client.get_workout_summary(
+                activity_type=activity_type,
+                period=period,
+                start_after=start_after,
+                start_before=start_before,
+                limit=n,
+            ),
+            "newest rows",
+            "The last period here can lack some of its activities. For older periods, set "
+            "start_before to the day after that last period ends: it then comes first, complete.",
         )
     except Exception as e:
         logger.exception(f"Error in get_training_summary: {e}")

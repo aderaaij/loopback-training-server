@@ -108,7 +108,10 @@ _HEAD = """\
        - "last week" → start_after = 7 days ago, start_before = today
        - "this month" → start_after = first of month, start_before = today
        - No time specified → default to last 2 weeks
-    2. Call get_recent_runs with appropriate filters
+    2. Call get_recent_runs with appropriate filters, and a limit that fits the period
+       (it returns 10 unless you ask for more)
+    A list that was cut short comes as an object: `truncated` says what is missing, `items`
+    has the rows. Get the rest before you count, total or compare over a period.
     3. For deeper detail on a specific workout, use get_workout_detail, get_workout_splits,
        get_workout_heartrate, or get_workout_activities with the workout's ID
     4. Use get_workout_activities to see whether the reps of an interval run or another
