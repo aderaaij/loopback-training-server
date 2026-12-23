@@ -31,6 +31,12 @@ async def get_health_metrics(
     than assuming a fixed set; a field that isn't there is not a zero, and not
     something to ask the athlete to start recording.
 
+    `sleep_stages` is in seconds. `unspecified` is sleep of which no stage was
+    recorded, as from a phone or an app that does not measure them: it counts
+    in `sleep_duration` and says nothing about deep or REM, so a night with only
+    that is not a night without deep sleep. An older night with `core` and
+    neither `deep` nor `rem` may be the same thing under another name.
+
     `wrist_temperature` is the Apple Watch's sleeping wrist temperature in °C,
     filed on the day the athlete woke up. The absolute figure means little and
     differs between people; what matters is the change against the athlete's

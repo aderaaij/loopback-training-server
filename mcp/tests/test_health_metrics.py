@@ -35,6 +35,14 @@ def backend(monkeypatch):
     monkeypatch.setattr(middleware_module, "shared_domains", _everything)
 
 
+async def test_the_coach_is_told_what_sleep_without_stages_is():
+    async with Client(mcp) as session:
+        tools = {tool.name: tool for tool in await session.list_tools()}
+    text = " ".join(tools["get_health_metrics"].description.split())
+    assert "`unspecified` is sleep of which no stage was recorded" in text
+    assert "a night with only that is not a night without deep sleep" in text
+
+
 async def _call(**args):
     async with Client(mcp) as session:
         result = await session.call_tool("get_health_metrics", args)

@@ -630,6 +630,7 @@ export const ptPT: Catalog = {
     Core: 'Essencial',
     REM: 'REM',
     'No stage breakdown recorded.': 'Sem registo das fases do sono.',
+    'Stage unknown': 'Fase desconhecida',
     'Nothing recorded.': 'Sem registo.',
     'Body fat': 'Gordura corporal',
     'Lean mass': 'Massa magra',
@@ -1230,6 +1231,7 @@ export const ptPT: Catalog = {
       other: 'Média dos {n} dias com a ingestão e o gasto completos',
     },
     '{n} night recorded': { one: '{n} noite registada', other: '{n} noites registadas' },
+    'Stages from {n} night': { one: 'Fases de {n} noite', other: 'Fases de {n} noites' },
     // components/SleepTimesChart.tsx
     'Usually asleep at {asleep} (± {asleepSpread} min) and awake at {awake} (± {awakeSpread} min), over {n} night.':
       {

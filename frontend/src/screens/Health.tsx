@@ -21,6 +21,7 @@ import { everyDay } from '../lib/everyDay'
 import { addDays, fmtDay, fmtHoursMinutes, fmtNumber, fmtWeight, toDateKey } from '../lib/format'
 import { t, tn } from '../lib/language'
 import { useHealthMetrics, useMetricsUsual, useNutrition, useNutritionSummary } from '../lib/queries'
+import { type SleepBar, sleepBar } from '../lib/sleepBars'
 import { useUnits } from '../lib/units'
 import { chartDomain, inHalf, usualBand } from '../lib/usualRange'
 import type { HealthMetricsDay, MetricsUsual } from '../lib/types'
@@ -50,7 +51,13 @@ function rangeLabel(key: Range['key']): string {
   }
 }
 
-const SLEEP_COLORS = { deep: 'var(--sleep-deep)', core: 'var(--sleep-core)', rem: 'var(--sleep-rem)' }
+const SLEEP_COLORS = {
+  deep: 'var(--sleep-deep)',
+  core: 'var(--sleep-core)',
+  rem: 'var(--sleep-rem)',
+  // Grey: asleep, but no stage to give a colour.
+  unspecified: 'var(--muted)',
+}
 
 const mean = (values: number[]): number | null =>
   values.length ? values.reduce((a, b) => a + b, 0) / values.length : null
@@ -152,40 +159,10 @@ function nearestWeighIn(days: HealthMetricsDay[], from: number): number | null {
   return null
 }
 
-/** One drawn bar: a night, or a week of nights averaged. */
-type SleepBar = {
-  key: string
-  label: string
-  nights: number
-  duration: number | null
-  deep: number
-  core: number
-  rem: number
-  staged: boolean
-}
-
 function sleepBars(days: HealthMetricsDay[], weekly: boolean): SleepBar[] {
-  const toBar = (rows: HealthMetricsDay[], key: string, label: string): SleepBar => {
-    const staged = rows.filter((d) => d.sleep_stages != null)
-    const stage = (k: 'deep' | 'core' | 'rem') =>
-      // Divided by the number of STAGED nights, not all nights: a night with
-      // no breakdown contributes nothing to a stage, and dividing by it would
-      // drag every stage down and make the stack fall short of the total.
-      mean(staged.map((d) => d.sleep_stages?.[k] ?? 0)) ?? 0
-    return {
-      key,
-      label,
-      nights: rows.filter((d) => d.sleep_duration != null || d.sleep_stages != null).length,
-      duration: mean(rows.filter((d) => d.sleep_duration != null).map((d) => d.sleep_duration!)),
-      deep: stage('deep'),
-      core: stage('core'),
-      rem: stage('rem'),
-      staged: staged.length > 0,
-    }
-  }
-  if (!weekly) return days.map((d) => toBar([d], d.date, fmtDay(d.date)))
+  if (!weekly) return days.map((d) => sleepBar([d], d.date, fmtDay(d.date)))
   return groupByWeek(days, (d) => d.date).map((g) =>
-    toBar(g.rows, g.week, t('week of {date}', { date: fmtDay(g.week) })),
+    sleepBar(g.rows, g.week, t('week of {date}', { date: fmtDay(g.week) })),
   )
 }
 
@@ -198,7 +175,7 @@ function SleepChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
   const W = 480
   const H = 150
   const bw = W / Math.max(bars.length, 1)
-  const maxSecs = Math.max(...bars.map((b) => Math.max(b.duration ?? 0, b.deep + b.core + b.rem)), 1)
+  const maxSecs = Math.max(...bars.map((b) => Math.max(b.duration ?? 0, b.deep + b.core + b.rem + b.unspecified)), 1)
   // Over the whole selected range, not the drawn window — they are the same
   // set now, which is the point: the toggle used to move the data and leave
   // this number pinned to the last 14 nights.
@@ -217,21 +194,18 @@ function SleepChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
             const deep = scale(b.deep)
             const core = scale(b.core)
             const rem = scale(b.rem)
-            const total = deep + core + rem
+            const unspecified = scale(b.unspecified)
+            const total = deep + core + rem + unspecified
             const x = i * bw + bw * 0.16
             const width = bw * 0.68
             const op = hover.index != null && hover.index !== i ? 0.4 : 1
-            if (total === 0 && b.duration != null) {
-              // no stage breakdown — single block
-              const h = scale(b.duration)
-              return <rect key={b.key} x={x} y={H - h} width={width} height={h} rx={2} fill={SLEEP_COLORS.core} opacity={0.65 * op} />
-            }
             const top = H - total
             return (
               <g key={b.key} opacity={op}>
                 <rect x={x} y={top} width={width} height={deep} rx={2} fill={SLEEP_COLORS.deep} />
                 <rect x={x} y={top + deep} width={width} height={core} fill={SLEEP_COLORS.core} />
                 <rect x={x} y={top + deep + core} width={width} height={rem} rx={2} fill={SLEEP_COLORS.rem} />
+                <rect x={x} y={top + deep + core + rem} width={width} height={unspecified} rx={2} fill={SLEEP_COLORS.unspecified} />
               </g>
             )
           })}
@@ -244,11 +218,14 @@ function SleepChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
                 <TipRow label={range.weekly ? t('Asleep · avg') : t('Asleep')}
                   value={hovered.duration != null ? fmtHoursMinutes(hovered.duration) : '—'} />
               )}
-              {hovered.staged ? (
+              {hovered.stagedNights > 0 ? (
                 <>
                   <TipRow color={SLEEP_COLORS.deep} label={t('Deep')} value={fmtHoursMinutes(hovered.deep)} />
                   <TipRow color={SLEEP_COLORS.core} label={t('Core')} value={fmtHoursMinutes(hovered.core)} />
                   <TipRow color={SLEEP_COLORS.rem} label={t('REM')} value={fmtHoursMinutes(hovered.rem)} />
+                  {hovered.unspecified > 0 && (
+                    <TipRow color={SLEEP_COLORS.unspecified} label={t('Stage unknown')} value={fmtHoursMinutes(hovered.unspecified)} />
+                  )}
                 </>
               ) : hovered.nights === 0 ? (
                 <span className="tip-note">{t('Nothing recorded.')}</span>
@@ -258,6 +235,11 @@ function SleepChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
               {range.weekly && hovered.nights > 0 && (
                 <span className="tip-note">
                   {tn('{n} night recorded', '{n} nights recorded', hovered.nights)}
+                </span>
+              )}
+              {hovered.stagedNights > 0 && hovered.stagedNights < hovered.nights && (
+                <span className="tip-note">
+                  {tn('Stages from {n} night', 'Stages from {n} nights', hovered.stagedNights)}
                 </span>
               )}
             </>
@@ -277,6 +259,12 @@ function SleepChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
           <span className="sw" style={{ background: SLEEP_COLORS.rem }} />
           {t('REM')}
         </span>
+        {bars.some((b) => b.unspecified > 0) && (
+          <span className="cl">
+            <span className="sw" style={{ background: SLEEP_COLORS.unspecified }} />
+            {t('Stage unknown')}
+          </span>
+        )}
       </div>
     </div>
   )

@@ -605,6 +605,8 @@ export interface SleepStages {
   rem?: number
   core?: number
   deep?: number
+  /** Asleep, with no stage recorded. Part of sleep_duration. */
+  unspecified?: number
 }
 
 export interface HealthMetricsDay {
