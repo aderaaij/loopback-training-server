@@ -17,6 +17,12 @@
  * blindness and 20.2 with full colour vision, contrast), and a fifth hue did
  * not pass. They are darker steps of the app's activity colours, which sit
  * above the lightness band for a filled bar on this background.
+ *
+ * There is one set for dark and one for light (--load-* in themes.css), the
+ * same in every theme: a running bar that took the theme's accent would need
+ * three other colours chosen around it, twelve times. The light set was chosen
+ * the same way (13.1 and 24.8). tests/themes.test.ts checks both on the cards
+ * of all six themes.
  */
 import { ChartTooltip, GridLines, TipRow, useChartHover } from './charts'
 import { ErrorNote, SectionLabel } from './ui'
@@ -29,12 +35,12 @@ import type { LoadComparison, TrainingLoad, WeeklyLoad } from '../lib/types'
 const WEEKS = 12
 
 const SERIES = [
-  { key: 'running', color: '#e2582c' },
-  { key: 'walking', color: '#3f9f6f' },
-  { key: 'cycling', color: '#2b6cb8' },
-  { key: 'traditionalStrength', color: '#ad80f2' },
+  { key: 'running', color: 'var(--load-running)' },
+  { key: 'walking', color: 'var(--load-walking)' },
+  { key: 'cycling', color: 'var(--load-cycling)' },
+  { key: 'traditionalStrength', color: 'var(--load-strength)' },
 ]
-const OTHER = { key: 'other', color: '#8a8276' }
+const OTHER = { key: 'other', color: 'var(--muted)' }
 
 const whole = (value: number) => fmtNumber(Math.round(value), 0, true)
 const duration = (minutes: number) => fmtDurationLong(minutes * 60)

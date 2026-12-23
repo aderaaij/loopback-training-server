@@ -188,10 +188,10 @@ function CoachPanel() {
           className="dot"
           style={{
             background: fresh ? 'var(--green)' : 'var(--amber)',
-            boxShadow: `0 0 7px ${fresh ? 'var(--green)' : 'var(--amber)'}`,
+            boxShadow: `0 0 7px color-mix(in srgb, ${fresh ? 'var(--green)' : 'var(--amber)'} calc(100% * var(--glow)), transparent)`,
           }}
         />
-        <span className="text" style={{ color: fresh ? '#B8D8C6' : '#E8D3AC' }}>
+        <span className="text" style={{ color: `color-mix(in srgb, ${fresh ? 'var(--green) 40%' : 'var(--amber) 35%'}, var(--text))` }}>
           {data.continuity_hint}
         </span>
       </div>
@@ -306,7 +306,7 @@ export function Notes() {
                   key={n.id}
                   style={{
                     borderColor: expired
-                      ? 'rgba(245,235,220,0.05)'
+                      ? 'var(--grid-line)'
                       : `color-mix(in srgb, ${k?.color ?? 'var(--accent)'} 22%, transparent)`,
                   }}
                 >
@@ -314,7 +314,7 @@ export function Notes() {
                     <span
                       className="note-kind"
                       style={{
-                        color: k?.color,
+                        color: k && `color-mix(in srgb, ${k.color} var(--tint-ink), var(--text))`,
                         background: `color-mix(in srgb, ${k?.color ?? 'var(--accent)'} 16%, transparent)`,
                       }}
                     >

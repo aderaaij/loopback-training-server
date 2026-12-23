@@ -9,47 +9,11 @@
 @import '@fontsource/jetbrains-mono/400.css';
 @import '@fontsource/jetbrains-mono/500.css';
 @import '@fontsource/jetbrains-mono/600.css';
+@import './themes.css';
 
+/* The colours are in themes.css. */
 :root {
-  /* surfaces */
-  --bg: #0c0a09;
-  --bg-sidebar: #100d08;
-  --card: #131009;
-  --card-deep: #0f0d08;
-  --input-bg: #0f0c08;
-  --chip-bg: #16130e;
-  --tile-bg: #211c15;
-  --modal-bg: #15110b;
-  --code-bg: #0a0806;
-
-  /* text */
-  --text: #f2ece0;
-  --text-2: #c9c1b4;
-  --text-3: #9a9286;
-  --muted: #8a8276;
-  --faint: #5a5246;
-  --disabled: #4a4036;
-
-  /* lines */
-  --border: rgba(245, 235, 220, 0.07);
-  --border-strong: rgba(245, 235, 220, 0.09);
-  --border-input: rgba(245, 235, 220, 0.1);
-  --row-line: rgba(245, 235, 220, 0.06);
-  --grid-line: rgba(245, 235, 220, 0.045);
-
-  /* accent + palette */
-  --accent: #ff6a3d;
-  --accent-text-on: #1a0e07;
-  --green: #5fb98a;
-  --amber: #e8a33d;
-  --blue: #6e91ff;
-  --purple: #7c5cff;
-  --purple-light: #9c86ff;
-  --red: #dc4a3b;
-  --teal: #48c7c7;
-  --orange: #ee7b3c;
-  --gold: #d9a93e;
-  --steel: #5e7c8e;
+  accent-color: var(--accent);
 
   /* type */
   --font-body: 'Hanken Grotesk', system-ui, sans-serif;
@@ -81,7 +45,7 @@ body {
   height: 9px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2a241c;
+  background: var(--scroll-thumb);
   border-radius: 6px;
 }
 ::-webkit-scrollbar-track {
@@ -93,7 +57,7 @@ a {
   text-decoration: none;
 }
 a:hover {
-  color: color-mix(in srgb, var(--accent) 80%, white);
+  color: color-mix(in srgb, var(--accent) 80%, var(--lift));
 }
 
 input,
@@ -106,7 +70,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
   outline: none;
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  border-color: color-mix(in srgb, var(--accent) var(--focus-field), transparent);
 }
 button {
   border: none;
@@ -119,7 +83,7 @@ button {
 }
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -223,8 +187,8 @@ a:focus-visible {
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.3px;
-  color: var(--amber);
-  background: rgba(232, 163, 61, 0.14);
+  color: var(--amber-ink);
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
   padding: 5px 9px;
   border-radius: 8px;
   text-transform: uppercase;
@@ -272,7 +236,7 @@ a:focus-visible {
   padding: 10px 18px;
   border-radius: 12px;
   background: transparent;
-  border: 1px solid rgba(220, 74, 59, 0.35);
+  border: 1px solid color-mix(in srgb, var(--red) 35%, transparent);
   color: var(--red);
   font-size: 13px;
   font-weight: 600;
@@ -323,7 +287,7 @@ a:focus-visible {
 }
 .seg-toggle button.on {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .filter-chip {
@@ -339,7 +303,7 @@ a:focus-visible {
 }
 .filter-chip.on {
   background: color-mix(in srgb, var(--chip-color, var(--accent)) 16%, transparent);
-  color: var(--chip-color, var(--accent));
+  color: color-mix(in srgb, var(--chip-color, var(--accent)) var(--tint-ink), var(--text));
   border-color: color-mix(in srgb, var(--chip-color, var(--accent)) 40%, transparent);
 }
 
@@ -384,9 +348,9 @@ a:focus-visible {
   gap: 8px;
   padding: 12px 14px;
   border-radius: 12px;
-  background: rgba(220, 74, 59, 0.09);
-  border: 1px solid rgba(220, 74, 59, 0.25);
-  color: #e8988e;
+  background: color-mix(in srgb, var(--red) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--red) 25%, transparent);
+  color: color-mix(in srgb, var(--red) 50%, var(--text));
   font-size: 13px;
   line-height: 1.4;
 }

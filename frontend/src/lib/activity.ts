@@ -69,13 +69,13 @@ export function activityMeta(type: string | null | undefined): ActivityMeta {
 
 export const ACTIVITY_FILTERS = Object.keys(ACTIVITIES)
 
-/** Source bundle-id → display name + badge color (real prefixes from the DB). */
+/** Source bundle-id → display name + dot color (real prefixes from the DB). Strava's is its brand's. */
 const SOURCES: [prefix: string, name: string, color: string][] = [
-  ['com.apple.health', 'Apple Health', '#E8E2D6'],
+  ['com.apple.health', 'Apple Health', 'var(--text)'],
   ['com.strava', 'Strava', '#FC5200'],
-  ['com.hevyapp', 'Hevy', '#6E91FF'],
-  ['com.garmin', 'Garmin', '#48C7C7'],
-  ['com.bowery-digital.bend', 'Bend', '#7C5CFF'],
+  ['com.hevyapp', 'Hevy', 'var(--blue)'],
+  ['com.garmin', 'Garmin', 'var(--teal)'],
+  ['com.bowery-digital.bend', 'Bend', 'var(--purple)'],
 ]
 
 export function sourceMeta(source: string | null | undefined): { name: string; color: string } {
@@ -97,14 +97,19 @@ export function effortColor(effort: number | null | undefined): string {
   return 'var(--blue)'
 }
 
+const tinted = (name: string) => ({
+  color: `var(--${name}-ink)`,
+  bg: `color-mix(in srgb, var(--${name}) 14%, transparent)`,
+})
+
 /** Status chip colors (queue lifecycle + calendar). */
 export function statusChip(status: string | null | undefined): { color: string; bg: string } {
   const k = (status ?? '').toLowerCase()
-  if (k === 'done' || k === 'completed') return { color: '#5FB98A', bg: 'rgba(95,185,138,0.14)' }
-  if (k === 'synced' || k === 'fetched') return { color: '#6E91FF', bg: 'rgba(110,145,255,0.14)' }
-  if (k === 'missed') return { color: '#DC4A3B', bg: 'rgba(220,74,59,0.14)' }
-  if (k === 'warn') return { color: '#E8A33D', bg: 'rgba(232,163,61,0.14)' }
-  return { color: '#9A9286', bg: 'rgba(245,235,220,0.07)' }
+  if (k === 'done' || k === 'completed') return tinted('green')
+  if (k === 'synced' || k === 'fetched') return tinted('blue')
+  if (k === 'missed') return tinted('red')
+  if (k === 'warn') return tinted('amber')
+  return { color: 'var(--text-3)', bg: 'var(--border)' }
 }
 
 /**
@@ -165,13 +170,13 @@ export function missedReasonLabel(reason: string): string {
 }
 
 export const NOTE_KINDS: Record<string, { color: string }> = {
-  decision: { color: '#6E91FF' },
-  preference: { color: '#9C86FF' },
-  constraint: { color: '#E8A33D' },
-  life_context: { color: '#48C7C7' },
-  observation: { color: '#5FB98A' },
-  blocker: { color: '#DC4A3B' },
-  feedback: { color: '#D9A93E' },
+  decision: { color: 'var(--blue)' },
+  preference: { color: 'var(--purple-light)' },
+  constraint: { color: 'var(--amber)' },
+  life_context: { color: 'var(--teal)' },
+  observation: { color: 'var(--green)' },
+  blocker: { color: 'var(--red)' },
+  feedback: { color: 'var(--gold)' },
 }
 
 /** A note's kind in the dashboard's language; one the dashboard does not know shows as it was sent. */

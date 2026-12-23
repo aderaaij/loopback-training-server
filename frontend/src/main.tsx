@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ApiError } from './lib/api'
 import { languageReady } from './lib/language'
 import App from './App'
+import './lib/appearance'
 import './styles/global.css'
 
 const queryClient = new QueryClient({

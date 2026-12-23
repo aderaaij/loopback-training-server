@@ -207,7 +207,7 @@ export function ImportanceDots({ value, color }: { value: number; color: string 
             width: 6,
             height: 6,
             borderRadius: '50%',
-            background: i < value ? color : '#2A2520',
+            background: i < value ? color : 'var(--track)',
           }}
         />
       ))}

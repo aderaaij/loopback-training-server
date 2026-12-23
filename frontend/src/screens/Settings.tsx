@@ -1,11 +1,13 @@
 import { Brain, Desktop, DeviceMobile, Key, Plus, SignOut } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
 import { useState } from 'react'
+import { AppearanceCard } from '../components/AppearanceCard'
 import { CoachCard, PhoneAppCard } from '../components/ConnectCards'
 import { CopyButton } from '../components/CopyButton'
 import { DataExportCard } from '../components/DataExportCard'
 import { usePageHeader } from '../components/PageHeader'
 import { DataCoverageCard } from '../components/DataCoverageCard'
+import { PreferenceToggle } from '../components/PreferenceToggle'
 import { ConfirmDialog, ErrorNote, Loading, Modal, SectionLabel } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { clientLabel, fmtDayYear, relTime } from '../lib/format'
@@ -34,29 +36,6 @@ import { WEEK_STARTS, type WeekStart, setWeekStart, useWeekStart } from '../lib/
 import '../styles/settings.css'
 
 const MIN_PASSWORD = 8
-
-/** A segmented choice between a preference's values. */
-function PreferenceToggle<T extends string>({
-  values,
-  labels,
-  value,
-  onChange,
-}: {
-  values: readonly T[]
-  labels: Record<T, string>
-  value: T
-  onChange: (value: T) => void
-}) {
-  return (
-    <div className="seg-toggle">
-      {values.map((v) => (
-        <button key={v} className={value === v ? 'on' : ''} aria-pressed={value === v} onClick={() => onChange(v)}>
-          {labels[v]}
-        </button>
-      ))}
-    </div>
-  )
-}
 
 /**
  * The zone the athlete's days are counted in. Not a display preference: the
@@ -393,6 +372,11 @@ export function Settings() {
           {t('Change password')}
         </button>
       </div>
+
+      <div style={{ marginBottom: 12 }}>
+        <SectionLabel>{t('Appearance')}</SectionLabel>
+      </div>
+      <AppearanceCard />
 
       <div style={{ marginBottom: 12 }}>
         <SectionLabel>{t('Units')}</SectionLabel>

@@ -45,6 +45,18 @@ export const ptPT: Catalog = {
     'New here? Ask your household admin for an invitation link':
       'Primeira vez aqui? O link de convite pede-se ao administrador do agregado',
 
+    // components/AppearanceCard.tsx, in the phone app's words
+    Appearance: 'Aspeto',
+    'Light and dark': 'Claro e escuro',
+    'kept in this browser · the phone app has its own': 'guardado neste browser · a app do telemóvel tem o seu',
+    Light: 'Claro',
+    Dark: 'Escuro',
+    Theme: 'Tema',
+    'Wild Rose': 'Rosa-brava',
+    Sea: 'Mar',
+    Dusk: 'Crepúsculo',
+    Ink: 'Tinta',
+
     // screens/Settings.tsx
     Language: 'Idioma',
     'Dashboard language': 'Idioma do dashboard',

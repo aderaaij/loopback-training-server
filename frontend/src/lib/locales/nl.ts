@@ -957,6 +957,18 @@ export const nl: Catalog = {
     'Reload the page': 'Pagina opnieuw laden',
     'Load more': 'Meer laden',
 
+    // components/AppearanceCard.tsx, in the phone app's words
+    Appearance: 'Weergave',
+    'Light and dark': 'Licht en donker',
+    'kept in this browser · the phone app has its own': 'bewaard in deze browser · de app op je telefoon heeft een eigen weergave',
+    Light: 'Licht',
+    Dark: 'Donker',
+    Theme: 'Thema',
+    'Wild Rose': 'Wilde roos',
+    Sea: 'Zee',
+    Dusk: 'Schemering',
+    Ink: 'Inkt',
+
     // screens/Settings.tsx
     Language: 'Taal',
     'Dashboard language': 'Taal van het dashboard',

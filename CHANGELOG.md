@@ -10,6 +10,14 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [0.1.57] — 2026-12-23
+
+Colour themes for the dashboard. There is no migration.
+
+### Added
+
+- **The app's colour themes on the dashboard, in light and dark.** Settings → Appearance has Loopback, Wild Rose, Sea, Dusk, Volt and Ink, and light, dark or whatever your device is set to. The choice is kept in the browser and does not change the phone app's. Without a choice the dashboard looks as it did. Route maps use CARTO's light tiles on a light page; a map of your own (`MAP_TILE_URL`) stays as it is.
+
 ## [0.1.56] — 2026-12-23
 
 Several additions for athletes and a long list of fixes. There is no migration.

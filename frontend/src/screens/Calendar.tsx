@@ -14,9 +14,9 @@ import '../styles/screens.css'
 
 function eventStyle(e: CalendarEntry): { bg: string; col: string } {
   if (e.kind === 'run') {
-    return { bg: 'color-mix(in srgb, var(--accent) 18%, transparent)', col: 'var(--accent)' }
+    return { bg: 'color-mix(in srgb, var(--accent) 18%, transparent)', col: 'var(--accent-ink)' }
   }
-  return { bg: 'rgba(124,92,255,0.16)', col: 'var(--purple-light)' }
+  return { bg: 'color-mix(in srgb, var(--purple) 16%, transparent)', col: 'var(--purple-ink)' }
 }
 
 /**
@@ -255,7 +255,7 @@ export function Calendar() {
                       {date.getDate()}
                     </div>
                   </div>
-                  <span className="wr-bar" style={{ background: '#2A2520' }} />
+                  <span className="wr-bar" style={{ background: 'var(--track)' }} />
                   <div style={{ flex: 1 }}>
                     <div className="row-title" style={{ color: 'var(--faint)' }}>
                       {t('Rest')}

@@ -27,7 +27,7 @@
   display: block;
 }
 .plan-card.active {
-  background: linear-gradient(165deg, #1b1610, #130f09);
+  background: linear-gradient(165deg, var(--hero-top), var(--hero-bottom));
   border-color: var(--border-strong);
 }
 .plan-card .pc-glow {
@@ -37,7 +37,7 @@
   width: 110px;
   height: 110px;
   border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) calc(var(--hero-glow) * 0.87), transparent), transparent 70%);
 }
 .plan-card .pc-top {
   position: relative;
@@ -116,7 +116,7 @@
   color: var(--muted);
 }
 .phase-cell.current .ph-wk {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .phase-cell .ph-name {
   font-family: var(--font-display);
@@ -131,14 +131,14 @@
   margin-top: 9px;
   font-size: 10px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .phase-cell .ph-current .dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 6px var(--accent);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--accent) calc(100% * var(--glow)), transparent);
 }
 
 .plan-two {
@@ -173,7 +173,7 @@
 }
 .goal-row .g-text {
   font-size: 13.5px;
-  color: #d8d0c4;
+  color: color-mix(in srgb, var(--text) 35%, var(--text-2));
   line-height: 1.5;
 }
 
@@ -184,12 +184,12 @@
   padding: 10px 12px;
   margin-bottom: 8px;
   border-radius: 11px;
-  background: rgba(232, 163, 61, 0.08);
-  border: 1px solid rgba(232, 163, 61, 0.2);
+  background: color-mix(in srgb, var(--amber) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--amber) 20%, transparent);
 }
 .guardrail-row .g-text {
   font-size: 13px;
-  color: #d8d0c4;
+  color: color-mix(in srgb, var(--text) 35%, var(--text-2));
   line-height: 1.5;
 }
 
@@ -209,7 +209,7 @@
 }
 .week-sched .ws-day.off {
   background: var(--bg);
-  border-color: rgba(245, 235, 220, 0.03);
+  border-color: color-mix(in srgb, var(--line) 3%, transparent);
 }
 .week-sched .ws-dow {
   font-family: var(--font-mono);
@@ -357,7 +357,7 @@
   flex-shrink: 0;
   background: color-mix(in srgb, var(--gold) 20%, transparent);
   color: var(--gold);
-  box-shadow: 0 0 24px color-mix(in srgb, var(--gold) 22%, transparent);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--gold) calc(22% * var(--glow)), transparent);
 }
 .finish-banner .fb-title {
   font-family: var(--font-display);
@@ -394,7 +394,7 @@
   justify-content: center;
   background: color-mix(in srgb, var(--gold) 18%, transparent);
   color: var(--gold);
-  box-shadow: 0 0 44px color-mix(in srgb, var(--gold) 28%, transparent);
+  box-shadow: 0 0 44px color-mix(in srgb, var(--gold) calc(28% * var(--glow)), transparent);
 }
 .celebrate .cel-title {
   font-size: 23px;

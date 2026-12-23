@@ -50,7 +50,7 @@ function rangeLabel(key: Range['key']): string {
   }
 }
 
-const SLEEP_COLORS = { deep: '#3A4A6E', core: '#6E91FF', rem: '#48C7C7' }
+const SLEEP_COLORS = { deep: 'var(--sleep-deep)', core: 'var(--sleep-core)', rem: 'var(--sleep-rem)' }
 
 const mean = (values: number[]): number | null =>
   values.length ? values.reduce((a, b) => a + b, 0) / values.length : null
@@ -448,7 +448,7 @@ function StepsChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
                 height={h}
                 rx={3}
                 opacity={hover.index != null && hover.index !== i ? 0.4 : 1}
-                fill={b.steps > 10000 ? 'var(--green)' : 'color-mix(in srgb, var(--accent) 40%, #3A332A)'}
+                fill={b.steps > 10000 ? 'var(--green)' : 'var(--bar-quieter)'}
               />
             )
           })}

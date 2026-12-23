@@ -16,7 +16,7 @@ import type { SleepNights } from '../lib/types'
 import { ChartTooltip, TipRow, groupByWeek, useChartHover } from './charts'
 import { ErrorNote, SectionLabel } from './ui'
 
-const COLOR = '#6E91FF'
+const COLOR = 'var(--sleep-core)'
 
 function usualText(typical: SleepNights['typical']): string {
   const { fell_asleep: asleep, woke_up: awake, nights } = typical

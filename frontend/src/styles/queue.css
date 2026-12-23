@@ -71,8 +71,8 @@
 
 .fb-card {
   border-radius: 16px;
-  background: #1a140c;
-  border: 1px solid rgba(232, 163, 61, 0.28);
+  background: color-mix(in srgb, var(--amber) 3%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--amber) 28%, transparent);
   padding: 16px 18px;
 }
 .fb-card.done {
