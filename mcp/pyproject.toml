@@ -18,6 +18,10 @@ test = ["pytest>=8", "pytest-asyncio>=1"]
 [project.scripts]
 start = "training_mcp.main:main"
 
+[tool.uv]
+# The same lower bound as in backend/pyproject.toml, for the same reason.
+constraint-dependencies = ["python-multipart>=0.0.37"]
+
 [tool.pytest.ini_options]
 # The suite drives a real MCP session over FastMCP's in-memory transport.
 asyncio_mode = "auto"

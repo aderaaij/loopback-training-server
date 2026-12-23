@@ -1,0 +1,89 @@
+# Routine updates, once a week: at most one pull request with the patch and
+# minor releases per part of the project, plus one each for the few packages
+# named below. Nothing merges by itself.
+#
+# Major versions are left out everywhere and are taken by hand. The rules here
+# are about these weekly updates only: an `ignore` with `update-types` does not
+# hold back a security update, for whoever has those switched on. A package
+# numbered by year (certifi, tzdata) counts a new year as a major version.
+#
+# There is no entry for Docker. The images are named by a tag that already
+# follows its own patch releases (python:3.13-slim, node:22-slim, postgres:16,
+# caddy:2), so what is left to propose is Python 3.14, Node 24 or Postgres 18,
+# and each of those is a decision that touches more files than one.
+
+version: 2
+updates:
+  # The server and the coach. One entry for both, because the image runs the
+  # coach from backend/uv.lock while its tests run from mcp/uv.lock.
+  - package-ecosystem: uv
+    directories: [/backend, /mcp]
+    schedule:
+      interval: weekly
+    # A release is looked at once it has been out for a week.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: Dependencies
+    # Only the lock files. backend/uv.lock repeats what mcp/pyproject.toml asks
+    # for, so a raised lower bound there would fail the backend's `--locked`.
+    versioning-strategy: lockfile-only
+    # Also what our dependencies depend on: nothing else moves those.
+    allow:
+      - dependency-type: all
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+      # Held to the versions the coach's tests ran against
+      # (constraint-dependencies in backend/pyproject.toml), and starlette
+      # under the API with them. Raised by hand, in both locks at once.
+      - dependency-name: fastmcp
+        update-types: [version-update:semver-minor, version-update:semver-patch]
+      - dependency-name: mcp
+        update-types: [version-update:semver-minor, version-update:semver-patch]
+      - dependency-name: starlette
+        update-types: [version-update:semver-minor, version-update:semver-patch]
+    groups:
+      python:
+        patterns: ["*"]
+        # Their minor releases change behaviour, so each comes on its own and
+        # does not hold up the rest.
+        exclude-patterns: [fastapi, sqlalchemy]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: Dependencies
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+    groups:
+      dashboard:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # Most actions are used by their major version (actions/checkout@v4), which
+  # follows its own minor releases. What this moves is an action pinned to a
+  # commit.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: Dependencies
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+    groups:
+      actions:
+        patterns: ["*"]

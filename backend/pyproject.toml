@@ -28,7 +28,9 @@ test = ["pytest>=8"]
 # The image runs the MCP from THIS lock, but its test suite runs from
 # mcp/uv.lock. Hold fastmcp and the MCP SDK to the versions that suite tested; bump both
 # together.
-constraint-dependencies = ["fastmcp==3.1.1", "mcp==1.26.0"]
+# python-multipart reads the forms the assistant's sign-in sends. FastAPI and the MCP SDK
+# would both take an older one, which is slow on forms of an odd shape.
+constraint-dependencies = ["fastmcp==3.1.1", "mcp==1.26.0", "python-multipart>=0.0.37"]
 
 [tool.uv.sources]
 training-mcp = { path = "../mcp" }
