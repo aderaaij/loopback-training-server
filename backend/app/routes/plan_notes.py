@@ -45,6 +45,11 @@ def _not_expired_filter(now: datetime):
     return or_(PlanNote.expires_at.is_(None), PlanNote.expires_at > now)
 
 
+# How many notes from before the window the context carries because what they
+# are about is still ahead.
+_OLDER_NOTES = 10
+
+
 @router.post("", response_model=PlanNoteRead, status_code=status.HTTP_201_CREATED)
 def create_note(payload: PlanNoteCreate, db: DbSession, user: CurrentUser):
     if payload.plan_id is not None:
@@ -107,6 +112,11 @@ def get_context(
 
     Returns the resolved plan plus recent non-expired notes ranked by
     importance then recency, plus a continuity hint string.
+
+    `since_days` and `limit` are about the recent notes. An older note whose
+    expiry is still ahead (a trip mentioned months before it) comes on top of
+    them, so that it takes no recent note's place: at most `_OLDER_NOTES`, the
+    ones that run out first.
     """
     plan: Plan | None
     if plan_id is None:
@@ -117,23 +127,22 @@ def get_context(
     now = datetime.now(timezone.utc)
     cutoff = now - timedelta(days=since_days)
 
-    note_q = (
-        select(PlanNote)
-        .where(PlanNote.user_id == user.id)
-        .where(PlanNote.created_at >= cutoff)
-        .where(_not_expired_filter(now))
-    )
+    note_q = select(PlanNote).where(PlanNote.user_id == user.id).where(_not_expired_filter(now))
     if plan is not None:
         note_q = note_q.where(or_(PlanNote.plan_id == plan.id, PlanNote.plan_id.is_(None)))
     else:
         note_q = note_q.where(PlanNote.plan_id.is_(None))
 
-    note_q = note_q.order_by(PlanNote.importance.desc(), PlanNote.created_at.desc()).limit(limit)
-    notes = db.scalars(note_q).all()
+    recent_q = note_q.where(PlanNote.created_at >= cutoff)
+    recent = db.scalars(recent_q.order_by(PlanNote.importance.desc(), PlanNote.created_at.desc()).limit(limit)).all()
+    # Without an expiry the comparison is NULL, so those stay out.
+    older_q = note_q.where(PlanNote.created_at < cutoff, PlanNote.expires_at > now)
+    older = db.scalars(older_q.order_by(PlanNote.expires_at, PlanNote.created_at.desc()).limit(_OLDER_NOTES)).all()
+    notes = sorted([*recent, *older], key=lambda n: (n.importance, n.created_at), reverse=True)
 
     last_note_age_days: int | None = None
-    if notes:
-        latest = max(n.created_at for n in notes)
+    if recent:
+        latest = max(n.created_at for n in recent)
         last_note_age_days = (now - latest).days
 
     if last_note_age_days is None:
