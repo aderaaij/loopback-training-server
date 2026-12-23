@@ -16,9 +16,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import pytest
-from starlette.routing import Match
-
-from app.main import app
+from test_token_scope import route_for
 
 SRC = Path(__file__).resolve().parents[2] / "frontend" / "src"
 
@@ -103,8 +101,7 @@ def _calls(name: str, source: str, methods: dict[str, str]) -> tuple[list[Call],
 
 def _problem(call: Call) -> str | None:
     """Why no route answers this call as it is meant, or None when one does."""
-    scope = {"type": "http", "method": call.method, "path": call.path.replace(VALUE, "0")}
-    route = next((r for r in app.router.routes if r.matches(scope)[0] == Match.FULL), None)
+    route = route_for(call.method, call.path.replace(VALUE, "0"))
     said, registered = call.path.split("/"), route.path.split("/") if route else []
     # A misspelled `/api/workouts/laod` is answered by `/api/workouts/{workout_id}`,
     # and any GET by the dashboard's own page. So a name has to be a name in

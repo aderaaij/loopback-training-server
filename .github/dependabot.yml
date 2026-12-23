@@ -1,6 +1,6 @@
 # Routine updates, once a week: at most one pull request with the patch and
-# minor releases per part of the project, plus one of its own for
-# sqlalchemy. Nothing merges by itself.
+# minor releases per part of the project, plus one each for the few packages
+# named below. Nothing merges by itself.
 #
 # Major versions are left out everywhere and are taken by hand. The rules here
 # are about these weekly updates only: an `ignore` with `update-types` does not
@@ -44,19 +44,12 @@ updates:
         update-types: [version-update:semver-minor, version-update:semver-patch]
       - dependency-name: starlette
         update-types: [version-update:semver-minor, version-update:semver-patch]
-      # From 0.137 on, a request's route no longer carries its full path
-      # (/plans/{plan_id}, without /api), and app/auth.py goes by that path to
-      # tell what a coach token may do: every assistant would get a 403. The
-      # tests that walk the app's routes need a new way as well, and newer
-      # versions bring Starlette 1.x. Remove this once that is done.
-      - dependency-name: fastapi
-        update-types: [version-update:semver-minor, version-update:semver-patch]
     groups:
       python:
         patterns: ["*"]
-        # Its minor releases change behaviour, so it comes on its own and does
-        # not hold up the rest.
-        exclude-patterns: [sqlalchemy]
+        # Their minor releases change behaviour, so each comes on its own and
+        # does not hold up the rest.
+        exclude-patterns: [fastapi, sqlalchemy]
         update-types: [minor, patch]
 
   - package-ecosystem: npm

@@ -15,6 +15,7 @@ from app.models.user import User
 from app.rate_limit import client_key
 from app.read_only import REFUSED as READ_ONLY_REFUSED
 from app.read_only import read_only_may
+from app.route_paths import route_path
 from app.security import hash_token
 from app.token_scope import FULL, coach_may
 
@@ -135,9 +136,9 @@ def get_current_user(
     # of token added later is closed everywhere until someone decides what it
     # may do, and never open by default.
     if token.scope != FULL:
-        # The route's own path (`/api/plans/{plan_id}`), which FastAPI records
-        # when it matches the request; the caller has no say in it.
-        route = getattr(request.scope.get("route"), "path", None)
+        # The matched route's path as it was registered (`/api/plans/{plan_id}`);
+        # the caller has no say in it.
+        route = route_path(request)
         if not coach_may(request.method, route):
             # A coach token asking for something no coach tool asks for is
             # either a client of the athlete's own pointed at the wrong token

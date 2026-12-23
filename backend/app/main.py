@@ -45,7 +45,15 @@ async def lifespan(_app: FastAPI):
             await task
 
 
-app = FastAPI(title="Training API", version=__version__, lifespan=lifespan)
+app = FastAPI(
+    title="Training API",
+    version=__version__,
+    lifespan=lifespan,
+    # The server sends nothing about itself anywhere (SECURITY.md). FastAPI can
+    # report each request to an OpenTelemetry collector, switched on by
+    # variables in the environment; not here.
+    telemetry={"tracing": False, "metrics": False, "logs": False, "auto_configure": False},
+)
 
 # The coach MCP at /mcp, dispatched ahead of the router (see app/mcp_mount.py).
 app.add_middleware(MCPDispatch)
