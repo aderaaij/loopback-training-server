@@ -56,9 +56,20 @@ always; Recovery, Body, Daily activity and Nutrition each a switch).
 
 ## What your data leaves the server for
 
-The server itself makes no outgoing connections. It talks to its own database, and
-the coach inside it talks to the server's own API. There is no telemetry, no update
-check and no licence check.
+The server talks to its own database, and the coach inside it talks to the server's own
+API. It makes one connection to the outside: when an assistant signs in, it fetches the
+small public document in which that assistant describes itself, from the https address
+the assistant gives. The request carries nothing of yours, though whoever runs that
+address sees your server's. Only public addresses are fetched, never one on your own
+network. Anyone who can reach the sign-in can name an address this way. If you block the
+server's way out, assistants can no longer sign in; the phone app, the dashboard and an
+assistant that was given a token go on working. There is no telemetry, no update check
+and no licence check.
+
+[Running the coach on its own](README.md#running-the-mcp-on-its-own), outside the
+server, is the exception to that last sentence: the library it is built on asks PyPI at
+the start whether there is a newer version of itself. `FASTMCP_CHECK_FOR_UPDATES=off`
+in its environment stops that.
 
 Data leaves in four ways, each of your choosing:
 

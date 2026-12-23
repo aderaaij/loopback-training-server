@@ -8,7 +8,9 @@ name: Claude Code Review
 # Only a pull request from a branch in this repository is reviewed. GitHub
 # gives a run that a fork's pull request started no secrets, and without the
 # check below the job would pass on a fork's pull request with no review
-# behind it. Drafts are left alone until they are marked ready.
+# behind it. Drafts are left alone until they are marked ready. The weekly
+# updates from Dependabot are not reviewed either: GitHub keeps this
+# repository's secrets from those runs too, and the job would only fail.
 #
 # A push to an open pull request starts no new review: the review skill skips
 # a pull request that already has a comment from Claude, so a run per push
@@ -33,7 +35,8 @@ jobs:
   claude-review:
     if: >-
       github.event.pull_request.draft == false &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Read access is enough here: the comments are posted through the Claude
