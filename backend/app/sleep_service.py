@@ -15,20 +15,20 @@ from sqlalchemy.orm import Session
 
 from app.models.health_metrics import DailyHealthMetrics
 from app.models.sleep_sample import SleepSample
-from app.sleep_merge import Sample, derive_night, night_window
+from app.sleep_merge import Sample, derive_night, night_window, nights_touched
 
 
 def user_has_sleep_samples(db: Session, user_id: uuid.UUID) -> bool:
     return db.scalar(select(SleepSample.id).where(SleepSample.user_id == user_id).limit(1)) is not None
 
 
-def _load_samples(db: Session, user_id: uuid.UUID, days: set[date], tz: tzinfo) -> list[Sample]:
-    starts, ends = zip(*(night_window(d, tz) for d in days))
+def _load_samples(db: Session, user_id: uuid.UUID, first: date, last: date, tz: tzinfo) -> list[Sample]:
+    start, end = night_window(first, tz)[0], night_window(last, tz)[1]
     rows = db.scalars(
         select(SleepSample).where(
             SleepSample.user_id == user_id,
-            SleepSample.end_at > min(starts),
-            SleepSample.start_at < max(ends),
+            SleepSample.end_at > start,
+            SleepSample.start_at < end,
         )
     ).all()
     return [Sample(start=r.start_at, end=r.end_at, stage=r.stage, source=r.source) for r in rows]
@@ -51,19 +51,26 @@ def rederive_sleep(db: Session, user_id: uuid.UUID, days: set[date], tz: tzinfo)
     if not days:
         return []
 
-    samples = _load_samples(db, user_id, days, tz)
+    first, last = min(days), max(days)
+    # Each night's own samples, so that a night is not looked for among the
+    # samples of every other one: over a few years of history that was most
+    # of the time a re-derivation took.
+    by_night: dict[date, list[Sample]] = {}
+    for sample in _load_samples(db, user_id, first, last, tz):
+        for day in nights_touched([sample], tz):
+            by_night.setdefault(day, []).append(sample)
     existing = {
         m.date: m
         for m in db.scalars(
             select(DailyHealthMetrics).where(
-                DailyHealthMetrics.user_id == user_id, DailyHealthMetrics.date.in_(days)
+                DailyHealthMetrics.user_id == user_id, DailyHealthMetrics.date.between(first, last)
             )
         )
     }
 
     written: list[date] = []
-    for day in sorted(days):
-        derived = derive_night(samples, day, tz)
+    for day in sorted(days & by_night.keys()):
+        derived = derive_night(by_night[day], day, tz)
         if derived is None:
             # No sleep found for this night — leave any existing row alone
             # rather than zeroing it (missing samples shouldn't erase data).

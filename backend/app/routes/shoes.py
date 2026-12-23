@@ -17,13 +17,15 @@ from app.database import DbSession
 from app.models.queue import WorkoutQueue
 from app.models.shoe import Shoe
 from app.models.workout import Workout
-from app.tenancy import get_owned
+from app.tenancy import get_owned, one_at_a_time
 
 router = APIRouter()
 
 
 class _CamelModel(BaseModel):
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
+    model_config = ConfigDict(
+        alias_generator=to_camel, populate_by_name=True, from_attributes=True, allow_inf_nan=False
+    )
 
 
 def _clean_name(value: str) -> str:
@@ -104,7 +106,8 @@ def _out(shoe: Shoe, usage: dict) -> ShoeOut:
 
 def _clear_default(db: DbSession, user, keep: uuid.UUID | None = None) -> None:
     """One default per user. Flushed before the new one is set, so the unique
-    index never sees two."""
+    index never sees two. The caller holds `one_at_a_time`: of two requests
+    each making a pair the default, the second has to see the first's."""
     q = update(Shoe).where(Shoe.user_id == user.id, Shoe.is_default.is_(True))
     if keep is not None:
         q = q.where(Shoe.id != keep)
@@ -126,6 +129,7 @@ def list_shoes(db: DbSession, user: CurrentUser):
 @router.post("", response_model=ShoeOut, status_code=status.HTTP_201_CREATED)
 def create_shoe(payload: ShoeCreate, db: DbSession, user: CurrentUser):
     if payload.is_default:
+        one_at_a_time(db, user)
         _clear_default(db, user)
     shoe = Shoe(
         user_id=user.id,
@@ -142,6 +146,7 @@ def create_shoe(payload: ShoeCreate, db: DbSession, user: CurrentUser):
 
 @router.patch("/{shoe_id}", response_model=ShoeOut)
 def update_shoe(shoe_id: uuid.UUID, payload: ShoeUpdate, db: DbSession, user: CurrentUser):
+    one_at_a_time(db, user)
     shoe = get_owned(db, Shoe, shoe_id, user)
     sent = payload.model_fields_set
 

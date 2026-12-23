@@ -11,7 +11,7 @@ import {
   SectionLabel,
   StatusPill,
 } from '../components/ui'
-import { activityMeta } from '../lib/activity'
+import { activityMeta, missedReasonLabel } from '../lib/activity'
 import {
   distanceShortUnit,
   distanceValue,
@@ -32,26 +32,6 @@ import {
 import { type Units, useUnits } from '../lib/units'
 import type { CompositionStep, QueueItem, WorkoutComposition } from '../lib/types'
 import '../styles/queue.css'
-
-/** Why a session was missed, in words. Spelled out so each one is a text `t()` can find. */
-function reasonLabel(reason: string): string {
-  switch (reason) {
-    case 'busy':
-      return t('Too busy')
-    case 'tired':
-      return t('Tired')
-    case 'weather':
-      return t('Weather')
-    case 'soreness':
-      return t('Soreness')
-    case 'motivation':
-      return t('Motivation')
-    case 'other':
-      return t('Other', undefined, 'reason')
-    default:
-      return reason
-  }
-}
 
 /** A step's purpose as the coach set it, in words; one this list lacks shows as sent, capitalised. */
 function purposeLabel(purpose: string): string {
@@ -107,7 +87,7 @@ function stepsOf(comp: WorkoutComposition, units: Units): { label: string; flex:
 export function Queue() {
   const units = useUnits()
   const { data: queue, isLoading, error } = useQueue(undefined, 200)
-  const { data: feedback } = useFeedback()
+  const { data: feedback, error: feedbackError } = useFeedback()
   const { data: plans } = usePlans()
   const ack = useAcknowledgeFeedback()
   const del = useDeleteQueueItem()
@@ -201,7 +181,8 @@ export function Queue() {
             <SectionLabel>{t('Missed-workout feedback')}</SectionLabel>
           </div>
 
-          {(feedback ?? []).length === 0 && (
+          {feedbackError && <ErrorNote error={feedbackError} />}
+          {feedback?.length === 0 && (
             <div className="card">
               <EmptyState icon={CheckCircle} title={t('No missed workouts')}>
                 {t('When a scheduled session is missed, the iOS app records why — those show up here for review.')}
@@ -231,7 +212,7 @@ export function Queue() {
                   </div>
                   <div className="fb-facts">
                     <span style={{ color: 'var(--muted)' }}>{t('Reason')}</span>
-                    <span style={{ fontWeight: 600 }}>{reasonLabel(f.reason)}</span>
+                    <span style={{ fontWeight: 600 }}>{missedReasonLabel(f.reason)}</span>
                     <span style={{ color: 'var(--faint)' }}>·</span>
                     <span style={{ color: 'var(--muted)' }}>{t('Action')}</span>
                     <span style={{ fontWeight: 600, color: 'var(--accent)' }}>{actionLabel}</span>
@@ -248,8 +229,13 @@ export function Queue() {
                     </div>
                   ) : (
                     <button className="fb-ack" disabled={ack.isPending} onClick={() => ack.mutate(f)}>
-                      {ack.isPending ? t('Saving…') : t('Acknowledge')}
+                      {ack.isPending && ack.variables.id === f.id ? t('Saving…') : t('Acknowledge')}
                     </button>
+                  )}
+                  {ack.error && ack.variables.id === f.id && (
+                    <div style={{ marginTop: 10 }}>
+                      <ErrorNote error={ack.error} />
+                    </div>
                   )}
                 </div>
               )
@@ -270,7 +256,11 @@ export function Queue() {
           }
           confirmLabel={t('Delete')}
           busy={del.isPending}
-          onCancel={() => setDeleting(null)}
+          error={del.error}
+          onCancel={() => {
+            del.reset()
+            setDeleting(null)
+          }}
           onConfirm={() =>
             del.mutate(deleting.id, {
               onSuccess: () => setDeleting(null),

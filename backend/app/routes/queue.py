@@ -1,14 +1,18 @@
+import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
+from app import session_dates
 from app.auth import CurrentUser
 from app.database import DbSession
+from app.local_day import athlete_zone
 from app.models.plan import Plan
 from app.models.queue import WorkoutQueue
 from app.models.shoe import Shoe
+from app.schemas.bounds import in_range, session_date
 from app.schemas.queue import (
     QueueBatchCreatedResponse,
     QueueItemCreate,
@@ -19,21 +23,65 @@ from app.schemas.queue import (
     SessionShoeRead,
     SessionShoeUpdate,
 )
+from app.schemas.validation import ValidationWarning
 from app.tenancy import get_owned
 from app.validation_service import owned_plan_or_none, run_validation
+from app.was_skipped import set_composition, set_status
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
 
 def _scheduled_date_from_data(workout_data: dict | None) -> datetime | None:
-    """Parse scheduledDate out of a workout composition, if present."""
-    raw = (workout_data or {}).get("scheduledDate")
-    if not isinstance(raw, str):
-        return None
+    """Parse scheduledDate out of a workout composition, if present. One the
+    server could not read back (app/schemas/bounds.py) is as good as none."""
+    parsed = session_date(workout_data)
+    return parsed if parsed is not None and in_range(parsed) else None
+
+
+def dated_composition(workout_data: dict | None, when: datetime | None) -> dict | None:
+    """The composition with `when` as its own date, which is the one the app
+    puts the session on the watch by. A date given next to the composition
+    (`scheduledDate` on a create or an update) would otherwise move the
+    session in every list and not on the watch.
+
+    Whole seconds with a Z: the app's ISO 8601 decoder rejects fractional
+    seconds. A composition already on that instant is left as it was written.
+    """
+    if workout_data is None or when is None:
+        return workout_data
+    when = when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+    written = _scheduled_date_from_data(workout_data)
+    if written is not None and written.tzinfo is not None and written == when:
+        return workout_data
+    return {**workout_data, "scheduledDate": when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+def _new_item(user, payload: QueueItemCreate, created_at: datetime | None = None) -> WorkoutQueue:
+    return WorkoutQueue(
+        user_id=user.id,
+        activity_type=payload.activity_type,
+        title=payload.title,
+        description=payload.description,
+        workout_data=dated_composition(payload.workout_data, payload.scheduled_date),
+        plan_id=payload.plan_id,
+        scheduled_date=payload.scheduled_date or _scheduled_date_from_data(payload.workout_data),
+        # Left out, the database fills it in.
+        **({"created_at": created_at} if created_at is not None else {}),
+    )
+
+
+def _schedule_check(db, user, plan_id: uuid.UUID | None) -> list[ValidationWarning]:
+    """The warnings that go with a create. By now the sessions are stored, so
+    a check that fails must not fail the request: the coach would read that as
+    nothing queued and queue everything again."""
     try:
-        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    except ValueError:
-        return None
+        warnings, _ = run_validation(db, user, owned_plan_or_none(db, user, plan_id))
+        return [ValidationWarning.model_validate(w) for w in warnings]
+    except Exception:
+        logger.exception("The schedule check failed; the queued sessions are stored")
+        return []
 
 
 def queue_item_for_session_id(db, user_id: uuid.UUID, session_id: uuid.UUID) -> WorkoutQueue | None:
@@ -67,7 +115,7 @@ def get_pending(db: DbSession, user: CurrentUser):
     q = (
         select(WorkoutQueue)
         .where(WorkoutQueue.user_id == user.id, WorkoutQueue.status == "pending")
-        .order_by(WorkoutQueue.created_at)
+        .order_by(WorkoutQueue.created_at, WorkoutQueue.scheduled_date, WorkoutQueue.id)
     )
     return db.scalars(q).all()
 
@@ -77,16 +125,46 @@ def list_queue(
     db: DbSession,
     user: CurrentUser,
     queue_status: str | None = Query(default=None, alias="status"),
-    limit: int = Query(default=50, le=200),
-    offset: int = 0,
+    limit: int = Query(default=50, ge=0, le=200),
+    offset: int = Query(default=0, ge=0, le=1_000_000),
 ):
-    q = select(WorkoutQueue).where(WorkoutQueue.user_id == user.id).order_by(WorkoutQueue.created_at.desc())
+    # Ties are broken by id, or a session created in the same instant as
+    # others could be on two pages and another on none.
+    q = (
+        select(WorkoutQueue)
+        .where(WorkoutQueue.user_id == user.id)
+        .order_by(WorkoutQueue.created_at.desc(), WorkoutQueue.id)
+    )
 
     if queue_status:
         q = q.where(WorkoutQueue.status == queue_status)
 
     q = q.offset(offset).limit(limit)
     return db.scalars(q).all()
+
+
+def with_readable_date(composition: dict, user) -> dict:
+    """A composition as it is stored: its date, if it has one, in the spelling
+    the phone reads (app/session_dates.py). 422 for a date that is none."""
+    raw = composition.get("scheduledDate")
+    if raw is None or session_dates.readable(raw):
+        return composition
+    when = session_dates.read(raw, athlete_zone(user))
+    if when is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="scheduledDate is not a date and time. Write it with its UTC offset, like 2026-03-18T07:00:00+01:00",
+        )
+    return {**composition, "scheduledDate": session_dates.written(when)}
+
+
+def _read_dates(payload: QueueItemCreate | QueueItemUpdate, user) -> None:
+    """Give both dates a request can carry, its own and the composition's,
+    their offset before anything is stored."""
+    if payload.scheduled_date is not None:
+        payload.scheduled_date = session_dates.with_offset(payload.scheduled_date, athlete_zone(user))
+    if payload.workout_data is not None:
+        payload.workout_data = with_readable_date(payload.workout_data, user)
 
 
 def _own_plan(db, user, plan_id: uuid.UUID | None) -> None:
@@ -102,59 +180,45 @@ def _own_plan(db, user, plan_id: uuid.UUID | None) -> None:
 
 @router.post("", response_model=QueueItemCreatedRead, status_code=status.HTTP_201_CREATED)
 def create_queue_item(payload: QueueItemCreate, db: DbSession, user: CurrentUser):
+    _read_dates(payload, user)
     _own_plan(db, user, payload.plan_id)
-    item = WorkoutQueue(
-        user_id=user.id,
-        activity_type=payload.activity_type,
-        title=payload.title,
-        description=payload.description,
-        workout_data=payload.workout_data,
-        plan_id=payload.plan_id,
-        scheduled_date=payload.scheduled_date or _scheduled_date_from_data(payload.workout_data),
-    )
+    item = _new_item(user, payload)
     db.add(item)
     db.commit()
     db.refresh(item)
-    warnings, _ = run_validation(db, user, owned_plan_or_none(db, user, item.plan_id))
     out = QueueItemCreatedRead.model_validate(item)
-    out.validation = warnings
+    out.validation = _schedule_check(db, user, item.plan_id)
     return out
 
 
 @router.post("/batch", response_model=QueueBatchCreatedResponse, status_code=status.HTTP_201_CREATED)
 def create_queue_items_batch(payload: list[QueueItemCreate], db: DbSession, user: CurrentUser):
+    for p in payload:
+        _read_dates(p, user)
     # Before anything is added: one bad plan refuses the whole batch.
     for plan_id in {p.plan_id for p in payload}:
         _own_plan(db, user, plan_id)
-    items = []
-    for p in payload:
-        item = WorkoutQueue(
-            user_id=user.id,
-            activity_type=p.activity_type,
-            title=p.title,
-            description=p.description,
-            workout_data=p.workout_data,
-            plan_id=p.plan_id,
-            scheduled_date=p.scheduled_date or _scheduled_date_from_data(p.workout_data),
-        )
-        db.add(item)
-        items.append(item)
+    # A microsecond apart, so the lists keep them in the order they were sent.
+    # The database would give the whole batch one and the same instant.
+    now = datetime.now(timezone.utc)
+    items = [_new_item(user, p, now + timedelta(microseconds=n)) for n, p in enumerate(payload)]
+    db.add_all(items)
     db.commit()
     for item in items:
         db.refresh(item)
 
-    plan_ids = {i.plan_id for i in items if i.plan_id is not None}
-    plan = owned_plan_or_none(db, user, plan_ids.pop()) if len(plan_ids) == 1 else None
-    warnings, _ = run_validation(db, user, plan)
+    out = [QueueItemRead.model_validate(i) for i in items]
+    plan_ids = {i.plan_id for i in out if i.plan_id is not None}
     return QueueBatchCreatedResponse(
-        items=[QueueItemRead.model_validate(i) for i in items],
-        validation=warnings,
+        items=out,
+        validation=_schedule_check(db, user, plan_ids.pop() if len(plan_ids) == 1 else None),
     )
 
 
 @router.patch("/{item_id}", response_model=QueueItemRead)
 def update_queue_item(item_id: uuid.UUID, payload: QueueItemUpdate, db: DbSession, user: CurrentUser):
     item = get_owned(db, WorkoutQueue, item_id, user)
+    _read_dates(payload, user)
 
     if payload.activity_type is not None:
         item.activity_type = payload.activity_type
@@ -163,10 +227,11 @@ def update_queue_item(item_id: uuid.UUID, payload: QueueItemUpdate, db: DbSessio
     if payload.description is not None:
         item.description = payload.description
     if payload.workout_data is not None:
-        item.workout_data = payload.workout_data
+        set_composition(item, payload.workout_data)
         item.scheduled_date = _scheduled_date_from_data(payload.workout_data)
     if payload.scheduled_date is not None:
         item.scheduled_date = payload.scheduled_date
+        item.workout_data = dated_composition(item.workout_data, payload.scheduled_date)
     if payload.plan_id is not None:
         _own_plan(db, user, payload.plan_id)
         item.plan_id = payload.plan_id
@@ -181,12 +246,16 @@ def update_queue_status(item_id: uuid.UUID, payload: QueueStatusUpdate, db: DbSe
     item = get_owned(db, WorkoutQueue, item_id, user)
 
     now = datetime.now(timezone.utc)
-    item.status = payload.status
+    set_status(item, payload.status)
 
     if payload.status == "fetched" and item.fetched_at is None:
         item.fetched_at = now
     elif payload.status == "completed" and item.completed_at is None:
         item.completed_at = now
+    if payload.status != "completed":
+        # Not done after all. Kept, it would also be the stamp of the next
+        # time the session is completed.
+        item.completed_at = None
 
     db.commit()
     db.refresh(item)
@@ -208,14 +277,25 @@ workout_queue_router = APIRouter()
 def _as_composition(item: WorkoutQueue) -> dict:
     """An item's workout_data with the queue item's id injected, so the app
     can decode it as a QueuedWorkoutComposition, and the pair of shoes
-    planned on it (`plannedShoeId`, null when none is)."""
-    composition = dict(item.workout_data or {})
+    planned on it (`plannedShoeId`, null when none is). Its date is one the
+    app can read, whatever was stored: a single one it cannot fails the whole
+    list."""
+    composition = dict(session_dates.repaired(item.workout_data or {}, item.scheduled_date))
     # Use the queue item's ID so the app can DELETE /api/workouts/queue/{id}
     composition["id"] = str(item.id)
     # Held in a column, never in workout_data: whatever a stored composition
     # says under this key is not the planned pair.
     composition["plannedShoeId"] = str(item.planned_shoe_id) if item.planned_shoe_id else None
     return composition
+
+
+def _has_a_day(item: WorkoutQueue) -> bool:
+    """Whether the phone can be handed the session. A date off the calendar
+    was stored before it was refused, and is no day to put it on the watch.
+    The session is left out whole: the app cannot read one without a date,
+    and then reads none of the list."""
+    when = session_date(item.workout_data)
+    return when is None or in_range(when)
 
 
 @workout_queue_router.get("")
@@ -228,9 +308,9 @@ def app_get_pending(db: DbSession, user: CurrentUser):
     q = (
         select(WorkoutQueue)
         .where(WorkoutQueue.user_id == user.id, WorkoutQueue.status == "pending")
-        .order_by(WorkoutQueue.created_at)
+        .order_by(WorkoutQueue.created_at, WorkoutQueue.scheduled_date, WorkoutQueue.id)
     )
-    return [_as_composition(item) for item in db.scalars(q).all()]
+    return [_as_composition(item) for item in db.scalars(q).all() if _has_a_day(item)]
 
 
 @workout_queue_router.get("/scheduled")
@@ -261,13 +341,25 @@ def app_get_scheduled(
     return [_as_composition(item) for item in db.scalars(q).all()]
 
 
+def _confirm_on_watch(db, item: WorkoutQueue) -> None:
+    """The app has put the session on the watch: `synced`, unless it is past
+    that. A session completed or skipped stays so, or `/scheduled` would hand
+    it to the watch again. The database decides, by the status at that moment:
+    the athlete can be skipping the session while the confirmation comes in."""
+    db.execute(
+        update(WorkoutQueue)
+        .where(WorkoutQueue.id == item.id, WorkoutQueue.status.in_(("pending", "fetched")))
+        .values(status="synced", fetched_at=func.coalesce(WorkoutQueue.fetched_at, datetime.now(timezone.utc)))
+        .execution_options(synchronize_session=False)
+    )
+    db.commit()
+
+
 @workout_queue_router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 def app_mark_queue_item_synced(item_id: uuid.UUID, db: DbSession, user: CurrentUser):
-    """Mark a queue item as synced to Apple Watch (previously deleted it)."""
-    item = get_owned(db, WorkoutQueue, item_id, user)
-    item.status = "synced"
-    item.fetched_at = item.fetched_at or datetime.now(timezone.utc)
-    db.commit()
+    """Mark a queue item as synced to Apple Watch (previously deleted it).
+    Older app builds confirm with this one."""
+    _confirm_on_watch(db, get_owned(db, WorkoutQueue, item_id, user))
 
 
 @workout_queue_router.patch("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -277,11 +369,7 @@ def app_mark_queue_item_synced_patch(item_id: uuid.UUID, db: DbSession, user: Cu
     No body is parsed: whatever the app sends, a confirmed install means
     `synced`. Statuses past `synced` (completed/skipped) are never downgraded.
     """
-    item = get_owned(db, WorkoutQueue, item_id, user)
-    if item.status in ("pending", "fetched"):
-        item.status = "synced"
-        item.fetched_at = item.fetched_at or datetime.now(timezone.utc)
-        db.commit()
+    _confirm_on_watch(db, get_owned(db, WorkoutQueue, item_id, user))
 
 
 def _session_shoe(item: WorkoutQueue) -> SessionShoeRead:

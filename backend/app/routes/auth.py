@@ -17,14 +17,16 @@ from pydantic.alias_generators import to_camel
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app import invites, pairing
+from app import invites, oauth, pairing
+from app.account_lock import hold_account, hold_session
 from app.auth import CurrentUser, security
 from app.auth_events import client_ip, record_auth_event
-from app.database import DbSession
+from app.database import DbSession, _get_db
+from app.hashing import check_encodable, hash_for_member, login_lane, verify_for_member
 from app.models.api_token import ApiToken
 from app.models.user import User
-from app.rate_limit import limiter
-from app.security import generate_token, hash_password, hash_token, verify_password
+from app.rate_limit import account_key, client_key, limiter, site_key
+from app.security import generate_token, hash_token, verify_password
 from app.token_scope import COACH, FULL
 
 router = APIRouter()
@@ -105,18 +107,32 @@ class MintTokenResponse(_CamelModel):
 
 
 @router.post("/login", response_model=LoginResponse)
+# The one nearest the function is counted first, and a request it refuses is not
+# counted by the other: one noisy network cannot use up its neighbours' share.
+@limiter.limit("20/minute", key_func=site_key)
 @limiter.limit("5/minute")
-def login(request: Request, body: LoginRequest, db: DbSession) -> LoginResponse:
+async def login(request: Request, body: LoginRequest, db: Annotated[Session, Depends(_get_db)]) -> LoginResponse:
+    # On the login's own threads, so that neither this request nor the ones
+    # waiting behind it keep a thread or a connection from anyone else
+    # (app/hashing.py). The session has no connection until it is used there.
+    check_encodable(body.password)
+    return await login_lane(client_key(request)).run_async(_login, request, body, db)
+
+
+def _login(request: Request, body: LoginRequest, db: Session) -> LoginResponse:
     username = body.username.strip().lower()
     user = db.scalar(select(User).where(User.username == username))
     # One indistinguishable failure for unknown user / wrong password / disabled
-    # login / inactive account — never reveal which.
-    if (
-        user is None
-        or not user.is_active
-        or user.password_hash is None
-        or not verify_password(user.password_hash, body.password)
-    ):
+    # login / inactive account — never reveal which, by the time it takes
+    # either: the password is checked first, whatever there is to check.
+    user_id, checked = (user.id, user.password_hash) if user is not None else (None, None)
+    db.rollback()  # hands the connection back while the hash is worked out
+    right = verify_password(checked, body.password)
+    if right:
+        # The account may have been given another password, or been shut, since
+        # it was read (app/account_lock.py).
+        user = hold_account(db, user_id)
+    if not right or user is None or not user.is_active or user.password_hash != checked:
         record_auth_event(db, "login_failed", username=username, ip=client_ip(request), commit=True)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password")
 
@@ -127,9 +143,16 @@ def login(request: Request, body: LoginRequest, db: DbSession) -> LoginResponse:
         db, "login_success", username=username, user_id=user.id, ip=client_ip(request),
         detail={"device": token.name} if token.name else None,
     )
+    return _signed_in(db, user, token, raw)
+
+
+def _signed_in(db: Session, user: User, token: ApiToken, raw: str) -> LoginResponse:
+    """Commit a new session and give its answer, which is written first: once
+    committed, a password change may delete the token before it is read back."""
+    db.flush()
+    response = LoginResponse(token=raw, token_id=token.id, user=UserOut.model_validate(user))
     db.commit()
-    db.refresh(token)
-    return LoginResponse(token=raw, token_id=token.id, user=UserOut.model_validate(user))
+    return response
 
 
 # ── first-run setup ──
@@ -176,11 +199,16 @@ def setup_status(db: DbSession) -> SetupStatusResponse:
 @router.post("/setup", response_model=LoginResponse)
 @limiter.limit("5/minute")
 def setup(request: Request, body: SetupRequest, db: DbSession) -> LoginResponse:
+    done = HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Setup has already been completed")
+    if not _setup_required(db):
+        raise done
+    # Before the lock, which is not to be held for as long as this takes.
+    password_hash = hash_for_member(db, body.password)
     # The advisory xact lock (released on commit/rollback) serializes
     # concurrent attempts, so the check + create below can't double-run.
     db.execute(select(func.pg_advisory_xact_lock(_SETUP_LOCK_KEY)))
     if not _setup_required(db):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Setup has already been completed")
+        raise done
 
     display = (body.display_name or "").strip()
     user = db.scalar(select(User).where(User.username == body.username))
@@ -189,13 +217,13 @@ def setup(request: Request, body: SetupRequest, db: DbSession) -> LoginResponse:
             username=body.username,
             display_name=display or body.username,
             role="admin",
-            password_hash=hash_password(body.password),
+            password_hash=password_hash,
         )
         db.add(user)
         db.flush()  # assign user.id for the token + event rows
     elif user.password_hash is None:
         # Claim the seeded/bootstrap admin: set password, promote, reactivate.
-        user.password_hash = hash_password(body.password)
+        user.password_hash = password_hash
         user.role = "admin"
         user.is_active = True
         if display:
@@ -209,9 +237,7 @@ def setup(request: Request, body: SetupRequest, db: DbSession) -> LoginResponse:
     token = ApiToken(user_id=user.id, token_hash=hash_token(raw), name="Web dashboard")
     db.add(token)
     record_auth_event(db, "setup_completed", username=user.username, user_id=user.id, ip=client_ip(request))
-    db.commit()
-    db.refresh(token)
-    return LoginResponse(token=raw, token_id=token.id, user=UserOut.model_validate(user))
+    return _signed_in(db, user, token, raw)
 
 
 @router.get("/me", response_model=MeResponse)
@@ -226,7 +252,11 @@ def me(request: Request, user: CurrentUser, db: DbSession) -> MeResponse:
 
 
 @router.post("/password", response_model=ChangePasswordResponse)
+# A stolen session must not be able to try them all, from however many addresses
+# or with however many tokens it makes itself.
+@limiter.limit("10/minute", key_func=account_key)
 def change_password(
+    request: Request,
     body: ChangePasswordRequest,
     user: CurrentUser,
     db: DbSession,
@@ -234,18 +264,26 @@ def change_password(
 ) -> ChangePasswordResponse:
     # 400 (not 401) on a wrong current password — the SPA treats any 401 as
     # "token dead" and would log the whole session out.
-    if user.password_hash is None or not verify_password(user.password_hash, body.current_password):
+    checked = user.password_hash
+    if not verify_for_member(db, checked, body.current_password):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")
-    user.password_hash = hash_password(body.new_password)
+    password_hash = hash_for_member(db, body.new_password)
+    # From here nothing else makes a token for this account (app/account_lock.py).
+    hold_session(db, request, user)
+    if user.password_hash != checked:  # changed from another session meanwhile
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")
+    user.password_hash = password_hash
     result = db.execute(
         delete(ApiToken).where(
             ApiToken.user_id == user.id, ApiToken.token_hash != hash_token(credentials.credentials)
         )
     )
     # A code someone made before the change would sign a phone in after it,
-    # and an invitation they made would give them an account.
+    # an invitation they made would give them an account, and an assistant
+    # they approved would get its token.
     pairing.forget(db, user.id)
     invites.forget(db, user.id)
+    oauth.forget(db, user.id)
     record_auth_event(
         db, "password_changed", username=user.username, user_id=user.id, actor_user_id=user.id,
         detail={"revoked_tokens": result.rowcount},
@@ -255,7 +293,8 @@ def change_password(
 
 
 @router.post("/tokens", response_model=MintTokenResponse, status_code=status.HTTP_201_CREATED)
-def mint_token(body: MintTokenRequest, user: CurrentUser, db: DbSession) -> MintTokenResponse:
+def mint_token(request: Request, body: MintTokenRequest, user: CurrentUser, db: DbSession) -> MintTokenResponse:
+    hold_session(db, request, user)
     raw = generate_token()
     token = ApiToken(
         user_id=user.id, token_hash=hash_token(raw), name=body.name, expires_at=body.expires_at, scope=body.scope
@@ -265,9 +304,10 @@ def mint_token(body: MintTokenRequest, user: CurrentUser, db: DbSession) -> Mint
         db, "token_created", username=user.username, user_id=user.id, actor_user_id=user.id,
         detail={"name": body.name, **({"scope": COACH} if body.scope == COACH else {})},
     )
+    db.flush()
+    response = MintTokenResponse(token=raw, token_id=token.id)
     db.commit()
-    db.refresh(token)
-    return MintTokenResponse(token=raw, token_id=token.id)
+    return response
 
 
 @router.delete("/tokens/{token_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -334,13 +374,14 @@ _invite_failed_last: dict[str, float] = {}
 
 def _record_refused_code(db: Session, request: Request, event: str, last_seen: dict[str, float]) -> None:
     ip = client_ip(request)
+    key = client_key(request)
     now = time.monotonic()
-    last = last_seen.get(ip or "")
+    last = last_seen.get(key)
     if last is not None and now - last < _REFUSED_CODE_WINDOW_S:
         return
     if len(last_seen) > 1024:  # bound the map under a many-address flood
         last_seen.clear()
-    last_seen[ip or ""] = now
+    last_seen[key] = now
     record_auth_event(db, event, ip=ip, commit=True)
 
 
@@ -349,7 +390,7 @@ def _record_pairing_failed(db: Session, request: Request) -> None:
 
 
 @router.post("/pairing", response_model=PairingCodeResponse, status_code=status.HTTP_201_CREATED)
-def create_pairing_code(user: CurrentUser, db: DbSession) -> PairingCodeResponse:
+def create_pairing_code(request: Request, user: CurrentUser, db: DbSession) -> PairingCodeResponse:
     if user.role == "admin":
         # The same answer the coach's sign-in gives: the phone would upload
         # an athlete's data to an account that has no athlete screens.
@@ -357,10 +398,13 @@ def create_pairing_code(user: CurrentUser, db: DbSession) -> PairingCodeResponse
             status_code=status.HTTP_403_FORBIDDEN,
             detail="An admin account has no training data. Sign in as the athlete to connect the phone app.",
         )
+    hold_session(db, request, user)
     row, code = pairing.create(db, user)
-    return PairingCodeResponse(
+    response = PairingCodeResponse(
         id=row.id, code=code, expires_at=row.expires_at, expires_in=int(pairing.CODE_TTL.total_seconds())
     )
+    db.commit()
+    return response
 
 
 @router.get("/pairing/{pairing_id}", response_model=PairingStatusResponse)
@@ -386,9 +430,7 @@ def redeem_pairing_code(request: Request, body: RedeemPairingRequest, db: DbSess
         db, "login_success", username=user.username, user_id=user.id, ip=client_ip(request),
         detail={"device": token.name, "method": "pairing"},
     )
-    db.commit()
-    db.refresh(token)
-    return LoginResponse(token=raw, token_id=token.id, user=UserOut.model_validate(user))
+    return _signed_in(db, user, token, raw)
 
 
 # ── joining with an invitation link (app/invites.py) ──
@@ -468,6 +510,4 @@ def accept_invite(request: Request, body: AcceptInviteRequest, db: DbSession) ->
         db, "user_created", username=user.username, user_id=user.id, actor_user_id=admin.id,
         ip=client_ip(request), detail={"role": user.role, "method": "invite"},
     )
-    db.commit()
-    db.refresh(token)
-    return LoginResponse(token=raw, token_id=token.id, user=UserOut.model_validate(user))
+    return _signed_in(db, user, token, raw)

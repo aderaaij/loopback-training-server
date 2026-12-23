@@ -16,6 +16,7 @@ from typing import Annotated, Any, Literal
 from fastmcp import FastMCP
 from pydantic import BaseModel, Field
 
+from training_mcp.annotations import adds, reads, replaces
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
 
@@ -64,7 +65,7 @@ class FuelEntry(BaseModel):
         return {wire: getattr(self, field) for field, wire in keys.items() if getattr(self, field) is not None}
 
 
-@fuel_router.tool
+@fuel_router.tool(**reads("Saved gels and drinks"))
 @text_result
 async def get_fuel_products() -> dict | list:
     """
@@ -88,7 +89,7 @@ async def get_fuel_products() -> dict | list:
         return {"error": str(e)}
 
 
-@fuel_router.tool
+@fuel_router.tool(**adds("Save a gel or drink"))
 @text_result
 async def add_fuel_product(
     name: str,
@@ -131,7 +132,7 @@ async def add_fuel_product(
         return {"error": str(e)}
 
 
-@fuel_router.tool
+@fuel_router.tool(**reads("Recent fuelling"))
 @text_result
 async def get_fuel_history(limit: Annotated[int, Field(ge=1, le=50)] = 10) -> dict | list:
     """
@@ -163,7 +164,7 @@ async def get_fuel_history(limit: Annotated[int, Field(ge=1, le=50)] = 10) -> di
         return {"error": str(e)}
 
 
-@fuel_router.tool
+@fuel_router.tool(**reads("Fuelling on a workout"))
 @text_result
 async def get_workout_fuel(workout_id: str) -> dict | list:
     """
@@ -203,7 +204,7 @@ async def get_workout_fuel(workout_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@fuel_router.tool
+@fuel_router.tool(**replaces("Log fuelling on a workout"))
 @text_result
 async def log_workout_fuel(
     workout_id: str,
@@ -236,15 +237,27 @@ async def log_workout_fuel(
         if replace:
             return await client.set_workout_fuel(workout_id, [e.wire() for e in entries])
         result: dict | list = {}
-        for entry in entries:
-            result = await client.add_workout_fuel(workout_id, entry.wire())
+        for done, entry in enumerate(entries):
+            try:
+                result = await client.add_workout_fuel(workout_id, entry.wire())
+            except Exception as e:
+                if not done:
+                    raise
+                # They go one by one, and the ones before this stay logged:
+                # the whole list sent again would log those twice.
+                logger.exception(f"Error in log_workout_fuel at entry {done + 1}: {e}")
+                return {
+                    "error": f"Entry {done + 1} of {len(entries)} was not logged: {e}",
+                    "logged": done,
+                    "next": f"{done} logged already. Send only the rest, from entry {done + 1} on.",
+                }
         return result
     except Exception as e:
         logger.exception(f"Error in log_workout_fuel: {e}")
         return {"error": str(e)}
 
 
-@fuel_router.tool
+@fuel_router.tool(**reads("Fuelling plan of a session"))
 @text_result
 async def get_fuel_plan(session_id: str) -> dict | list:
     """
@@ -267,7 +280,7 @@ async def get_fuel_plan(session_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@fuel_router.tool
+@fuel_router.tool(**replaces("Set the fuelling plan of a session", repeatable=True))
 @text_result
 async def set_fuel_plan(
     session_id: str,

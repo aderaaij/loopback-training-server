@@ -9,7 +9,8 @@
     grid-template-columns: 1fr;
   }
   .coach-panel {
-    position: static !important;
+    /* Not static: the glow in its corner is placed against the panel. */
+    position: relative !important;
   }
 }
 

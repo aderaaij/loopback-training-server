@@ -5,11 +5,12 @@ path and that the door asks for credentials. Tool behaviour is covered by the
 MCP's own suite (mcp/tests), which runs against FastMCP's in-memory transport.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, update
+from training_mcp import instructions
 
 import app.main as main_module
 from app.main import app
@@ -58,6 +59,20 @@ def test_initialize_reaches_the_mcp(live, user_a, path):
     assert r.status_code == 200, r.text
     assert "training-mcp" in r.text
     assert r.headers.get("mcp-session-id")
+
+
+# The server object is made once, at start-up, and the process lives for weeks.
+def test_a_session_is_told_the_day_it_opens_on(live, user_a, monkeypatch):
+    for day in (date(2026, 12, 22), date(2027, 1, 9)):
+
+        class Today(date):
+            @classmethod
+            def today(cls):
+                return day  # noqa: B023
+
+        monkeypatch.setattr(instructions, "date", Today)
+        r = live.post("/mcp", json=INITIALIZE, headers=headers(user_a[1]))
+        assert f"Today's date is {day.isoformat()}" in r.text
 
 
 # The challenge is where an assistant that signs in through OAuth learns
@@ -116,3 +131,12 @@ def test_other_paths_are_untouched(live):
     assert live.get("/api/health").status_code == 200
     # A path that merely starts with "mcp" is not the MCP.
     assert live.post("/mcpx", json={}).status_code != 200
+
+
+# The coach's app reads the body itself and would call one that is broken off
+# a server error (app/body_limit.py).
+def test_a_large_message_of_a_coach_token_is_413(live, user_a):
+    full = live.post("/api/auth/tokens", json={"name": "c", "scope": "coach"}, headers=headers(user_a[1]))
+    sent = {**headers(full.json()["token"]), "Content-Type": "application/json"}
+    assert live.post("/mcp", content=b"a" * 2_000_000, headers=sent).status_code == 413
+    assert live.post("/mcp", content=iter([b"a" * 2_000_000]), headers=sent).status_code == 413

@@ -5,7 +5,7 @@ workout compositions against recorded workout history. No I/O and no ORM
 imports — the caller (validation_service) fetches rows and passes plain data.
 
 The thresholds encode the numeric invariants of the coaching playbook served
-by the MCP (mcp/app/coaching/core.md): weekly volume within ~1.3× the 4-week
+by the MCP (mcp/training_mcp/coaching/core.md): weekly volume within ~1.3× the 4-week
 baseline, a down week every few weeks, long run ≤ ~30% of the week, no
 back-to-back hard days, a taper that actually tapers. Warnings never block —
 the coach (LLM or human) decides; the validator's job is making sure the
@@ -23,6 +23,7 @@ Estimation caveats, by design:
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -76,10 +77,29 @@ def estimate_easy_speed(history: list[HistoryRun]) -> float | None:
     return median(speeds) if speeds else None
 
 
+def _dict(value) -> dict:
+    """The value if it is an object. A composition is free-form JSON to this
+    server, and this check runs after a session is saved: raising here told
+    the coach the save failed, and a retry queued the session twice."""
+    return value if isinstance(value, dict) else {}
+
+
+def _dicts(value) -> list[dict]:
+    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+
+
+def _count(value) -> int:
+    """How often a block is done: 4 or "4", and once for anything else."""
+    try:
+        return max(int(value), 1)
+    except (TypeError, ValueError, OverflowError):
+        return 1
+
+
 def _step_speed(step: dict, fallback: float) -> tuple[float, bool]:
     """Speed to convert a time goal to distance: alert band midpoint, else
     the fallback (marked estimated)."""
-    alert = step.get("alert") or {}
+    alert = _dict(step.get("alert"))
     if alert.get("type") in ("speed", "pace"):
         lo, hi = alert.get("min"), alert.get("max")
         if isinstance(lo, (int, float)) and isinstance(hi, (int, float)) and lo > 0 and hi > 0:
@@ -89,7 +109,7 @@ def _step_speed(step: dict, fallback: float) -> tuple[float, bool]:
 
 def _step_volume(step: dict, easy_speed: float) -> tuple[float, float, bool]:
     """(distance_m, duration_s, estimated) for one composition step."""
-    goal = step.get("goal") or {}
+    goal = _dict(step.get("goal"))
     value = goal.get("value")
     if not isinstance(value, (int, float)) or value <= 0:
         return 0.0, 0.0, True  # open/absent goal — unknown volume
@@ -136,17 +156,17 @@ def session_from_composition(
         if isinstance(workout_data.get(key), dict):
             add_step(workout_data[key])
 
-    for block in workout_data.get("blocks") or []:
-        steps = block.get("steps") or []
-        iterations = block.get("iterations") or 1
-        purposes = {s.get("purpose") for s in steps}
+    for block in _dicts(workout_data.get("blocks")):
+        steps = _dicts(block.get("steps"))
+        iterations = _count(block.get("iterations"))
+        purposes = {s["purpose"] for s in steps if isinstance(s.get("purpose"), str)}
         # "recovery" is the current schema's term; "rest" appears in older rows
         if iterations >= 2 and "work" in purposes and purposes & {"rest", "recovery"}:
             session.hard = True
         for step in steps:
             add_step(step, iterations)
             if step.get("purpose") not in ("rest", "recovery"):
-                alert = step.get("alert") or {}
+                alert = _dict(step.get("alert"))
                 if alert.get("type") in ("speed", "pace"):
                     lo = alert.get("min")
                     if isinstance(lo, (int, float)) and lo > speed * HARD_SPEED_FACTOR:
@@ -162,6 +182,16 @@ def extract_race_date(metadata: dict | None) -> date | None:
     return main.day if main else None
 
 
+def _limit(value) -> float | None:
+    """A guardrail's number: 30, "30" or "30 km"."""
+    if isinstance(value, str):
+        found = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*(?:km)?\s*", value, re.IGNORECASE)
+        value = float(found[1]) if found else None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value if value > 0 else None
+
+
 def extract_guardrails(metadata: dict | None) -> dict:
     """Normalize recognized guardrail keys out of plan.metadata.guardrails."""
     raw = (metadata or {}).get("guardrails")
@@ -173,8 +203,8 @@ def extract_guardrails(metadata: dict | None) -> dict:
         ("max_weekly_km", ("max_weekly_km", "maxWeeklyKm")),
     ):
         for key in keys:
-            value = raw.get(key)
-            if isinstance(value, (int, float)) and value > 0:
+            value = _limit(raw.get(key))
+            if value is not None:
                 out[norm] = value
                 break
     return out

@@ -171,7 +171,8 @@ def test_complete_reports_next_plan_of_same_activity(client_a):
 
 def test_complete_reports_no_next_plan_when_none_active(client_a):
     pid = make_plan(client_a, end=TODAY)
-    make_plan(client_a, name="Old", end=TODAY - timedelta(days=40), status="completed")
+    make_plan(client_a, name="Old", start=TODAY - timedelta(days=80), end=TODAY - timedelta(days=40),
+              status="completed")
     body = client_a.post(f"/api/plans/{pid}/complete", json={}).json()
     assert body["next_plan"] is None
 

@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import and_, bindparam, case, delete, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import undefer
 
 from app.auth import CurrentUser
@@ -23,6 +24,7 @@ from app.routes.schedule import STRENGTH_ACTIVITY, build_calendar
 from app.schemas.sleep import parse_timezone
 from app.schemas.training_load import TrainingLoadRead
 from app.schemas.workout import (
+    FIGURES,
     BestEffort,
     BestEffortDistance,
     BestEffortsRead,
@@ -44,7 +46,7 @@ from app.schemas.workout import (
     WorkoutSummary,
 )
 from app.strength_apps import strength_app
-from app.tenancy import get_owned
+from app.tenancy import get_owned, one_at_a_time
 from app.training_load import (
     DEFAULT_WEEKS,
     MAX_WEEKS,
@@ -56,6 +58,7 @@ from app.training_load import (
     summarize,
     week_start,
 )
+from app.was_skipped import set_status, was_skipped
 from app.workout_summary import downsample_timed, round_floats, strip_samples
 
 router = APIRouter()
@@ -162,14 +165,36 @@ def _for_coach(workout: Workout, consent: ConsentScope, schema):
     daily figure."""
     if consent.allows(BODY):
         return workout
-    read = schema.model_validate(workout)
+    return _without_body(schema.model_validate(workout))
+
+
+def _without_body(read):
+    """Blanks the `body` figures of a workout read. The column is not the only
+    place VO2 max can be: an upload to a server from before the column put
+    what it did not know in `data`, and such a workout still has it there."""
     read.vo2_max = None
+    data = getattr(read, "data", None)
+    if data:
+        read.data = {k: v for k, v in data.items() if k not in ("vo2Max", "vo2_max")}
     return read
 
 
 @router.post("", response_model=WorkoutRead, status_code=status.HTTP_201_CREATED)
 def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
-    existing = db.get(Workout, payload.id)
+    try:
+        return _store_workout(payload, db, user)
+    except IntegrityError:
+        # The phone sends a run two or three times, and two first uploads can
+        # arrive together: neither finds a row, and the second fails on the
+        # id once the first is in. By then it is an ordinary re-upload.
+        db.rollback()
+        return _store_workout(payload, db, user)
+
+
+def _store_workout(payload: WorkoutCreate, db: DbSession, user) -> Workout:
+    # Locked, because what an upload may write depends on what is there: a
+    # link or a pair the athlete sets by hand meanwhile must not be missed.
+    existing = db.get(Workout, payload.id, with_for_update=True)
     if existing and existing.user_id != user.id:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Workout id belongs to another user")
     session_id = _session_id(db, user, payload.plan_workout_id)
@@ -182,9 +207,8 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
         # workout was recorded, so it leaves a zone already known alone.
         if recorded_in is not None:
             existing.time_zone = recorded_in
-        existing.duration = payload.duration
-        existing.total_distance = payload.total_distance
-        existing.total_energy_burned = payload.total_energy_burned
+        for name in FIGURES:
+            setattr(existing, name, payload.measured(name, getattr(existing, name)))
         existing.source = payload.source
         # A link the athlete made or removed by hand outlives a re-upload,
         # which only carries the app's automatic match.
@@ -200,12 +224,6 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
                 # can arrive with a later one, after the first upload put
                 # the run on the default pair.
                 _take_planned_shoe(db, user, existing)
-        existing.effort_score = payload.effort_score
-        existing.estimated_effort_score = payload.estimated_effort_score
-        existing.end_heart_rate = payload.end_heart_rate
-        existing.heart_rate_after_1min = payload.heart_rate_after_1min
-        existing.heart_rate_after_2min = payload.heart_rate_after_2min
-        existing.vo2_max = payload.vo2_max
         # `data` is deferred, so there is no old value here to hold the new
         # one against, and assigning the attribute would write the samples on
         # every upload, changed or not. The phone sends a run twice and a
@@ -269,10 +287,12 @@ def list_workouts(
     start_before: datetime | None = None,
     plan_workout_id: uuid.UUID | None = None,
     shoe_id: uuid.UUID | None = None,
-    limit: int = Query(default=50, le=200),
-    offset: int = 0,
+    limit: int = Query(default=50, ge=0, le=200),
+    offset: int = Query(default=0, ge=0, le=1_000_000),
 ):
-    q = select(Workout).where(Workout.user_id == user.id).order_by(Workout.start_date.desc())
+    # Ties are broken by id: two workouts that started in the same instant
+    # (one run recorded by two apps) must not swap places between pages.
+    q = select(Workout).where(Workout.user_id == user.id).order_by(Workout.start_date.desc(), Workout.id)
 
     if activity_type:
         q = q.where(Workout.activity_type == activity_type)
@@ -676,7 +696,7 @@ def get_workout(
         return _for_coach(workout, consent, WorkoutRead)
     read = WorkoutRead.model_validate(workout)
     if not consent.allows(BODY):
-        read.vo2_max = None
+        _without_body(read)
     read.data = strip_samples(read.data)
     # The ORM float columns carry the same double-precision noise as the blob.
     for name, value in list(read):
@@ -817,15 +837,24 @@ def _reopen_if_unfulfilled(db: DbSession, user, item_id: uuid.UUID) -> None:
     ).first()
     if still_fulfilled is not None:
         return
-    skipped = db.scalars(
+    # The check-in is under the id the watch had the session under, which for
+    # one edited before 0.1.37 is the one inside its composition.
+    ids = {item.id}
+    try:
+        inner = uuid.UUID(str((item.workout_data or {}).get("id")))
+    except ValueError:
+        inner = None
+    if inner is not None and queue_item_for_session_id(db, user.id, inner) is item:
+        ids.add(inner)
+    skipped = was_skipped(item) or db.scalars(
         select(WorkoutFeedback.id).where(
             WorkoutFeedback.user_id == user.id,
-            WorkoutFeedback.workout_id == item_id,
+            WorkoutFeedback.workout_id.in_(ids),
             WorkoutFeedback.action == "skip",
             WorkoutFeedback.dismissed.is_(False),
         )
     ).first()
-    item.status = "skipped" if skipped is not None else "synced"
+    set_status(item, "skipped" if skipped else "synced")
     item.completed_at = None
 
 
@@ -844,8 +873,17 @@ def set_workout_plan_link(workout_id: uuid.UUID, body: WorkoutPlanLinkUpdate, db
     A workout whose pair of shoes nobody has checked takes the pair planned
     on the session it is linked to, as an upload does.
     """
-    workout = get_owned(db, Workout, workout_id, user)
-    item = get_owned(db, WorkoutQueue, body.plan_workout_id, user) if body.plan_workout_id is not None else None
+    # One link at a time: it can change two workouts and two sessions, and two
+    # requests that trade sessions would each hold what the other one needs.
+    one_at_a_time(db, user)
+    # The session first: of two workouts linked to it at once, the second then
+    # finds the first and takes its place, instead of both counting for it.
+    item = (
+        get_owned(db, WorkoutQueue, body.plan_workout_id, user, lock=True)
+        if body.plan_workout_id is not None
+        else None
+    )
+    workout = get_owned(db, Workout, workout_id, user, lock=True)
     previous_id = workout.plan_workout_id
 
     if item is not None:
@@ -860,7 +898,7 @@ def set_workout_plan_link(workout_id: uuid.UUID, body: WorkoutPlanLinkUpdate, db
             other.plan_workout_id = None
             other.plan_link_manual = True
             other.plan_deviation = None
-        item.status = "completed"
+        set_status(item, "completed")
         item.completed_at = workout.end_date
 
     workout.plan_workout_id = item.id if item is not None else None
@@ -897,7 +935,9 @@ def set_workout_plan_deviation(workout_id: uuid.UUID, body: PlanDeviationUpdate,
     409 for a workout that counts for no session: there is nothing for it to
     differ from.
     """
-    workout = get_owned(db, Workout, workout_id, user)
+    # Locked: the phone sends the comparison after every upload and again with
+    # the athlete's answer, and the one without must not lose the other's.
+    workout = get_owned(db, Workout, workout_id, user, lock=True)
     if workout.plan_workout_id is None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Workout counts for no planned session")
 
@@ -935,7 +975,7 @@ def clear_workout_plan_deviation(workout_id: uuid.UUID, db: DbSession, user: Cur
     """Forget the difference noted for a workout, answer included: the phone
     compared again and the workout now matches its session. Nothing to clear
     is not an error."""
-    workout = get_owned(db, Workout, workout_id, user)
+    workout = get_owned(db, Workout, workout_id, user, lock=True)
     workout.plan_deviation = None
     db.commit()
 
@@ -1004,7 +1044,7 @@ def set_workout_shoe(
     correcting the record, not the automatic default. Either way the pair
     counts as checked from here on, including when it is set to the one the
     workout already had."""
-    workout = get_owned(db, Workout, workout_id, user)
+    workout = get_owned(db, Workout, workout_id, user, lock=True)
     if body.shoe_id is not None:
         get_owned(db, Shoe, body.shoe_id, user)  # 404s if the pair isn't the caller's
     workout.shoe_id = body.shoe_id
@@ -1016,6 +1056,12 @@ def set_workout_shoe(
 
 @router.delete("/{workout_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_workout(workout_id: uuid.UUID, db: DbSession, user: CurrentUser):
+    """Remove a workout. The session it counted for is not done any more, so
+    it reopens as it does when the link is taken off."""
     workout = get_owned(db, Workout, workout_id, user)
+    session_id = workout.plan_workout_id
     db.delete(workout)
+    db.flush()
+    if session_id is not None:
+        _reopen_if_unfulfilled(db, user, session_id)
     db.commit()

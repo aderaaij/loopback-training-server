@@ -4,13 +4,15 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.bounds import Composition
+
 
 class ActionCreate(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     workout_id: uuid.UUID = Field(alias="workoutId")
     action: Literal["edit", "delete"]
-    composition: dict | None = None
+    composition: Composition | None = None
 
 
 class ActionRead(BaseModel):
@@ -21,3 +23,10 @@ class ActionRead(BaseModel):
     action: str
     composition: dict | None
     created_at: datetime
+
+
+class ActionCreatedRead(ActionRead):
+    """The answer to a new action: the action, and a warning when nothing is
+    known about the workout it names."""
+
+    warning: str | None = None

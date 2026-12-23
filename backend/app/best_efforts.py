@@ -239,7 +239,7 @@ def run_efforts(
     # Bring the splits in line with the recorded distance. Only when every
     # split has a distance: a sum with holes in it says nothing.
     recorded = _number(total_distance)
-    if recorded is not None and all(m is not None for m in metres):
+    if recorded is not None and all(m is not None for m in metres) and math.isfinite(sum(metres)):
         factor = min(recorded / sum(metres), _MAX_STRETCH)
         metres = [m * factor for m in metres]
 

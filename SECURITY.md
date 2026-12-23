@@ -49,10 +49,10 @@ code for the phone app works once and for five minutes.
 **An AI assistant you connect.** An assistant gets a *coach* token, whether it signed
 in or you pasted one. A coach token is refused everywhere except the requests the
 coach's tools make: it cannot create or revoke tokens, change what you share, approve
-another assistant or upload data as if it were your phone. Within that, it can do what
-the coach does, which includes rewriting a plan and deleting a workout. What it can
-*read* follows what you share in the app (Training always; Recovery, Body, Daily
-activity and Nutrition each a switch).
+another assistant, download your data as a file or upload data as if it were your
+phone. Within that, it can do what the coach does, which includes rewriting a plan and
+deleting a workout. What it can *read* follows what you share in the app (Training
+always; Recovery, Body, Daily activity and Nutrition each a switch).
 
 ## What your data leaves the server for
 
@@ -60,11 +60,15 @@ The server itself makes no outgoing connections. It talks to its own database, a
 the coach inside it talks to the server's own API. There is no telemetry, no update
 check and no licence check.
 
-Data leaves in three ways, each of your choosing:
+Data leaves in four ways, each of your choosing:
 
 - **To your AI assistant.** Whatever the coach reads to answer you goes to the company
   that runs the assistant, under your account with them. That is the point of
   connecting one, and it is the largest flow of data out of the server.
+- **As a file you download.** **Settings → Your data** gives an athlete everything
+  stored for them as a zip. It is not encrypted, and the GPS routes in it show where
+  you live. It holds no password, token or anything of another athlete. Anyone with a
+  full token of yours can ask for it, as they can read the same data piece by piece.
 - **To the map tile provider, from your browser.** A workout's route is drawn on map
   tiles that your browser fetches, by default from CARTO. CARTO sees your browser's
   address and which tiles it asked for, which shows roughly where the route is. Set
@@ -92,8 +96,8 @@ Data leaves in three ways, each of your choosing:
   reach what its host can reach. [`deploy/demo/docker-compose.public.yml`](deploy/demo/docker-compose.public.yml)
   shows a stricter setup (an ordinary user, a read-only filesystem, a network with no
   way out) that a server with one fixed way in can copy.
-- **An account marked read-only** is refused every change, and can still read
-  everything it holds.
+- **An account marked read-only** is refused every change and the download of its
+  data as a file, and can still read everything it holds.
 
 ## How this was checked
 

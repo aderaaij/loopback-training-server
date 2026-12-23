@@ -19,8 +19,9 @@ from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
 from app import oauth
+from app.account_lock import hold_session
 from app.auth import CurrentUser
-from app.database import DbSession
+from app.database import DbSession, UnqueuedDbSession
 from app.mcp_mount import MCP_ENABLED
 from app.rate_limit import limiter
 
@@ -53,16 +54,18 @@ def authorization_server(request: Request) -> JSONResponse:
 
 
 # Both of these make the server fetch the client's metadata document, and
-# authorize also writes a row, for anyone who asks.
+# authorize also writes a row, for anyone who asks. That fetch takes as long
+# as the other side likes, up to its timeout, so neither takes one of the turns
+# the athlete's own requests wait for (app/database.py).
 @public.api_route(oauth.AUTHORIZE_PATH, methods=["GET", "POST"])
 @limiter.limit("30/minute")
-async def authorize(request: Request, db: DbSession) -> Response:
+async def authorize(request: Request, db: UnqueuedDbSession) -> Response:
     return await AuthorizationHandler(oauth.CoachOAuthProvider(db, request)).handle(request)
 
 
 @public.post(oauth.TOKEN_PATH)
 @limiter.limit("30/minute")
-async def token(request: Request, db: DbSession) -> Response:
+async def token(request: Request, db: UnqueuedDbSession) -> Response:
     provider = oauth.CoachOAuthProvider(db, request)
     return await TokenHandler(provider, ClientAuthenticator(provider)).handle(request)
 
@@ -100,7 +103,7 @@ def consent_request(request_id: uuid.UUID, db: DbSession) -> ConsentRequest:
 
 
 @api.post("/requests/{request_id}/approve", response_model=Redirect)
-def approve(request_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Redirect:
+def approve(request_id: uuid.UUID, request: Request, user: CurrentUser, db: DbSession) -> Redirect:
     if user.role == "admin":
         # An admin has no training data; the token would be one to the
         # account-management API and nothing a coach can use.
@@ -108,6 +111,7 @@ def approve(request_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Redirect
             status_code=status.HTTP_403_FORBIDDEN,
             detail="An admin account has no training data to share. Sign in as the athlete instead.",
         )
+    hold_session(db, request, user)
     target = oauth.approve(db, request_id, user)
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_GONE)

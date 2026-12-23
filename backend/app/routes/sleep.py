@@ -6,8 +6,10 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app import local_day, sleep_timing
 from app.auth import CurrentUser
+from app.daily_writes import one_at_a_time
 from app.data_consent import RECOVERY, CurrentConsent
 from app.database import DbSession
+from app.local_day import has_room
 from app.models.sleep_sample import SleepSample
 from app.schemas.sleep import (
     SleepRederiveRequest,
@@ -30,6 +32,7 @@ MAX_NIGHTS = 371  # a year, and the week it started in
 @router.post("/samples", response_model=SleepSamplesBulkResponse)
 def upload_samples(payload: SleepSamplesBulkCreate, db: DbSession, user: CurrentUser):
     tz = parse_timezone(payload.timezone)
+    one_at_a_time(db, user.id)
 
     rows = [
         {
@@ -80,6 +83,8 @@ def list_samples(
     win_start = datetime.combine(start_date, time.min, tzinfo=dt_timezone.utc)
     q = select(SleepSample).where(SleepSample.user_id == user.id, SleepSample.end_at > win_start)
     if end_date:
+        if not has_room(end_date):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="end_date is out of range")
         win_end = datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=dt_timezone.utc)
         q = q.where(SleepSample.start_at < win_end)
     return db.scalars(q.order_by(SleepSample.start_at, SleepSample.source)).all()
@@ -155,6 +160,7 @@ def rederive(payload: SleepRederiveRequest, db: DbSession, user: CurrentUser):
     """Recompute daily rollups from stored samples — lets merge-logic changes
     be applied to history without any client involvement."""
     tz = parse_timezone(payload.timezone)
+    one_at_a_time(db, user.id)
     days = {
         payload.start_date + timedelta(days=i)
         for i in range((payload.end_date - payload.start_date).days + 1)
