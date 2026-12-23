@@ -12,6 +12,7 @@ from app.auth import CurrentUser
 from app.best_efforts import DISTANCES, RunEfforts, RunEffortsMemo, run_efforts
 from app.data_consent import BODY, ConsentScope, CurrentConsent
 from app.database import DbSession
+from app.elevation import with_split_climbs
 from app import local_day
 from app.local_day import athlete_zone, period_start, workout_day
 from app.models.feedback import WorkoutFeedback
@@ -707,8 +708,13 @@ def get_workout(
 
 @router.get("/{workout_id}/splits")
 def get_workout_splits(workout_id: uuid.UUID, db: DbSession, user: CurrentUser):
-    workout = get_owned(db, Workout, workout_id, user, options=_WITH_SAMPLES)
-    return round_floats(workout.data.get("splits", workout.data.get("events", [])))
+    """The workout's splits, or its events when it has none. The climb in each
+    split is worked out from the route, not the sum the phone sent
+    (app/elevation.py); `data.splits` of the full workout has that one."""
+    data = get_owned(db, Workout, workout_id, user, options=_WITH_SAMPLES).data
+    if "splits" in data:
+        return round_floats(with_split_climbs(data["splits"], data.get("route")))
+    return round_floats(data.get("events", []))
 
 
 @router.get("/{workout_id}/heartrate")

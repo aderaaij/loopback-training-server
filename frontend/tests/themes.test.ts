@@ -85,6 +85,10 @@ for (const { theme, mode, color } of cases) {
       for (const name of marks) atLeast(contrast(color(name), color(card)), 3, `${name} on ${card}`)
       atLeast(contrast(color('sleep-deep'), color(card)), 2, `sleep-deep on ${card}`)
     }
+    // Sleep of which no stage is known is drawn in the grey of the small text.
+    for (const stage of ['sleep-deep', 'sleep-core', 'sleep-rem']) {
+      atLeast(distance(color('muted'), color(stage)), 0.07, `muted and ${stage}`)
+    }
     atLeast(contrast(color('track'), color('card')), 1.12, 'an empty track')
     // Any two activities can end up next to each other in a week's bar; the
     // macros are always stacked in the same order.

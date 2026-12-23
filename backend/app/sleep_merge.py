@@ -11,10 +11,12 @@ Semantics:
   time slice to exactly one winner: specific stages (rem/core/deep/awake)
   beat `unspecified`; ties break deterministically by source then start.
 - `in_bed` is bed occupancy, not sleep — it never competes and never counts.
-- `unspecified`-won time folds into `core` in the rollup, matching what the
-  app historically reported for unstaged sleep, so the stored/wire shape of
-  sleep_stages is unchanged. The raw samples retain the distinction.
-- duration = rem + core + deep. Awake is reported but never counted.
+- `unspecified`-won time is sleep of which no stage is known, and keeps that
+  name in sleep_stages. Up to 0.1.57 it was added to `core`, so a night from a
+  source without stages read as all core, with no deep or REM. Nights stored
+  then stay that way until their samples are sent again or rederived.
+- duration = rem + core + deep + unspecified. Awake is reported but never
+  counted.
 """
 
 from dataclasses import dataclass
@@ -107,12 +109,10 @@ def derive_night(samples: list[Sample], day: date, tz: tzinfo) -> tuple[float, d
     """(sleep_duration, sleep_stages) for one night, or None if no sleep time."""
     totals = merge_window(samples, *night_window(day, tz))
     stages: dict[str, float] = {}
-    for stage in ("awake", "rem", "core", "deep"):
+    for stage in ("awake", "rem", "core", "deep", "unspecified"):
         if totals.get(stage, 0.0) > 0:
             stages[stage] = totals[stage]
-    if totals.get("unspecified", 0.0) > 0:
-        stages["core"] = stages.get("core", 0.0) + totals["unspecified"]
-    duration = sum(stages.get(k, 0.0) for k in ("rem", "core", "deep"))
+    duration = sum(stages.get(k, 0.0) for k in ("rem", "core", "deep", "unspecified"))
     if duration <= 0:
         return None
     return duration, stages

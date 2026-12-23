@@ -180,6 +180,7 @@ export const nl: Catalog = {
     Core: 'Kern',
     REM: 'REM', // the same in Dutch
     'No stage breakdown recorded.': 'Geen slaapfases vastgelegd.',
+    'Stage unknown': 'Fase onbekend',
     'Nothing recorded.': 'Niets vastgelegd.',
     'Body fat': 'Vetpercentage',
     'Lean mass': 'Vetvrije massa',
@@ -897,6 +898,7 @@ export const nl: Catalog = {
     'Loading workout…': 'Training laden…',
     'Avg pace': 'Gem. tempo',
     'Avg HR': 'Gem. HS',
+    'Elevation gain': 'Hoogtemeters',
     Energy: 'Energie',
     'No heart-rate samples recorded for this session.': 'Voor deze sessie is geen hartslag opgenomen.',
     Route: 'Route',
@@ -1237,6 +1239,7 @@ export const nl: Catalog = {
     },
     // screens/Health.tsx
     '{n} night recorded': { one: '{n} nacht vastgelegd', other: '{n} nachten vastgelegd' },
+    'Stages from {n} night': { one: 'Slaapfases van {n} nacht', other: 'Slaapfases van {n} nachten' },
     // components/SleepTimesChart.tsx
     'Usually asleep at {asleep} (± {asleepSpread} min) and awake at {awake} (± {awakeSpread} min), over {n} night.':
       {

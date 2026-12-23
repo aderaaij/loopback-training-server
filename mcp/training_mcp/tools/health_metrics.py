@@ -7,6 +7,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from training_mcp.annotations import reads
+from training_mcp.cut_lists import cut
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
 
@@ -29,6 +30,12 @@ async def get_health_metrics(
     steps and energy are all possible. Read the fields that are present rather
     than assuming a fixed set; a field that isn't there is not a zero, and not
     something to ask the athlete to start recording.
+
+    `sleep_stages` is in seconds. `unspecified` is sleep of which no stage was
+    recorded, as from a phone or an app that does not measure them: it counts
+    in `sleep_duration` and says nothing about deep or REM, so a night with only
+    that is not a night without deep sleep. An older night with `core` and
+    neither `deep` nor `rem` may be the same thing under another name.
 
     `wrist_temperature` is the Apple Watch's sleeping wrist temperature in °C,
     filed on the day the athlete woke up. The absolute figure means little and
@@ -54,9 +61,11 @@ async def get_health_metrics(
     Args:
         start_date: Start date (YYYY-MM-DD)
         end_date: End date (YYYY-MM-DD), defaults to today
-        limit: Max days returned, newest first (default 120). A longer period
-            is cut off at its older end: ask for the part you need, or raise
-            the limit when it takes every day of a year.
+        limit: Max days returned, newest first (default 120, max 1000). A longer
+            period is cut off at its older end, and the answer is then an
+            object instead of a list: `truncated` says so, `items` is the list.
+            Ask for the part you need, or raise the limit when it takes every
+            day of a year.
     """
     try:
         rows = await client.get_health_metrics(
@@ -67,10 +76,21 @@ async def get_health_metrics(
             return rows
         # When the row was stored says nothing about the athlete, and on a
         # long period it is a fifth of the answer.
-        return [
+        days = [
             {key: value for key, value in row.items() if key not in ("created_at", "updated_at")}
-            for row in rows[:limit]
+            for row in rows[: limit + 1]
         ]
+        # The API sends the whole period, so whether there is more is known
+        # here at any limit.
+        if len(days) <= limit:
+            return days
+        return cut(
+            days,
+            limit,
+            1000,
+            "newest days of the period",
+            "For older ones, set end_date to the day before the last one here.",
+        )
     except Exception as e:
         logger.error(f"Failed to get health metrics: {e}")
         return {"error": str(e)}

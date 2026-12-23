@@ -490,6 +490,7 @@ export const esES: Catalog = {
     'Loading workout…': 'Cargando el entrenamiento…',
     'Avg pace': 'Ritmo medio',
     'Avg HR': 'FC media',
+    'Elevation gain': 'Desnivel positivo',
     Energy: 'Energía',
     'No heart-rate samples recorded for this session.': 'No se registró la frecuencia cardiaca en esta sesión.',
     Route: 'Ruta',
@@ -626,6 +627,7 @@ export const esES: Catalog = {
     Core: 'Básico',
     REM: 'REM', // the same in Spanish
     'No stage breakdown recorded.': 'No se registraron las fases del sueño.',
+    'Stage unknown': 'Fase desconocida',
     'Nothing recorded.': 'No se registró nada.',
     'Body fat': 'Grasa corporal',
     'Lean mass': 'Masa magra',
@@ -1228,6 +1230,7 @@ export const esES: Catalog = {
     },
     // screens/Health.tsx
     '{n} night recorded': { one: '{n} noche registrada', other: '{n} noches registradas' },
+    'Stages from {n} night': { one: 'Fases de {n} noche', other: 'Fases de {n} noches' },
     // components/SleepTimesChart.tsx
     'Usually asleep at {asleep} (± {asleepSpread} min) and awake at {awake} (± {awakeSpread} min), over {n} night.':
       {

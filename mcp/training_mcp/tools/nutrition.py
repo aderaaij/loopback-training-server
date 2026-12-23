@@ -7,6 +7,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from training_mcp.annotations import reads
+from training_mcp.cut_lists import up_to
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
 
@@ -49,13 +50,19 @@ async def get_nutrition(
     Args:
         start_date: Start date (YYYY-MM-DD)
         end_date: End date (YYYY-MM-DD), defaults to today
-        limit: Max days returned, newest first (default 60)
+        limit: Max days returned, newest first (default 60, max 1000). When it
+            cuts the list short the answer is an object instead: `truncated`
+            says what is missing and how to get it, `items` is the list.
     """
     try:
-        return await client.get_nutrition(
-            start_date=start_date,
-            end_date=end_date,
-            limit=limit,
+        if limit is None:
+            return await client.get_nutrition(start_date=start_date, end_date=end_date)
+        return await up_to(
+            limit,
+            1000,
+            lambda n: client.get_nutrition(start_date=start_date, end_date=end_date, limit=n),
+            "newest logged days of the period",
+            "For older ones, set end_date to the day before the last one here.",
         )
     except Exception as e:
         logger.error(f"Failed to get nutrition: {e}")

@@ -7,6 +7,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from training_mcp.annotations import reads, replaces
+from training_mcp.cut_lists import up_to
 from training_mcp.schemas import SummaryPeriod
 from training_mcp.services.api_client import client
 from training_mcp.tools.pace import METERS_PER_MILE, clock
@@ -37,7 +38,9 @@ async def get_recent_runs(
                        "flexibility", "yoga", ... An empty list can mean the name
                        is not the one the workouts carry: leave it out to see
                        all types with their names.
-        limit: Maximum number of workouts to return (default 10, max 200).
+        limit: Maximum number of workouts to return, newest first (default 10,
+               max 200). For a period, set it to more than the workouts you
+               expect in it, all activities counted: 10 is often under two weeks.
         start_after: Only return workouts starting after this datetime (ISO 8601).
                      Example: "2026-03-01T00:00:00"
         start_before: Only return workouts starting before this datetime (ISO 8601).
@@ -52,6 +55,9 @@ async def get_recent_runs(
         shoe_id, shoe_confirmed, effort_score, estimated_effort_score,
         end_heart_rate, heart_rate_after_1min, heart_rate_after_2min, vo2_max,
         plan_deviation, has_analysis, created_at.
+
+        When `limit` cut the list short the answer is an object instead:
+        `truncated` says what is missing and how to get it, `items` is the list.
 
         - has_analysis: true when an analysis of this workout has been saved
           on it (save_workout_analysis). The text is not in this list: read
@@ -147,12 +153,18 @@ async def get_recent_runs(
           them to start tracking it.
     """
     try:
-        return await client.list_workouts(
-            activity_type=activity_type,
-            start_after=start_after,
-            start_before=start_before,
-            limit=limit,
-            shoe_id=shoe_id,
+        return await up_to(
+            limit,
+            200,
+            lambda n: client.list_workouts(
+                activity_type=activity_type,
+                start_after=start_after,
+                start_before=start_before,
+                limit=n,
+                shoe_id=shoe_id,
+            ),
+            "newest workouts that match",
+            "For older ones, set start_before to the start_date of the last one here, which then comes first.",
         )
     except Exception as e:
         logger.exception(f"Error in get_recent_runs: {e}")
@@ -176,6 +188,15 @@ async def get_workout_detail(workout_id: str) -> dict | list:
         count plus avg/min/max, and elevation gain/loss for the route. Use
         get_workout_heartrate for the heart rate series and
         get_workout_splits for splits.
+
+        Climbing comes as two figures that can differ a lot.
+        data.watchElevationGainM (metres) is the watch's own for the whole
+        workout, there only when the watch saved one: quote it when it is
+        there. samplesSummary.route's elevationGainM and the splits' climb
+        are worked out from the route's altitudes without the moves under
+        2 m, so on rolling ground they can be far too low. Call them
+        approximate, and do not explain the difference to the athlete as
+        something that happened on the run.
 
         The running series are what the watch measures on a run besides
         heart rate: power (watts), speed (m/s), strideLength (metres),
@@ -407,6 +428,13 @@ async def get_workout_splits(workout_id: str) -> dict | list:
         paused time left out), pace (s/km), startDate, endDate, and where
         recorded averageHeartRate (bpm), averageCadence (steps/min),
         averagePower (W), elevationGain and elevationLoss (m).
+
+        elevationGain and elevationLoss are estimates from the route's
+        altitudes, with moves under 2 m left out as noise. They show where a
+        real hill was, not every undulation, so 0 means no hill was found and
+        not that the kilometre was flat; missing means the altitude is not
+        known. For the climb of the whole run use the watch's own figure in
+        get_workout_detail when it has one, not the sum of these.
 
         Splits are cut from the GPS route, always by kilometre whatever units
         the athlete uses. A workout without a route (treadmill, strength) has
@@ -702,14 +730,24 @@ async def get_training_summary(
         `period` is the first day of the week (Monday), month or year, and
         a workout counts in the period its local_date falls in (see
         get_recent_runs), so the weeks are the athlete's own.
+
+        When `limit` cut the list short the answer is an object instead:
+        `truncated` says what is missing and how to get it, `items` is the list.
     """
     try:
-        return await client.get_workout_summary(
-            activity_type=activity_type,
-            period=period,
-            start_after=start_after,
-            start_before=start_before,
-            limit=limit,
+        return await up_to(
+            limit,
+            500,
+            lambda n: client.get_workout_summary(
+                activity_type=activity_type,
+                period=period,
+                start_after=start_after,
+                start_before=start_before,
+                limit=n,
+            ),
+            "newest rows",
+            "The last period here can lack some of its activities. For older periods, set "
+            "start_before to the day after that last period ends: it then comes first, complete.",
         )
     except Exception as e:
         logger.exception(f"Error in get_training_summary: {e}")

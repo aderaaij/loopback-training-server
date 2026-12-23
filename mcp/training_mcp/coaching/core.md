@@ -7,7 +7,8 @@ as convention, not law, if the athlete asks why.
 
 ## 1. Before you plan: establish ground truth
 
-- **Data before questions.** Pull `get_recent_runs` (8+ weeks),
+- **Data before questions.** Pull `get_recent_runs` (8+ weeks: give it
+  `start_after` and a `limit` that fits them, since its default is 10),
   `get_training_summary` (weekly volume trend), `get_training_load` (how hard
   the weeks were, all activities counted), `get_health_metrics` (resting
   HR, HRV, sleep; skip it when it is not among your tools), and

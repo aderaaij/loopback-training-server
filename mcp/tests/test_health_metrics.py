@@ -35,6 +35,14 @@ def backend(monkeypatch):
     monkeypatch.setattr(middleware_module, "shared_domains", _everything)
 
 
+async def test_the_coach_is_told_what_sleep_without_stages_is():
+    async with Client(mcp) as session:
+        tools = {tool.name: tool for tool in await session.list_tools()}
+    text = " ".join(tools["get_health_metrics"].description.split())
+    assert "`unspecified` is sleep of which no stage was recorded" in text
+    assert "a night with only that is not a night without deep sleep" in text
+
+
 async def _call(**args):
     async with Client(mcp) as session:
         result = await session.call_tool("get_health_metrics", args)
@@ -43,10 +51,10 @@ async def _call(**args):
 
 async def test_a_row_keeps_everything_about_the_athlete():
     # An empty value stays: null is "not tracked", an absent key "not shared".
-    assert (await _call(start_date="2026-01-01"))[0] == {"date": "day 0", "resting_heart_rate": 50, "weight": None}
+    assert (await _call(start_date="2026-01-01", limit=400))[0] == {"date": "day 0", "resting_heart_rate": 50, "weight": None}
 
 
 async def test_a_long_period_is_bounded_and_can_be_asked_for_in_full():
-    rows = await _call(start_date="2026-01-01")
+    rows = (await _call(start_date="2026-01-01"))["items"]
     assert (len(rows), rows[0]["date"]) == (120, "day 0")
     assert len(await _call(start_date="2026-01-01", limit=400)) == 400
