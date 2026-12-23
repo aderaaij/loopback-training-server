@@ -77,6 +77,18 @@ def baseline_window(start: date) -> tuple[date, date]:
     return start - timedelta(days=BASELINE_DAYS), start - timedelta(days=1)
 
 
+def usual_until(start: date, earlier: Iterable[tuple[date, date]]) -> date:
+    """The day the "usual" weeks end before, for a setback that is a relapse:
+    its own start, or that of the setback it is a return of when those weeks
+    would hold days of it. `earlier` has the first and last day of the ones
+    before it, newest first."""
+    for first, last in earlier:
+        if last < baseline_window(start)[0]:
+            break
+        start = min(start, first)
+    return start
+
+
 def usual_and_spread(values: list[float]) -> tuple[float, float] | None:
     """The median of the weeks before and how far their days lie apart (the
     standard deviation), or None when there are too few readings for a usual.
@@ -90,9 +102,9 @@ def _fmt(value: float, metric: _Metric) -> str:
     return f"{value:.{metric.decimals}f}"
 
 
-def _assess_metric(metric: _Metric, rows: list[_Row], start: date, today: date) -> RecoveryMetricOut | None:
+def _assess_metric(metric: _Metric, rows: list[_Row], start: date, today: date, usual_before: date) -> RecoveryMetricOut | None:
     """One metric against its own baseline; None when it has no baseline."""
-    first, last = baseline_window(start)
+    first, last = baseline_window(usual_before)
     readings = [(r.date, getattr(r, metric.field)) for r in rows if getattr(r, metric.field) is not None]
     before = [v for d, v in readings if first <= d <= last]
     baseline = usual_and_spread(before)
@@ -157,11 +169,13 @@ def assess_recovery(
     checkins: Iterable[_Checkin],
     metric_rows: Iterable[_Row],
     today: date,
+    usual_before: date | None = None,
 ) -> RecoveryOut:
     """The recovery read for one open setback.
 
     `metric_rows` are the athlete's daily-metrics rows from the start of the
-    baseline window on; rows outside the windows used are ignored.
+    baseline window on; rows outside the windows used are ignored. The usual
+    is of the weeks before `usual_before` (`usual_until`), default the start.
     """
     by_field = {m.field: m for m in METRICS}
     rows = list(metric_rows)
@@ -169,7 +183,7 @@ def assess_recovery(
 
     assessed: list[RecoveryMetricOut] = []
     if kind == "illness":
-        assessed = [a for m in METRICS if (a := _assess_metric(m, rows, start, today)) is not None]
+        assessed = [a for m in METRICS if (a := _assess_metric(m, rows, start, today, usual_before or start)) is not None]
     comparable = [a for a in assessed if a.state in ("normal", "off")]
     off = [a for a in comparable if a.state == "off"]
     normal = [a for a in comparable if a.state == "normal"]

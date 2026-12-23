@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
 
-from app import session_dates
+from app import session_as_run, session_dates
 from app.auth import CurrentUser
 from app.database import DbSession
 from app.local_day import athlete_zone
@@ -228,6 +228,8 @@ def update_queue_item(item_id: uuid.UUID, payload: QueueItemUpdate, db: DbSessio
     if payload.description is not None:
         item.description = payload.description
     if payload.workout_data is not None:
+        # A run there is already was of the session as it still is.
+        session_as_run.keep(db, item)
         # Not on the watch by this alone: see step_results.py.
         set_composition(
             item,
@@ -270,6 +272,7 @@ def update_queue_status(item_id: uuid.UUID, payload: QueueStatusUpdate, db: DbSe
 @router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_queue_item(item_id: uuid.UUID, db: DbSession, user: CurrentUser):
     item = get_owned(db, WorkoutQueue, item_id, user)
+    session_as_run.keep(db, item)
     db.delete(item)
     db.commit()
 
@@ -359,6 +362,7 @@ def _confirm_on_watch(db, user, item_id: uuid.UUID) -> None:
             item.workout_data = with_delivery_noted(item.workout_data, until=now + WATCH_LAG)
         item.status = "synced"
         item.fetched_at = item.fetched_at or now
+        session_as_run.keep(db, item)
     db.commit()
 
 

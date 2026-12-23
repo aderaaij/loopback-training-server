@@ -227,12 +227,50 @@ def test_the_window_holds_whole_nights(client_a, slept):
     assert (row["date"], row["asleep_seconds"]) == ("2026-12-08", 27000)
 
 
-def test_a_night_abroad_shows_home_time(client_a, slept):
-    """The limit the module states: samples carry no zone. Named another
-    zone, the same nights read in that one."""
+def test_a_night_is_read_where_it_was_slept(client_a, slept):
+    """The nights just before the upload are known to be of Lisbon; the older
+    ones are not, and follow the zone the request names."""
     body = client_a.get(PATH, params={"timezone": "Asia/Tokyo"}).json()
     assert body["timezone_is_athletes"] is False
-    assert body["nights"][0]["fell_asleep"] == "2026-12-10T08:10:00+09:00"
+    first, last = body["nights"][0], body["nights"][-1]
+    assert (first["time_zone"], first["fell_asleep"]) == ("Europe/Lisbon", "2026-12-09T23:10:00Z")
+    assert (last["time_zone"], last["fell_asleep"][10:]) == ("Asia/Tokyo", "T08:10:00+09:00")
+
+
+def test_a_night_on_a_trip(client_a, monkeypatch):
+    """Woken at 07:00 in Tokyo, when it is still the evening before in Lisbon."""
+    tokyo = ZoneInfo("Asia/Tokyo")
+    asleep, awake = datetime(2026, 12, 9, 23, tzinfo=tokyo), datetime(2026, 12, 10, 7, tzinfo=tokyo)
+    monkeypatch.setattr(local_day, "now", lambda: awake + timedelta(hours=1))
+    client_a.put("/api/me/timezone", json={"timezone": "Europe/Lisbon"})
+    sent = {"start": asleep.isoformat(), "end": awake.isoformat(), "stage": "core", "source": WATCH}
+    assert client_a.post(UPLOAD, json={"timezone": "Asia/Tokyo", "samples": [sent]}).status_code == 200
+
+    body = client_a.get(PATH).json()
+    (row,) = body["nights"]
+    assert (row["date"], row["time_zone"]) == ("2026-12-10", "Asia/Tokyo")
+    assert (row["fell_asleep"], row["woke_up"]) == ("2026-12-09T23:00:00+09:00", "2026-12-10T07:00:00+09:00")
+    assert (body["timezone"], body["end_date"]) == ("Europe/Lisbon", "2026-12-10")
+
+    # Sent again from home, it is still the night in Tokyo.
+    r = client_a.post(UPLOAD, json={"timezone": "Europe/Lisbon", "samples": [sent]})
+    assert r.json()["stored"] == 0
+    assert client_a.get(PATH).json()["nights"][0]["time_zone"] == "Asia/Tokyo"
+    # And deleted by what it is, not by where.
+    r = client_a.post(UPLOAD, json={"timezone": "Europe/Lisbon", "samples": [], "deleted": [sent]})
+    assert r.json()["deleted"] == 1
+
+
+def test_a_history_sent_on_a_trip_is_not_taken_for_nights_there(client_a, monkeypatch):
+    monkeypatch.setattr(local_day, "now", lambda: at(D, 13, 0) + timedelta(days=30))
+    client_a.put("/api/me/timezone", json={"timezone": "Europe/Lisbon"})
+    samples = [
+        {"start": s.start.isoformat(), "end": s.end.isoformat(), "stage": s.stage, "source": s.source}
+        for s in night(D)
+    ]
+    client_a.post(UPLOAD, json={"timezone": "Asia/Tokyo", "samples": samples})
+    body = client_a.get(PATH, params={"start_date": D.isoformat()}).json()
+    assert [n["time_zone"] for n in body["nights"]] == ["Europe/Lisbon"]
 
 
 def test_without_a_zone_it_says_so(client_a, slept):

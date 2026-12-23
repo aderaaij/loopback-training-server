@@ -657,8 +657,8 @@ export const ptPT: Catalog = {
     'Awake': 'Acordado',
     'Awakenings': 'Despertares',
     'Not enough nights yet for your usual times.': 'Ainda não há noites suficientes para as tuas horas habituais.',
-    'All times are in your home time zone ({zone}), also for nights on a trip.':
-      'Todas as horas estão no teu fuso horário ({zone}), também nas noites em viagem.',
+    'Each night is in the time of where you slept, or of your home time zone ({zone}) when that is not known.':
+      'Cada noite aparece na hora do sítio onde dormiste, ou no teu fuso horário ({zone}) quando não se sabe.',
     'All times are in this browser’s time zone ({zone}). Set your own in Settings, under Calendar.':
       'Todas as horas estão no fuso horário deste navegador ({zone}). Escolhe o teu em Definições, em Calendário.',
 

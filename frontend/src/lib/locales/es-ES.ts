@@ -653,8 +653,8 @@ export const esES: Catalog = {
     'Awake': 'Despierto',
     'Awakenings': 'Despertares',
     'Not enough nights yet for your usual times.': 'Aún no hay suficientes noches para tus horas habituales.',
-    'All times are in your home time zone ({zone}), also for nights on a trip.':
-      'Todas las horas están en tu zona horaria ({zone}), también las de las noches de viaje.',
+    'Each night is in the time of where you slept, or of your home time zone ({zone}) when that is not known.':
+      'Cada noche aparece en la hora del lugar donde dormiste, o en tu zona horaria ({zone}) si no se sabe.',
     'All times are in this browser’s time zone ({zone}). Set your own in Settings, under Calendar.':
       'Todas las horas están en la zona horaria de este navegador ({zone}). Elige la tuya en Ajustes, en Calendario.',
 

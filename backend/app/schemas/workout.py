@@ -409,6 +409,10 @@ class WorkoutContextRead(BaseModel):
     # points at may not be the one it was recorded against, or the same kind.
     plan_link_manual: bool = False
     queue_item: WorkoutContextQueueItem | None
+    # The session as it stood when this was run: `title` and `composition`.
+    # Null when queue_item still asks for the same steps, or when it is not
+    # certain what was run (app/session_as_run.py).
+    session_as_run: dict | None = None
     plan: WorkoutContextPlan | None
     feedback: WorkoutContextFeedback | None
     # How the workout differed from this session, and the athlete's reason.

@@ -81,6 +81,8 @@ class SleepSampleRead(BaseModel):
     end_at: datetime
     stage: str
     source: str
+    # Where it was slept, when known.
+    time_zone: str | None
 
 
 class SleepRederiveRequest(BaseModel):

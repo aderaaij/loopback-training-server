@@ -115,7 +115,7 @@ function SleepTimes({ data, weekly }: { data: SleepNights; weekly: boolean }) {
       <p className="usual-note sleep-note">
         {usualText(data.typical)}{' '}
         {data.timezone_is_athletes
-          ? t('All times are in your home time zone ({zone}), also for nights on a trip.', { zone: data.timezone })
+          ? t('Each night is in the time of where you slept, or of your home time zone ({zone}) when that is not known.', { zone: data.timezone })
           : t('All times are in this browser’s time zone ({zone}). Set your own in Settings, under Calendar.', { zone: data.timezone })}
       </p>
     </div>

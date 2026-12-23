@@ -11,7 +11,7 @@ import uuid
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser
@@ -29,7 +29,7 @@ from app.schemas.setback import (
     SetbackOut,
     SetbackUpdate,
 )
-from app.setback_recovery import assess_recovery, baseline_window
+from app.setback_recovery import BASELINE_DAYS, assess_recovery, baseline_window, usual_until
 from app.tenancy import get_owned
 
 
@@ -57,15 +57,46 @@ def _out(db: Session, user, setback: Setback, today: date | None = None) -> Setb
     today = today or today_for(user)
     recovery = None
     if setback.end_date is None:
-        first, _ = baseline_window(setback.start_date)
+        usual_before = usual_until(setback.start_date, _earlier(db, setback))
+        first, _ = baseline_window(usual_before)
         rows = db.scalars(
             select(DailyHealthMetrics).where(
                 DailyHealthMetrics.user_id == user.id,
                 DailyHealthMetrics.date >= first,
             )
         ).all() if setback.kind == "illness" else []
-        recovery = assess_recovery(setback.kind, setback.start_date, setback.checkins, rows, today)
+        recovery = assess_recovery(setback.kind, setback.start_date, setback.checkins, rows, today, usual_before)
     return SetbackOut.of(setback, today, recovery)
+
+
+def _earlier(db: Session, setback: Setback) -> list[tuple[date, date]]:
+    """First and last day of what this is a relapse of, and of what that was
+    a relapse of, newest first."""
+    out, seen = [], {setback.id}
+    while setback.relapse_of is not None and setback.relapse_of not in seen:
+        seen.add(setback.relapse_of)
+        setback = db.get(Setback, setback.relapse_of)
+        if setback is None or setback.end_date is None:
+            break
+        out.append((setback.start_date, setback.end_date))
+    return out
+
+
+def _check_relapse(db: Session, user, setback: Setback) -> None:
+    """Whether `relapse_of` can be what this is a return of: another one of
+    the athlete's, of the same kind, that was over by the time this began."""
+    earlier = _own(db, setback.relapse_of, user)
+    if (
+        earlier.id == setback.id
+        or earlier.kind != setback.kind
+        or earlier.end_date is None
+        or earlier.start_date >= setback.start_date
+        or earlier.end_date > setback.start_date
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="relapseOf must be an earlier setback of the same kind that had ended when this one started",
+        )
 
 
 def _same_open_setback(db: Session, user, kind: str, body_part: str | None, skip: uuid.UUID | None = None):
@@ -141,6 +172,9 @@ def create_setback(payload: SetbackCreate, response: Response, db: DbSession, us
 
     values = payload.model_dump(exclude={"id"})
     if existing is not None:
+        # An app that knows nothing of relapses sends its copy again.
+        if "relapse_of" not in payload.model_fields_set:
+            del values["relapse_of"]
         for key, value in values.items():
             setattr(existing, key, value)
         setback = existing
@@ -150,6 +184,9 @@ def create_setback(payload: SetbackCreate, response: Response, db: DbSession, us
         if payload.id is not None:
             setback.id = payload.id
         db.add(setback)
+    if payload.relapse_of is not None:
+        with db.no_autoflush:
+            _check_relapse(db, user, setback)
     db.commit()
     db.refresh(setback)
     return _out(db, user, setback)
@@ -170,12 +207,15 @@ def update_setback(setback_id: uuid.UUID, payload: SetbackUpdate, db: DbSession,
             raise HTTPException(status_code=422, detail=f"{required} cannot be null")
     if "start_date" in fields and payload.start_date != setback.start_date:
         _refuse_future_start(user, payload.start_date)
-    for name in ("kind", "severity", "start_date", "end_date", "body_part", "note"):
+    for name in ("kind", "severity", "start_date", "end_date", "body_part", "note", "relapse_of"):
         if name in fields:
             setattr(setback, name, getattr(payload, name))
 
     if setback.end_date is not None and setback.end_date < setback.start_date:
         raise HTTPException(status_code=422, detail="endDate must not be before startDate")
+    if payload.relapse_of is not None:
+        with db.no_autoflush:
+            _check_relapse(db, user, setback)
     if setback.end_date is None and fields & {"end_date", "kind", "body_part"}:
         other = _same_open_setback(db, user, setback.kind, setback.body_part, skip=setback.id)
         if other is not None:
@@ -199,7 +239,9 @@ def delete_setback(setback_id: uuid.UUID, db: DbSession, user: CurrentUser):
         setback.kind = REMOVED
         setback.severity = "moderate"
         setback.start_date = setback.end_date = date.fromisoformat(setback.plan_return["decidedOn"])
-        setback.body_part = setback.note = None
+        setback.body_part = setback.note = setback.relapse_of = None
+        # What it was is gone, so nothing is a return of it any more.
+        db.execute(update(Setback).where(Setback.relapse_of == setback.id).values(relapse_of=None))
         setback.checkins.clear()
     else:
         db.delete(setback)
@@ -289,6 +331,29 @@ def _describe(s: SetbackOut) -> str:
     return f"{s.severity} {what}"
 
 
+def _relapse_line(s: SetbackOut, setbacks: list[SetbackOut]) -> str:
+    """That an open setback is a relapse, or that it may be one."""
+    if s.relapse_of is not None:
+        return "It is a relapse of an earlier one: build back more slowly than the last time, and say why."
+    before = next(
+        (
+            e for e in setbacks
+            if not e.active
+            and e.kind == s.kind
+            and (e.body_part or "").lower() == (s.body_part or "").lower()
+            and e.end_date <= s.start_date
+            and (s.start_date - e.end_date).days <= BASELINE_DAYS
+        ),
+        None,
+    )
+    if before is None:
+        return ""
+    return (
+        f"A {_describe(before)} ended on {before.end_date.isoformat()} (id {before.id}). Ask whether this is "
+        "the same one coming back, and if so record it with update_setback (relapse_of)."
+    )
+
+
 def _undecided_returns(db: Session, user, setbacks: list[SetbackOut]) -> set[uuid.UUID]:
     """Which of these setbacks interrupted a plan nobody has said yet how to
     go on with. None of them when no plan was running, or when it was
@@ -347,6 +412,8 @@ def setback_hint(db: Session, user, setbacks: list[SetbackOut]) -> str:
         else:
             line += " No daily status logged yet."
         parts.append(line)
+        if relapse := _relapse_line(s, setbacks):
+            parts.append(relapse)
         if s.recovery is not None and s.recovery.status == "looks_recovered":
             parts.append(
                 f"Going by the recent data it looks over ({s.recovery.summary}) Tell the athlete what you "

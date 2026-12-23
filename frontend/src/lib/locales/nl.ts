@@ -206,8 +206,8 @@ export const nl: Catalog = {
     'Awake': 'Wakker',
     'Awakenings': 'Keren wakker',
     'Not enough nights yet for your usual times.': 'Nog te weinig nachten voor je gebruikelijke tijden.',
-    'All times are in your home time zone ({zone}), also for nights on a trip.':
-      'Alle tijden zijn in je eigen tijdzone ({zone}), ook voor nachten op reis.',
+    'Each night is in the time of where you slept, or of your home time zone ({zone}) when that is not known.':
+      'Elke nacht staat in de tijd van waar je sliep, of in je eigen tijdzone ({zone}) als dat niet bekend is.',
     'All times are in this browser’s time zone ({zone}). Set your own in Settings, under Calendar.':
       'Alle tijden zijn in de tijdzone van deze browser ({zone}). Stel je eigen tijdzone in bij Instellingen, onder Agenda.',
 

@@ -26,7 +26,7 @@ averaging the numbers gives noon. The times are put on a circle first, their
 mean direction is where the circle is cut open, and the usual time is the
 median from there. No fixed cut works for everybody: noon does for most, and
 not for somebody who sleeps after a night shift. Clock times are read in the
-athlete's zone at that moment, so a night on which the clocks change keeps
+zone at that moment, so a night on which the clocks change keeps
 the times the alarm clock showed, while durations are real elapsed time.
 
 **Which nights count towards the usual times.** Not a date still going on
@@ -35,9 +35,11 @@ sleep is under three hours (`MIN_COUNTED`): that is a nap, or a watch that
 ran out. They are in the list with `counted` false. Under five nights there
 is no usual time.
 
-**A limit.** Samples carry no zone, so every night is read in the athlete's
-own (app/local_day.py). A night on a trip shows home time: 23:00 in Tokyo is
-the middle of the afternoon in Lisbon.
+**Where it was slept.** A sample sent within days of the night carries the
+zone the phone was in (routes/sleep.py), and a night is read in the zone of
+its last such sample: 23:00 in Tokyo is 23:00. Without one it is read in the
+zone passed in, the athlete's own. That holds for nights stored before the
+zone was, and for a history sent in one go, so an old trip shows home time.
 
 There is no score, and "regular" is not called good.
 
@@ -50,6 +52,7 @@ from datetime import date, datetime, timedelta, tzinfo
 from statistics import median, pstdev
 from typing import Iterable
 
+from app.local_day import zone
 from app.sleep_merge import Sample, merge_slices, night_window
 
 MAX_HOLE = timedelta(hours=1)
@@ -71,6 +74,7 @@ class Sleep:
     asleep: float  # seconds
     awake: float
     awakenings: int
+    zone: str | None = None  # where it was slept, when known
 
     @property
     def unrecorded(self) -> float:
@@ -112,7 +116,9 @@ def _sleep_of(recording: list[Sample]) -> Sleep | None:
         else:
             asleep += seconds
         before = stage
-    return Sleep(slices[0][0], slices[-1][1], asleep, awake, awakenings)
+    known = [s for s in recording if s.zone]
+    where = max(known, key=lambda s: s.end).zone if known else None
+    return Sleep(slices[0][0], slices[-1][1], asleep, awake, awakenings, where)
 
 
 def sleeps_in(samples: Iterable[Sample]) -> list[Sleep]:
@@ -140,22 +146,28 @@ def _hhmm(minutes: float) -> str:
 
 
 def nights(samples: Iterable[Sample], first: date, last: date, tz: tzinfo, now: datetime) -> list[dict]:
-    """The dates from `first` to `last` that have a sleep, newest first."""
+    """The dates from `first` to `last` that have a sleep, newest first. `tz`
+    is for a sleep of which it is not known where it was. When `last` is
+    today, it is today where the athlete slept."""
+    up_to_now = last >= now.astimezone(tz).date()
     by_date: dict[date, list[Sleep]] = {}
     for sleep in sleeps_in(samples):
-        day = sleep.end.astimezone(tz).date()
-        if first <= day <= last:
+        there = zone(sleep.zone) or tz
+        day = sleep.end.astimezone(there).date()
+        if first <= day <= (max(last, now.astimezone(there).date()) if up_to_now else last):
             by_date.setdefault(day, []).append(sleep)
 
     out = []
     for day in sorted(by_date, reverse=True):
         main = max(by_date[day], key=lambda s: s.asleep)
-        over = now >= night_window(day, tz)[1]
+        there = zone(main.zone) or tz
+        over = now >= night_window(day, there)[1]
         out.append(
             {
                 "date": day,
-                "fell_asleep": main.start.astimezone(tz),
-                "woke_up": main.end.astimezone(tz),
+                "fell_asleep": main.start.astimezone(there),
+                "woke_up": main.end.astimezone(there),
+                "time_zone": str(there),
                 "asleep_seconds": main.asleep,
                 "awake_seconds": main.awake,
                 "unrecorded_seconds": main.unrecorded,

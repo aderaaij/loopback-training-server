@@ -33,6 +33,10 @@ class SleepSample(Base):
     end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     stage: Mapped[str] = mapped_column(String(20), nullable=False)
     source: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Where the phone was when it sent this, for sleep of the last days only
+    # (routes/sleep.py). NULL: not known, and the night is read in the
+    # athlete's own zone. Not part of what makes a sample the same one.
+    time_zone: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     __table_args__ = (

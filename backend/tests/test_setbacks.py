@@ -187,3 +187,73 @@ def test_sick_and_injured_are_accepted_as_missed_run_reasons(client_a):
             },
         )
         assert r.status_code == 201, r.text
+
+
+# ── relapses ────────────────────────────────────────────────────────────────
+
+
+def test_a_relapse_names_the_one_it_is_a_return_of(client_a, client_b):
+    first = log(client_a, kind="injury", start=-20, endDate=day(-10), bodyPart="left calf")
+    second = log(client_a, kind="injury", start=-2, bodyPart="left calf", relapseOf=first["id"])
+    assert (first["relapseOf"], second["relapseOf"]) == (None, first["id"])
+    # The good days in between are nobody's.
+    assert client_a.get(f"{SETBACKS}/{first['id']}").json()["days"] == 11
+
+    path = f"{SETBACKS}/{second['id']}"
+    assert client_a.patch(path, json={"note": "again"}).json()["relapseOf"] == first["id"]
+    assert client_a.patch(path, json={"relapseOf": None}).json()["relapseOf"] is None
+    assert client_a.patch(path, json={"relapseOf": first["id"]}).json()["relapseOf"] == first["id"]
+    # The app sends its own copy again, which knows nothing of relapses.
+    again = {"id": second["id"], "kind": "injury", "startDate": day(-2), "bodyPart": "left calf"}
+    assert client_a.post(SETBACKS, json=again).json()["relapseOf"] == first["id"]
+
+    assert client_a.delete(f"{SETBACKS}/{first['id']}").status_code == 204
+    assert client_a.get(path).json()["relapseOf"] is None
+
+
+def test_what_a_relapse_cannot_be_of(client_a, client_b):
+    ill = log(client_a, start=-20, endDate=day(-10))
+    theirs = log(client_b, start=-20, endDate=day(-10))
+    hurt = log(client_a, kind="injury", start=-20)
+
+    def refused(status, **body):
+        r = client_a.post(SETBACKS, json={"kind": "illness", "startDate": day(-2), **body})
+        assert r.status_code == status, r.text
+
+    refused(404, relapseOf=theirs["id"])
+    refused(404, relapseOf=str(uuid.uuid4()))
+    refused(422, relapseOf=hurt["id"])  # another kind, and still open
+    refused(422, relapseOf=ill["id"], startDate=day(-15))  # it had not ended
+    own = client_a.patch(f"{SETBACKS}/{ill['id']}", json={"relapseOf": ill["id"]})
+    assert own.status_code == 422
+    assert len(client_a.get(SETBACKS).json()) == 2
+
+
+def test_the_coach_is_told_to_ask_and_then_that_it_is_one(client_a):
+    first = log(client_a, start=-15, endDate=day(-8))
+    second = log(client_a, start=-1)
+    hint = client_a.get(CONTEXT).json()["setback_hint"]
+    assert f"(id {first['id']}). Ask whether this is the same one coming back" in hint
+    client_a.patch(f"{SETBACKS}/{second['id']}", json={"relapseOf": first["id"]})
+    hint = client_a.get(CONTEXT).json()["setback_hint"]
+    assert "It is a relapse of an earlier one" in hint and "Ask whether this is the same" not in hint
+
+
+def test_a_relapse_is_held_against_the_weeks_before_the_first_one(client_a):
+    """Days of the first illness are not what is usual for this athlete."""
+    rows = [
+        {"date": day(-n), "resting_heart_rate": 62 if 4 <= n <= 24 else 50, "hrv_sdnn": 35 if 4 <= n <= 24 else 60}
+        for n in range(1, 55)
+    ]
+    r = client_a.post("/api/health/metrics", json={"metrics": rows})
+    assert r.status_code in (200, 201), r.text
+    first = log(client_a, start=-24, endDate=day(-6))
+    second = log(client_a, start=-4)
+
+    def usual():
+        recovery = client_a.get(f"{SETBACKS}/{second['id']}").json()["recovery"]
+        return {m["metric"]: m["usual"] for m in recovery["metrics"]}["resting_heart_rate"]
+
+    assert usual() == 62
+    client_a.patch(f"{SETBACKS}/{second['id']}", json={"relapseOf": first["id"]})
+    assert usual() == 50

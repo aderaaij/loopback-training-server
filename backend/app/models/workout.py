@@ -104,6 +104,10 @@ class Workout(Base):
     # workout that matched its session or counts for none. It describes the
     # link in plan_workout_id, so it is cleared whenever that changes.
     plan_deviation: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    # The session in plan_workout_id as it stood when this was run, title and
+    # composition (app/session_as_run.py). NULL when that is not certain, and
+    # cleared with the link. Deferred: lists have no use for it.
+    session_as_run: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True, deferred=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     # Whether the coach's analysis of this workout has been saved

@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app import plan_races
+from app import plan_races, session_as_run
 from app.local_day import athlete_zone, day_in
 from app.models.action import WorkoutAction
 from app.models.feedback import WorkoutFeedback
@@ -293,6 +293,7 @@ def _move_sessions(db: Session, user, plan: Plan, shift: Shift, resume: date) ->
             if again is not None:
                 # Other steps only when an edit was waiting, and on the watch
                 # once the phone has taken the action below.
+                session_as_run.keep(db, item)
                 again = with_edit_noted(item.workout_data, again, since=datetime.now(timezone.utc), until=None)
             item.workout_data = again
             item.scheduled_date = later

@@ -32,6 +32,8 @@ class SetbackCreate(_CamelModel):
     end_date: date | None = None
     body_part: str | None = Field(default=None, max_length=80)
     note: str | None = Field(default=None, max_length=2000)
+    # The id of the earlier setback this is a return of.
+    relapse_of: uuid.UUID | None = None
 
     _clean = field_validator("body_part", "note")(_blank_to_none)
 
@@ -44,7 +46,7 @@ class SetbackCreate(_CamelModel):
 
 class SetbackUpdate(_CamelModel):
     """Only the fields present are changed. `endDate: null` reopens a setback;
-    `bodyPart: null` and `note: null` clear them."""
+    `bodyPart: null`, `note: null` and `relapseOf: null` clear them."""
 
     kind: SetbackKind | None = None
     severity: SetbackSeverity | None = None
@@ -52,6 +54,7 @@ class SetbackUpdate(_CamelModel):
     end_date: date | None = None
     body_part: str | None = Field(default=None, max_length=80)
     note: str | None = Field(default=None, max_length=2000)
+    relapse_of: uuid.UUID | None = None
 
     _clean = field_validator("body_part", "note")(_blank_to_none)
 
@@ -162,6 +165,8 @@ class SetbackOut(_CamelModel):
     end_date: date | None
     body_part: str | None
     note: str | None
+    # The earlier setback this is a return of.
+    relapse_of: uuid.UUID | None
     # No end date yet.
     active: bool
     # Days from the start through the end, or through today (UTC) while it is
@@ -187,6 +192,7 @@ class SetbackOut(_CamelModel):
             end_date=setback.end_date,
             body_part=setback.body_part,
             note=setback.note,
+            relapse_of=setback.relapse_of,
             active=setback.end_date is None,
             days=(last - setback.start_date).days + 1,
             checkins=[CheckinOut.model_validate(c) for c in setback.checkins],

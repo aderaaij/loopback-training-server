@@ -177,7 +177,7 @@ def test_every_table_can_be_read_in_pages():
     compares as neither before nor after, and its row would be lost."""
     for spec in TABLES:
         assert not spec.table.c[spec.by].nullable, spec.name
-        assert len(spec.table.primary_key.columns) == 1, spec.name
+        assert len([c for c in spec.table.primary_key.columns if c.name != "user_id"]) == 1, spec.name
 
 
 # ── what is in it ──

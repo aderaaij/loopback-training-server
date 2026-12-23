@@ -16,6 +16,11 @@ def was_skipped(item: WorkoutQueue) -> bool:
     return bool((item.workout_data or {}).get(_SKIPPED_BEFORE))
 
 
+def without_mark(composition: dict) -> dict:
+    """The composition without that mark, for a copy of it."""
+    return {k: v for k, v in composition.items() if k != _SKIPPED_BEFORE}
+
+
 def set_status(item: WorkoutQueue, status: str) -> None:
     """Every change to or from completed goes through here, so a skipped
     session that a workout counted for can go back to being skipped."""

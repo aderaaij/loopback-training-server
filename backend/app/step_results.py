@@ -604,6 +604,11 @@ def with_delivery_noted(composition, *, until: datetime):
     return _with_history(composition, history)
 
 
+def same_steps(one, other) -> bool:
+    """Whether two compositions ask for the same steps, whatever else differs."""
+    return _fingerprint(one) == _fingerprint(other)
+
+
 def without_history(composition):
     """The composition without the server's own bookkeeping: for every answer,
     and for a session that starts as a copy of another."""

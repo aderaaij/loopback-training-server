@@ -638,6 +638,8 @@ export interface SleepNight {
   date: string
   fell_asleep: string
   woke_up: string
+  /** Where it was slept, or the answer's `timezone` when not known. */
+  time_zone: string
   asleep_seconds: number
   awake_seconds: number
   unrecorded_seconds: number

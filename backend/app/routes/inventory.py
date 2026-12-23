@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter
 from sqlalchemy import delete, select
 
 from app.auth import CurrentUser
@@ -37,11 +37,7 @@ def sync_inventory(items: list[InventoryItem], db: DbSession, user: CurrentUser)
 
     # Upsert each item
     for item in items:
-        existing = db.get(WorkoutInventory, item.id)
-        if existing and existing.user_id != user.id:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT, detail="Inventory id belongs to another user"
-            )
+        existing = db.get(WorkoutInventory, (user.id, item.id))
         if existing:
             existing.display_name = item.display_name
             existing.year = item.date.year
