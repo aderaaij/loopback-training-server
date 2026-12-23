@@ -32,6 +32,7 @@ def get_workout_steps(workout_id: uuid.UUID, db: DbSession, user: CurrentUser):
     stored session missed the edit the watch ran.
     """
     workout = get_owned(db, Workout, workout_id, user)
+    as_run = workout.session_as_run if workout.plan_workout_id is not None else None
     # The one key of `data`, picked in the database: the column also holds the
     # route and every sample series.
     activities = db.scalar(select(Workout.data["activities"]).where(Workout.id == workout.id))
@@ -41,18 +42,20 @@ def get_workout_steps(workout_id: uuid.UUID, db: DbSession, user: CurrentUser):
             select(WorkoutQueue).where(WorkoutQueue.id == workout.plan_workout_id, WorkoutQueue.user_id == user.id)
         ).first()
     reason, steps = join(
-        session.workout_data if session else None,
+        # As it was run, when that was kept: the session may have been edited
+        # or deleted since.
+        as_run["composition"] if as_run else session.workout_data if session else None,
         activities,
         started_at=workout.start_date,
         miles=user.units == "imperial",
     )
-    if session is None:
+    if session is None and as_run is None:
         reason = NO_SESSION if workout.plan_workout_id is None else SESSION_GONE
     return WorkoutStepsRead(
         workout_id=workout.id,
         matched=reason is None,
         reason=reason,
-        session_id=session.id if session else None,
-        session_name=session.title if session else None,
+        session_id=session.id if session else workout.plan_workout_id if as_run else None,
+        session_name=as_run["title"] if as_run else session.title if session else None,
         steps=steps,
     )

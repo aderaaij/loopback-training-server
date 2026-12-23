@@ -68,6 +68,9 @@ async def get_setbacks(active_only: bool = False, since: str | None = None) -> d
           today.
         - bodyPart: injuries only, free text; may be null.
         - note: the athlete's description; may be null.
+        - relapseOf: the id of the earlier setback this is a return of, else
+          null. Several in a row on one body part is worth raising: the build
+          back was too fast, or it needs a professional's look.
         - checkins: one entry per day the athlete (or you) recorded a status,
           oldest first: date, status ("worse", "same", "better", "fine"),
           note. Days without an entry were simply not recorded.
@@ -100,6 +103,7 @@ async def log_setback(
     end_date: str | None = None,
     body_part: Annotated[str | None, Field(max_length=80)] = None,
     note: Annotated[str | None, Field(max_length=2000)] = None,
+    relapse_of: str | None = None,
 ) -> dict | list:
     """
     Record that the athlete is, or was, ill or injured.
@@ -111,6 +115,10 @@ async def log_setback(
     `setbacks` in get_plan_context first: if the same one is already open,
     use update_setback or log_setback_status on it. The server refuses a
     second open illness, and a second open injury to the same body part.
+
+    WHEN ONE COMES BACK after the athlete was over it, log a new one with
+    `relapse_of`, also after a few good days. Do not reopen the old one: the
+    days in between were healthy ones, and the plan may have moved on from it.
 
     Ordinary training soreness that fades within two days is not a setback.
     Tell the athlete you have logged it, in one short sentence.
@@ -126,6 +134,8 @@ async def log_setback(
             going on, and while the athlete is "better but not right yet".
         body_part: Injuries only, in the athlete's words ("left calf").
         note: Symptoms and anything that explains it, in a line or two.
+        relapse_of: Id of the earlier setback this is a return of. Same kind,
+            and it has to have ended.
 
     Returns:
         The setback, in the shape get_setbacks lists.
@@ -138,6 +148,8 @@ async def log_setback(
             body["bodyPart"] = body_part
         if note is not None:
             body["note"] = note
+        if relapse_of is not None:
+            body["relapseOf"] = relapse_of
         return await client.create_setback(body)
     except Exception as e:
         logger.exception(f"Error in log_setback: {e}")
@@ -155,6 +167,7 @@ async def update_setback(
     kind: SetbackKind | None = None,
     body_part: Annotated[str | None, Field(max_length=80)] = None,
     note: Annotated[str | None, Field(max_length=2000)] = None,
+    relapse_of: str | None = None,
 ) -> dict | list:
     """
     Change a setback: close it, reopen it, or correct what was recorded.
@@ -170,12 +183,16 @@ async def update_setback(
     Args:
         setback_id: The setback's id, from get_plan_context or get_setbacks.
         end_date: Last day affected, YYYY-MM-DD. Closes the setback.
-        reopen: True to clear the end date, when it came back.
+        reopen: True to clear the end date, when it was closed by mistake and
+            never really over. When it came back, use log_setback with
+            `relapse_of` instead.
         severity: "mild", "moderate" or "severe".
         start_date: Corrected first day, YYYY-MM-DD.
         kind: "illness" or "injury".
         body_part: Injuries only.
         note: Replaces the note. Include what was there if it still holds.
+        relapse_of: Id of the earlier setback this turned out to be a return
+            of.
 
     Returns:
         The setback after the change.
@@ -198,6 +215,8 @@ async def update_setback(
             changes["bodyPart"] = body_part
         if note is not None:
             changes["note"] = note
+        if relapse_of is not None:
+            changes["relapseOf"] = relapse_of
         if not changes:
             return {"error": "Nothing to change: pass at least one field."}
         return await client.update_setback(setback_id, changes)

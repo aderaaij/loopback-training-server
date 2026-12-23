@@ -259,7 +259,7 @@ async def get_workout_context(workout_id: str) -> dict | list:
                     get_workout_detail return).
 
     Returns:
-        Object with workout_id, plan_workout_id, plan_link_manual, and six
+        Object with workout_id, plan_workout_id, plan_link_manual, and seven
         nullable keys:
         - queue_item: title, description, activity_type, live status (e.g.
           "completed", "skipped"), scheduled_date, plan_id, the workout_data
@@ -267,6 +267,9 @@ async def get_workout_context(workout_id: str) -> dict | list:
           the pair picked for the session ahead of the run (plan_shoe), null
           when none was. The pair the run was done in is the workout's own
           shoe_id.
+        - session_as_run: title and composition of the session as it stood
+          when it was run. Only there when the session was edited or deleted
+          since: compare the run with this one, not with queue_item.
         - plan: id, name, activity_type, status, start_date, end_date.
         - feedback: reason, reason_note, action (move/adjust/skip), new_date,
           scheduled_date, dismissed, created_at. Survives queue-item deletion.
@@ -299,7 +302,7 @@ async def get_workout_context(workout_id: str) -> dict | list:
           workout of that day, as on get_training_calendar. Empty for any
           other workout.
 
-        The first four null (with plan_workout_id null) means the workout
+        The first five null (with plan_workout_id null) means the workout
         fulfilled no queued session. For a run that means it was unplanned,
         which is normal, not an error. A strength workout never fulfils a
         queued session: strength_sessions says whether it was planned.
@@ -622,7 +625,8 @@ async def get_workout_activities(workout_id: str) -> dict | list:
           that the plan and the run cannot be compared step by step.
         - reason: null, or
             no_session: the workout counts for no planned session.
-            session_gone: that session was deleted.
+            session_gone: that session was deleted, and what it was when it
+              was run is not known.
             no_steps_recorded: the watch wrote no steps (the session was not
               run with the watch's steps, or another app or device recorded
               it).

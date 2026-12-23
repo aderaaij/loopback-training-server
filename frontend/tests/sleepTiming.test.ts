@@ -14,6 +14,7 @@ const night = (date: string, fell_asleep: string, woke_up: string): SleepNight =
   date,
   fell_asleep,
   woke_up,
+  time_zone: 'Europe/Lisbon',
   asleep_seconds: 25200,
   awake_seconds: 600,
   unrecorded_seconds: 0,

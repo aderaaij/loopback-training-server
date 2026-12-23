@@ -595,6 +595,18 @@ def with_edit_noted(old, new: dict, *, since: datetime, until: datetime | None) 
     return _with_history(new, history)
 
 
+def with_dropped_edit_noted(stored, edit, *, since: datetime, until: datetime):
+    """The stored composition, for an edit that reached the watch and is not
+    stored, because the session had been run before it. A run between those
+    moments can have been of either, and a later one was not of this."""
+    if not isinstance(stored, dict) or not isinstance(edit, dict) or same_steps(stored, edit):
+        return stored
+    history = _history(stored)
+    history.append({"steps": _fingerprint(stored), "since": since.isoformat(), "until": until.isoformat()})
+    history.append({"steps": _fingerprint(edit), "since": since.isoformat(), "until": None})
+    return _with_history(stored, history)
+
+
 def with_delivery_noted(composition, *, until: datetime):
     """The composition once the phone has confirmed that it fetched it."""
     history = _history(composition)
@@ -602,6 +614,11 @@ def with_delivery_noted(composition, *, until: datetime):
         return composition
     history[-1]["until"] = until.isoformat()
     return _with_history(composition, history)
+
+
+def same_steps(one, other) -> bool:
+    """Whether two compositions ask for the same steps, whatever else differs."""
+    return _fingerprint(one) == _fingerprint(other)
 
 
 def without_history(composition):

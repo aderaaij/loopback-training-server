@@ -141,7 +141,8 @@ def _belongs_to(table: Table, user_id: uuid.UUID):
 def _rows(engine: Engine, spec: Exported, columns: list[Column], user_id: uuid.UUID) -> Iterator[list[dict]]:
     """The athlete's rows in order, a page at a time, each page read with a
     connection that is given back before the page is handed on."""
-    (key,) = spec.table.primary_key.columns
+    # Where the key is the athlete and an id, the id alone tells their rows apart.
+    (key,) = (c for c in spec.table.primary_key.columns if c.name != "user_id")
     order = (spec.table.c[spec.by], key)
     after = None
     while True:

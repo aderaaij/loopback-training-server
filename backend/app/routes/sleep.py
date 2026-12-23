@@ -27,6 +27,12 @@ from app.sleep_service import rederive_sleep, remove_samples
 router = APIRouter()
 
 DEFAULT_NIGHTS = 28
+# Sleep that ended this shortly before it was sent was slept where the phone
+# is now. Older sleep may not have been: a new phone sends years of it, from
+# wherever it is set up.
+SLEPT_HERE = timedelta(days=2)
+# What a journey takes on top of an hour for each hour of time difference.
+TRAVEL = timedelta(hours=2)
 MAX_NIGHTS = 371  # a year, and the week it started in
 
 
@@ -40,6 +46,7 @@ def upload_samples(payload: SleepSamplesBulkCreate, db: DbSession, user: Current
     tz = parse_timezone(payload.timezone)
     one_at_a_time(db, user.id)
 
+    since = _slept_here_since(db, user, payload.timezone, tz)
     rows = [
         {
             "user_id": user.id,
@@ -47,6 +54,7 @@ def upload_samples(payload: SleepSamplesBulkCreate, db: DbSession, user: Current
             "end_at": s.end,
             "stage": s.stage,
             "source": s.source,
+            "time_zone": payload.timezone if s.end >= since else None,
         }
         for s in payload.samples
     ]
@@ -73,6 +81,25 @@ def upload_samples(payload: SleepSamplesBulkCreate, db: DbSession, user: Current
     return SleepSamplesBulkResponse(
         received=len(payload.samples), stored=stored, deleted=len(removed), days_updated=days_updated
     )
+
+
+def _slept_here_since(db, user, name: str, tz) -> datetime:
+    """Sleep that ended after this moment was slept in the zone the phone is
+    in now. When that is another zone than the last one known, the phone has
+    travelled, and only sleep too recent for the journey counts: a night at
+    home uploaded after landing is not one of the place landed in."""
+    now = local_day.now()
+    last = db.scalar(
+        select(SleepSample.time_zone)
+        .where(SleepSample.user_id == user.id, SleepSample.time_zone.is_not(None))
+        .order_by(SleepSample.end_at.desc())
+        .limit(1)
+    )
+    before = local_day.zone(last or user.timezone)
+    if before is None or before == tz:
+        return now - SLEPT_HERE
+    apart = abs(now.astimezone(tz).utcoffset() - now.astimezone(before).utcoffset())
+    return now - (min(apart + TRAVEL, SLEPT_HERE) if apart else SLEPT_HERE)
 
 
 def _as_samples(samples: list[SleepSampleIn]) -> list[Sample]:
@@ -114,7 +141,8 @@ def list_nights(
     timezone_name: str | None = Query(
         default=None,
         alias="timezone",
-        description="IANA zone the clock times are in (default: the athlete's zone, or UTC when none is set).",
+        description="IANA zone for nights of which it is not known where they were slept "
+        "(default: the athlete's zone, or UTC when none is set).",
     ),
 ):
     """When the athlete slept: each night's start and end, time awake and
@@ -136,10 +164,10 @@ def list_nights(
     end = min(end_date or today, today)
     try:
         start = start_date or end - timedelta(days=DEFAULT_NIGHTS - 1)
-        # A night more on each side, so a sleep across the edge is read whole
-        # and lands on the day it ended.
-        win_start = night_window(start - timedelta(days=1), tz)[0].astimezone(dt_timezone.utc)
-        win_end = night_window(end + timedelta(days=1), tz)[1].astimezone(dt_timezone.utc)
+        # Two nights more on each side, so a sleep across the edge is read
+        # whole and lands on the day it ended, wherever that was.
+        win_start = night_window(start - timedelta(days=2), tz)[0].astimezone(dt_timezone.utc)
+        win_end = night_window(end + timedelta(days=2), tz)[1].astimezone(dt_timezone.utc)
     except OverflowError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="start_date or end_date is too far back"
@@ -154,7 +182,9 @@ def list_nights(
         )
 
     rows = db.execute(
-        select(SleepSample.start_at, SleepSample.end_at, SleepSample.stage, SleepSample.source).where(
+        select(
+            SleepSample.start_at, SleepSample.end_at, SleepSample.stage, SleepSample.source, SleepSample.time_zone
+        ).where(
             SleepSample.user_id == user.id, SleepSample.end_at > win_start, SleepSample.start_at < win_end
         )
     )
@@ -163,7 +193,8 @@ def list_nights(
         "timezone": timezone_name or user.timezone or "UTC",
         "timezone_is_athletes": bool(user.timezone) and timezone_name in (None, "", user.timezone),
         "start_date": start,
-        "end_date": end,
+        # East of home the athlete can have woken up on what is still tomorrow there.
+        "end_date": max(end, nights[0]["date"]) if nights else end,
         "typical": sleep_timing.typical(nights),
         "nights": nights,
     }

@@ -123,3 +123,20 @@ async def test_returning_to_the_plan(backend):
         ("GET", f"/api/setbacks/{SID}/plan-return", {}),
         ("POST", f"/api/setbacks/{SID}/plan-return", {"choice": "step_back"}),
     ]
+
+
+async def test_a_relapse_is_a_new_one_and_never_the_old_one_reopened(monkeypatch, shares):
+    shares(TRAINING, RECOVERY)
+    sent = []
+
+    async def _fake(method, path, **kwargs):
+        sent.append((method, kwargs.get("json")))
+        return {}
+
+    monkeypatch.setattr(client, "_request", _fake)
+    async with Client(mcp) as session:
+        tools = {t.name: t for t in await session.list_tools()}
+        await session.call_tool("log_setback", {"kind": "injury", "start_date": "2026-12-20", "relapse_of": "old"})
+        await session.call_tool("update_setback", {"setback_id": SID, "relapse_of": "old"})
+    assert sent[0][1]["relapseOf"] == "old" and sent[1] == ("PATCH", {"relapseOf": "old"})
+    assert "Do not reopen the old one" in " ".join(tools["log_setback"].description.split())

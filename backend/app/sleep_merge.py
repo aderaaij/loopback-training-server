@@ -19,7 +19,7 @@ Semantics:
   counted.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
 
 NOON = time(12, 0)
@@ -45,6 +45,9 @@ class Sample:
     end: datetime  # tz-aware, > start
     stage: str
     source: str
+    # The zone it was slept in, when known. Two samples that differ only in
+    # this are the same sample.
+    zone: str | None = field(default=None, compare=False)
 
 
 def night_window(day: date, tz: tzinfo) -> tuple[datetime, datetime]:

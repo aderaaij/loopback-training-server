@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app import plan_races
+from app import plan_races, session_as_run
 from app.local_day import athlete_zone, day_in
 from app.models.action import WorkoutAction
 from app.models.feedback import WorkoutFeedback
@@ -288,6 +288,7 @@ def _move_sessions(db: Session, user, plan: Plan, shift: Shift, resume: date) ->
         if day > resume or (day == resume and item.status != "completed"):
             if item.status in ("completed", "skipped"):
                 continue
+            session_as_run.keep(db, item)
             item.title = title
             again = _dated(composition, later)
             if again is not None:

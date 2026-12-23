@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
 
-from app import session_dates
+from app import session_as_run, session_dates
 from app.auth import CurrentUser
 from app.database import DbSession
 from app.local_day import athlete_zone
@@ -25,7 +25,7 @@ from app.schemas.queue import (
 )
 from app.schemas.validation import ValidationWarning
 from app.step_results import WATCH_LAG, with_delivery_noted, with_edit_noted, without_history
-from app.tenancy import get_owned
+from app.tenancy import get_owned, one_at_a_time
 from app.validation_service import owned_plan_or_none, run_validation
 from app.was_skipped import set_composition, set_status
 
@@ -218,8 +218,12 @@ def create_queue_items_batch(payload: list[QueueItemCreate], db: DbSession, user
 
 @router.patch("/{item_id}", response_model=QueueItemRead)
 def update_queue_item(item_id: uuid.UUID, payload: QueueItemUpdate, db: DbSession, user: CurrentUser):
-    item = get_owned(db, WorkoutQueue, item_id, user)
+    one_at_a_time(db, user)
+    item = get_owned(db, WorkoutQueue, item_id, user, lock=True)
     _read_dates(payload, user)
+    if payload.workout_data is not None:
+        # A run there is already was of the session as it still is.
+        session_as_run.keep(db, item)
 
     if payload.activity_type is not None:
         item.activity_type = payload.activity_type
@@ -269,7 +273,9 @@ def update_queue_status(item_id: uuid.UUID, payload: QueueStatusUpdate, db: DbSe
 
 @router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_queue_item(item_id: uuid.UUID, db: DbSession, user: CurrentUser):
-    item = get_owned(db, WorkoutQueue, item_id, user)
+    one_at_a_time(db, user)
+    item = get_owned(db, WorkoutQueue, item_id, user, lock=True)
+    session_as_run.keep(db, item)
     db.delete(item)
     db.commit()
 
@@ -351,6 +357,7 @@ def _confirm_on_watch(db, user, item_id: uuid.UUID) -> None:
     that. A session completed or skipped stays so, or `/scheduled` would hand
     it to the watch again. The row is held while this is decided: the athlete
     can be skipping the session while the confirmation comes in."""
+    one_at_a_time(db, user)
     item = get_owned(db, WorkoutQueue, item_id, user, lock=True)
     if item.status in ("pending", "fetched"):
         now = datetime.now(timezone.utc)
@@ -359,6 +366,7 @@ def _confirm_on_watch(db, user, item_id: uuid.UUID) -> None:
             item.workout_data = with_delivery_noted(item.workout_data, until=now + WATCH_LAG)
         item.status = "synced"
         item.fetched_at = item.fetched_at or now
+        session_as_run.keep(db, item)
     db.commit()
 
 

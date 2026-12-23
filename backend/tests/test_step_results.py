@@ -495,6 +495,14 @@ def test_the_route_says_why_a_run_is_not_joined(client_a):
     session_id = queue(client_a, session())
     run = upload(client_a, session_id)
     assert steps_of(client_a, run)["reason"] == "no_steps_recorded"
+    # Deleted, the run still has its own copy (app/session_as_run.py), unless
+    # it was never certain which version was run.
+    assert client_a.delete(f"/api/queue/{session_id}").status_code == 204
+    assert steps_of(client_a, run)["reason"] == "no_steps_recorded"
+    session_id = queue(client_a, session())
+    assert client_a.patch(f"/api/workouts/queue/{session_id}").status_code == 204
+    patched(client_a, session_id, FASTER)
+    run = upload(client_a, session_id, intervals(), datetime.now(timezone.utc) + HOUR)
     assert client_a.delete(f"/api/queue/{session_id}").status_code == 204
     assert steps_of(client_a, run)["reason"] == "session_gone"
 
@@ -513,19 +521,21 @@ def patched(client, session_id, composition) -> None:
 
 @pytest.mark.parametrize("change", [patched, acknowledged_edit])
 @pytest.mark.parametrize("uploaded_first", [True, False])
-def test_a_target_changed_after_the_run_unmatches_it(client_a, change, uploaded_first):
-    """The steps are the same, so nothing in the records gives this away. On
-    a cold start the app acknowledges edits before it uploads the run."""
+def test_a_target_changed_after_the_run(client_a, change, uploaded_first):
+    """The steps are the same, so nothing in the records gives this away. A
+    run the server had by then keeps the session as it was run. On a cold
+    start the app acknowledges edits before it uploads the run, and then it
+    is not known."""
     session_id = queue(client_a, session())
     assert client_a.patch(f"/api/workouts/queue/{session_id}").status_code == 204
     started = datetime.now(timezone.utc) - 3 * HOUR
     run = upload(client_a, session_id, intervals(), started) if uploaded_first else None
+    planned_target = steps_of(client_a, run)["steps"][1]["target"] if run else None
     change(client_a, session_id, FASTER)
     run = run or upload(client_a, session_id, intervals(), started)
     answer = steps_of(client_a, run)
-    if uploaded_first and change is acknowledged_edit:
-        # The server knows the run by then and leaves the session as it was
-        # run (_ran_before in app/routes/actions.py).
+    if uploaded_first:
+        assert answer["steps"][1]["target"] == planned_target
         assert (answer["matched"], answer["reason"]) == (True, None)
     else:
         assert (answer["matched"], answer["reason"]) == (False, "session_changed")

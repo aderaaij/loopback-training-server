@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func, select
 
-from app import session_dates
+from app import session_as_run, session_dates
 from app.auth import CurrentUser
 from app.database import DbSession
 from app.local_day import athlete_zone
@@ -14,8 +14,8 @@ from app.models.queue import WorkoutQueue
 from app.models.workout import Workout
 from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id, with_readable_date
 from app.schemas.action import ActionCreate, ActionCreatedRead, ActionRead
-from app.step_results import WATCH_LAG, surely_ran, with_edit_noted
-from app.tenancy import get_owned
+from app.step_results import WATCH_LAG, surely_ran, with_dropped_edit_noted, with_edit_noted
+from app.tenancy import get_owned, one_at_a_time
 from app.was_skipped import set_composition
 
 router = APIRouter()
@@ -97,8 +97,7 @@ def _created(db, user, action: WorkoutAction) -> ActionCreatedRead:
     mean that the change was made."""
     out = ActionCreatedRead.model_validate(action)
     if queue_item_for_session_id(db, user.id, action.workout_id) is None:
-        reported = db.get(WorkoutInventory, action.workout_id)
-        if reported is None or reported.user_id != user.id:
+        if db.get(WorkoutInventory, (user.id, action.workout_id)) is None:
             out.warning = (
                 "No queued workout has this id, and the watch has not reported one. "
                 "The action is stored, but it probably changes nothing: check the id "
@@ -165,6 +164,8 @@ def _ran_before(db, user, item: WorkoutQueue, action: WorkoutAction) -> bool:
 
 @router.delete("/{action_id}", status_code=status.HTTP_200_OK)
 def acknowledge_action(action_id: uuid.UUID, db: DbSession, user: CurrentUser):
+    # See app/session_as_run.py.
+    one_at_a_time(db, user)
     action = get_owned(db, WorkoutAction, action_id, user)
     if action.composition is not None:
         # As the phone was handed it, which is what it applied.
@@ -175,7 +176,19 @@ def acknowledge_action(action_id: uuid.UUID, db: DbSession, user: CurrentUser):
     # By the id the watch has it under, which is not always the queue
     # item's own (see _id_on_watch).
     item = queue_item_for_session_id(db, user.id, action.workout_id)
-    if item is not None and not (action.action == "edit" and _ran_before(db, user, item, action)):
+    if item is not None:
+        db.refresh(item, with_for_update=True)
+    # Before the edit replaces what earlier runs were of, and after it for
+    # the runs that waited to know whether the watch had it.
+    session_as_run.keep(db, item)
+    if item is not None and action.action == "edit" and _ran_before(db, user, item, action):
+        item.workout_data = with_dropped_edit_noted(
+            item.workout_data,
+            action.composition,
+            since=action.created_at,
+            until=datetime.now(timezone.utc) + WATCH_LAG,
+        )
+    elif item is not None:
         if action.action == "edit" and action.composition is not None:
             # `title` is a column, `displayName` a key inside workout_data —
             # writing only the blob left the list title describing the *old*
@@ -213,5 +226,6 @@ def acknowledge_action(action_id: uuid.UUID, db: DbSession, user: CurrentUser):
             # so it stops counting as a scheduled run or schedule collision.
             item.status = "skipped"
     db.delete(action)
+    session_as_run.keep(db, item)
     db.commit()
     return {"ok": True}

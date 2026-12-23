@@ -39,6 +39,12 @@ class Setback(Base):
     # Injuries only, free text ("left calf").
     body_part: Mapped[str | None] = mapped_column(String(80), nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The earlier setback this one is a return of. A new row and not the old
+    # one opened again: the days in between were good ones, and the plan is
+    # moved once per setback.
+    relapse_of: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("setback.id", ondelete="SET NULL"), nullable=True
+    )
     # How the athlete chose to pick their plan up again and what that did to
     # it (PlanReturnOut in schemas/setback.py). NULL until they chose. Here
     # and not in the plan's metadata, which the coach rewrites as a whole.
