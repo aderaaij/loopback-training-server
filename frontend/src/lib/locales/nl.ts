@@ -923,6 +923,11 @@ export const nl: Catalog = {
     Date: 'Datum',
     Source: 'Bron',
     'Loading…': 'Laden…',
+
+    // components/ChunkBoundary.tsx
+    'This part of the dashboard could not be loaded': 'Dit deel van het dashboard kon niet worden geladen',
+    'The server may be out of reach for a moment.': 'Misschien is de server even niet bereikbaar.',
+    'Reload the page': 'Pagina opnieuw laden',
     'Load more': 'Meer laden',
 
     // screens/Settings.tsx

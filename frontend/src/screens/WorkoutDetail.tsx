@@ -6,7 +6,9 @@ import { usePageHeader } from '../components/PageHeader'
 import { WorkoutExtras } from '../components/WorkoutExtras'
 
 // Leaflet is ~150 kB — only fetched when a workout actually has a route.
-const RouteMap = lazy(() => import('../components/RouteMap').then((m) => ({ default: m.RouteMap })))
+const RouteMap = lazy(() => loadChunk(() => import('../components/RouteMap')).then((m) => ({ default: m.RouteMap })))
+import { loadChunk } from '../lib/chunks'
+import { ChunkBoundary } from '../components/ChunkBoundary'
 import {
   ChartTooltip,
   Crosshair,
@@ -700,9 +702,11 @@ export function WorkoutDetail() {
               {t('GPS · {n} points · OSM tiles', { n: fmtNumber(route.length, 0, true) })}
             </span>
           </div>
-          <Suspense fallback={<div className="route-map" />}>
-            <RouteMap points={route} />
-          </Suspense>
+          <ChunkBoundary>
+            <Suspense fallback={<div className="route-map" />}>
+              <RouteMap points={route} />
+            </Suspense>
+          </ChunkBoundary>
         </div>
       )}
 
