@@ -35,14 +35,16 @@ Built with FastAPI, PostgreSQL, SQLAlchemy, and React. The MCP (Model Context Pr
 - **Device inventory** — Track what workouts are currently on the user's Apple Watch
 - **Missed workout feedback** — Record and query feedback when users miss scheduled workouts, with pattern detection for coaching
 - **Training plans** — Create and manage training plans with goals, guardrails, phases, and athlete context stored as flexible JSONB metadata (a race the plan builds to is one of its goals, and plan reads list the plan's races), plus an explicit completion flow (rating + feedback fed back to the coaching context); a block built ahead of time starts by itself on its start date
-- **Looking back on a plan** — A summary of any plan, worked out from what was recorded: each week's distance, the first week against the best and the last, the longest run, VO2 max and resting heart rate over the plan, and its goals with what was measured for them (`GET /api/plans/{id}/summary`). The coach reads the same figures (`get_plan_summary`) and saves its review of the block on the plan (`save_plan_review`), where the phone app shows it on the finished plan
+- **Looking back on a plan** — A summary of any plan, worked out from what was recorded: each week's distance, the first week against the best and the last, the longest run, VO2 max and resting heart rate over the plan, and its goals with what was measured for them (`GET /api/plans/{id}/summary`). The coach reads the same figures (`get_plan_summary`) and saves its review of the block on the plan (`save_plan_review`). The phone app and the dashboard show both on a finished plan
 - **Scheduling & calendar** — Attach a recurring weekly cadence to a plan and query a unified calendar that merges queued runs with scheduled strength sessions, flagging conflicts
 - **Strength app** — Each athlete can say which app they log strength training in (Hevy for now), or that they use none. The coach is then told that the sets, reps and weights are in that app, to read them through the app's own connector in the same assistant, and how to find each session there; a strength workout's context names the planned strength sessions it counts for. Loopback never calls the app
 - **Plan validation** — A deterministic "linter" for upcoming schedules: weekly-ramp and taper checks, missing down weeks, back-to-back hard days, guardrail breaches, strength-day collisions — warnings, never blocks (`POST /api/plans/{id}/validate`, also returned when queueing)
 - **Health metrics** — Bulk upsert daily HealthKit metrics (sleep, HR, HRV, weight, VO2Max, steps, body composition) with date-based upsert
+- **Sleep times and your usual** — When you fell asleep and woke up per night, with your usual times, and the last week of resting heart rate, HRV and other daily metrics against the four weeks before. On the dashboard's Health screen and for the coach (`get_sleep_nights`, `get_metrics_vs_usual`). A description, not a readiness score
 - **Data received** — Settings shows, per kind of data, since when it arrives, the latest day and on how many of the last 30 days there was any, so a permission that was switched off does not go unnoticed for weeks. iOS does not tell an app that a permission was refused, so it shows the days and leaves the reason to you
 - **Nutrition** — Daily dietary totals from HealthKit (energy, macros, fiber, sodium, water, caffeine + open-ended micronutrients), and a summary endpoint that aligns intake with body weight and training load per week or month, including protein g/kg — so diet can be read against performance in one query. Only energy and the macros are true daily totals; the rest are lower bounds, because food databases record them on a fraction of entries — the MCP tells the coach so it can't read a sparse sum as a deficiency
 - **Plan-workout linking** — Link queued workouts to plans (`plan_id`) and recorded workouts to their planned counterpart (`plan_workout_id`) for planned-vs-actual analysis
+- **Interval results** — The workout page shows a structured session step by step, as planned and as run, and whether each rep was inside its target; the coach reads the same
 - **Run analysis** — When you talk a run through with your assistant, it saves what it concluded on that run: a short analysis written to you, shown on the run in the dashboard and the phone app, and handed back to the assistant in a later conversation
 - **Multi-user** — Username/password accounts with per-device API tokens (`POST /api/auth/login`); all data is scoped per user. The admin invites people with a link, and each picks their own username and password. The phone app connects by scanning a QR code in the dashboard, with nothing to type
 - **Your data is yours to take** — Every athlete can download everything stored for them from **Settings → Your data**, without asking whoever runs the server: a zip with JSON, CSV and a GPX file per route
@@ -457,6 +459,7 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 | `GET` | `/api/workouts/{id}` | Get workout detail |
 | `GET` | `/api/workouts/{id}/splits` | Get per-split breakdown |
 | `GET` | `/api/workouts/{id}/heartrate` | Get heart rate samples |
+| `GET` | `/api/workouts/{id}/steps` | Each step of the planned session against what was run, and whether it was inside its target. `matched: false` with a reason when the two do not fit |
 | `PUT` | `/api/workouts/{id}/shoe` | Assign a pair of shoes to a workout (`{"shoeId": null}` takes it off) |
 | `PUT` | `/api/workouts/{id}/plan-deviation` | Record how a workout differed from its planned session (`kind`, `measure`, `planned`, `actual`) and the athlete's `reason` and `note`; sent by the phone app |
 | `DELETE` | `/api/workouts/{id}/plan-deviation` | Forget that record (the workout matches its session after all) |
@@ -530,7 +533,7 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/api/schedule/calendar?from=&to=` | Unified timeline merging queued runs + scheduled strength sessions, each with a `conflict` flag |
+| `GET` | `/api/schedule/calendar?from=&to=` | Unified timeline merging queued runs + scheduled strength sessions, each with a `conflict` flag. At most two years at a time |
 
 ### Plan Notes
 
@@ -549,6 +552,8 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 |--------|----------|-------------|
 | `POST` | `/api/health/metrics` | Bulk upsert daily health metrics (null fields preserved) |
 | `GET` | `/api/health/metrics` | Query metrics (required: `start_date`, optional: `end_date`) |
+| `GET` | `/api/health/metrics/usual` | The last 7 complete days of the daily metrics against the 28 days before (optional: `timezone`) |
+| `GET` | `/api/health/sleep/nights` | When you slept, night by night, and your usual times (optional: `start_date`, `end_date`, `timezone`) |
 | `GET` | `/api/me/data-coverage` | What has been arriving, workouts and nutrition included: `{today, windowDays, kinds: [{kind, firstDay, lastDay, recentDays}]}` (camelCase). `recentDays` counts days with data in the last 30; a kind that never arrived has nulls and a 0 (403 for a coach token) |
 
 ### Nutrition

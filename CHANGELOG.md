@@ -10,6 +10,170 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [0.1.56] — 2026-12-23
+
+Several additions for athletes and a long list of fixes. There is no migration.
+
+### Added
+
+- **Download your own data.** Settings → Your data gives every athlete a zip
+  with everything stored for them: workouts with their samples, a GPX file per
+  route, spreadsheets of workouts, daily health and nutrition, and their
+  plans, notes, shoes, setbacks and fuelling. Also as `GET /api/me/export`.
+  The file shows where you live and is not encrypted, so keep it somewhere
+  private. Refused for coach tokens and read-only accounts.
+- **Interval sessions, step by step.** The workout page shows a structured
+  session as it was planned and as it was run, and whether each rep was inside
+  its target. The coach reads the same through `get_workout_activities`, whose
+  description also had the numbering of steps wrong.
+- **The last week against your usual.** The Health screen shows your own usual
+  range behind resting heart rate and HRV, and has charts for breathing rate,
+  blood oxygen and wrist temperature. The coach reads the same comparison with
+  `get_metrics_vs_usual` instead of averaging raw days itself. It is a
+  description, not a readiness score.
+- **When you slept.** The Health screen has a chart of falling asleep and
+  waking up per night, with your usual times and how much they vary. The coach
+  reads the same with `get_sleep_nights`. Times are in your home time zone,
+  also for nights on a trip.
+- **Data received.** Settings shows, per kind of data, since when it arrives,
+  the latest day, and on how many of the last 30 days there was any, so a
+  permission that was switched off does not go unnoticed for weeks. Also as
+  `GET /api/me/data-coverage`.
+- **A finished plan shows how it went.** Its page on the dashboard has the
+  totals, a bar per week, start against end, what became of each goal,
+  setbacks and your wrap-up, with your coach's review below. You can remove
+  the review there.
+- **More on the workout page:** heart rate one and two minutes after the end,
+  the workout's VO2 max, the pair of shoes, and what was taken on the way.
+- **The coach's tools say what they are.** They carry a title and the MCP
+  hints (read-only, destructive, repeatable), so an assistant can tell reading
+  your runs from deleting one when it decides what to ask you about.
+- **The coach sees more of the plan from the start of a conversation:** its
+  races, how far along it is and whether it is ready to wrap up.
+- An edit or delete for a workout that is neither in the queue nor on the
+  watch is answered with a warning.
+
+### Changed
+
+- **The dashboard opens faster.** The first page needs about half as much, and
+  only the language you use; the other screens follow in the background. The
+  server also compresses its scripts, styles and large answers itself, for the
+  phone app as well: files are about a quarter of the size over https (a third
+  over http), large answers a fifth or less.
+- **A time sent without a UTC offset is read in the athlete's time zone** when
+  it is a planned session's, and a `scheduledDate` that is not a date is
+  refused.
+- **The training calendar answers for at most two years at a time.**
+- **The coach reads at most 120 days of health metrics at a time** unless it
+  asks for more, and loads slightly smaller tool descriptions.
+- A plan can no longer end before it starts, and an illness or injury can no
+  longer start in the future.
+- Dialogs in the dashboard close with Escape, keep the keyboard inside and
+  give focus back when they close. Form fields and filters are named for
+  screen readers. The members list and the coach notes fit a phone screen.
+- Recomputing sleep over a long history is much faster.
+
+### Fixed
+
+- **One planned session could keep the whole queue off the phone.** A session
+  whose time has no UTC offset no longer does, and sessions already stored
+  that way load again. The coach can no longer queue or edit one with a time
+  the phone cannot read.
+- **Planned sessions keep their state, their date and their order.** A skipped
+  or completed session no longer returns to the watch when an older app build
+  confirms it; a date sent next to a session's composition also changes the
+  date the watch uses; deleting a workout reopens the planned session it
+  counted for; the pages of the queue hold every session once, in the order
+  they were sent; and queueing no longer fails after the sessions are stored
+  when the schedule check cannot read one.
+- **Going on with a plan after an illness or injury.** A relapse no longer
+  plans the same sessions twice, and deleting a setback and logging it again
+  no longer moves the plan a second time. A session that is planned again
+  keeps its fuelling plan, and an edit the phone had not picked up keeps its
+  new name and date. A run done on the day you choose is planned again with
+  its week. A session the coach took out no longer comes back, and sessions
+  brought forward after the plan had moved are no longer lost at the next
+  illness. The coach is no longer asked to sort out a plan that does not
+  exist, and hears when the plan runs into a next block that has already
+  started.
+- **Requests that arrive at the same moment.** A run, a watch snapshot, a
+  change of default shoes or a fuelling list sent twice at once no longer
+  fails or is stored twice. An upload no longer undoes a plan link or a pair
+  of shoes set by hand while it was coming in, and an athlete's reason for a
+  run that differed from its plan is no longer lost to a second comparison.
+  Workouts that trade planned sessions at once are all linked.
+- **Two uploads of sleep at once could store half a night,** and two
+  overlapping uploads of health metrics or nutrition could fail with a 500. An
+  athlete's uploads of daily data are now handled one after the other.
+- **Changes to a plan that arrive together are all kept.** Strength sessions
+  the coach added, moved or removed at the same time could be lost silently.
+  Wrapping up a plan with a double tap no longer saves your feedback twice.
+- **Many requests at once no longer make the server stop answering for 30
+  seconds,** and after a restart of the database the first requests no longer
+  fail.
+- **The API answers in UTC whatever time zone the database is set to,** and
+  reads a time without a zone as UTC. On a Postgres that is not in UTC,
+  timestamps used to come back in its own zone.
+- **Stopping, restarting and upgrading the container** no longer takes 10
+  seconds and no longer kills the server mid-request.
+- **Backups:** a stuck `pg_dump` is stopped after 10 minutes without output,
+  leftovers of an interrupted backup are removed, a full disk is reported as
+  such, a migration that keeps failing no longer pushes the nightly dumps out,
+  and `BACKUP_TIME` holds when the clocks change.
+- **What the database cannot store is refused with a 422 that says so,** on
+  every route and on the login too. Text with a NUL or half of an emoji,
+  `NaN` inside free-form data, numbers too large for their field, overlong time
+  zone names and an impossible page number used to end in a 500. A workout,
+  planned session, check-in or coach note dated at the edge of the calendar is
+  refused too; once stored, it made every list it was on fail. A workout uploaded with a distance or duration that is not a number
+  is stored without that figure and no longer empties the weekly totals.
+- **One oddly written plan no longer takes the others down.** A strength
+  schedule of an unexpected shape made the plan list, the calendar and the
+  plan check fail for all your plans. Queueing a session with an unexpected
+  shape no longer reports an error after saving it, and weekly limits the
+  coach wrote as text are now checked.
+- **Two admins deactivating each other at the same moment** can no longer
+  leave the server without an admin, and creating the same username twice at
+  once is refused properly instead of failing with a 500.
+- **The dashboard shows the phase a plan is really in.** It reads the weeks
+  the coach gave each phase, as the phone app does, where it used to divide
+  the plan evenly over its phases. Phase weeks read "W1–3", and week numbers
+  no longer move on the evening before for athletes west of Greenwich.
+- **After an upgrade the browser asks for the new dashboard right away,** where
+  it could keep showing the old one, and a tab left open during the upgrade
+  loads the new version by itself when it needs to. Scripts, styles and fonts
+  are kept by the browser and not downloaded again.
+- **The dashboard updates right after a change:** a deleted workout leaves the
+  list, and signed-out sessions leave Settings. When something cannot be
+  deleted, revoked or saved, it says why. "This month" on the workouts page is
+  the current month, the average pace over a run's splits counts a short last
+  split for its length, and editing a coach note no longer moves its expiry
+  date a day for people west of Greenwich.
+- Days without data show as a gap on the Health charts. Before, the days
+  around them closed up.
+- The workout page says that the effort estimate comes from the watch, not
+  from the coach, and a strength session's routine is no longer labelled Hevy.
+- **The coach is told when something went wrong:** when a change to a session
+  did not reach the watch, why something was not found, and that a change
+  without an answer may still have been saved. It finds gym sessions when it
+  asks for "strength", refuses to work with a half marathon in "1:45" minutes,
+  and no longer logs fuelling twice when it retries a list that was partly
+  refused.
+- **The coach no longer forgets what is still ahead.** It starts a
+  conversation with the notes of the last 60 days, so a trip you mentioned
+  three months early was gone by the time it came. A note that has yet to
+  expire now stays with it, however old.
+- The coach is told today's date when it connects, not the day the server was
+  last started.
+- The coach reads a run's humidity as 56% where the watch's own notation made
+  it 5600%.
+- The `latest` image no longer goes back to an older commit when two changes
+  are merged shortly after each other.
+
+### Security
+
+- The dashboard only runs scripts that come from the server itself.
+
 ## [0.1.55] — 2026-12-22
 
 A security release. Upgrade soon if anyone you do not know can reach your
