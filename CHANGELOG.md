@@ -10,6 +10,40 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [0.1.58] — 2026-12-23
+
+A security release, with a few fixes to what the coach and the Health screen
+say. Upgrade soon if anyone you do not know can reach your server: an address
+on the internet, or the coach made public through Tailscale Funnel. There is no
+migration, and nobody has to sign in again.
+
+### Security
+
+- **A single request without an account could keep the server busy for many
+  seconds,** during which nobody else got an answer. The cause was in the
+  library that reads forms (python-multipart, GHSA-5rvq-cxj2-64vf), which the
+  sign-in of an assistant uses. It is upgraded, and the server now refuses a
+  form over 64 KB there. No data could be read or changed with it.
+
+### Added
+
+- The workout page shows the elevation gain the watch recorded, and the coach
+  reads it as well.
+
+### Changed
+
+- The coach is told when a list it asked for was cut short, and how to get the
+  rest. Before, ten workouts out of fifty looked like all of them.
+
+### Fixed
+
+- Sleep recorded without stages is no longer reported as core sleep. The Health
+  screen shows it as "Stage unknown", and the coach is told what it is. To
+  correct earlier nights, use "Re-upload health history" in the phone app.
+- The coach no longer sees climbing in a flat kilometre. The climb per split is
+  worked out from the route without the wavering of GPS altitude, for older runs
+  too.
+
 ## [0.1.57] — 2026-12-23
 
 Colour themes for the dashboard. There is no migration.

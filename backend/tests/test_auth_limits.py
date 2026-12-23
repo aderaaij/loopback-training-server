@@ -10,12 +10,13 @@ import time
 
 import pytest
 from fastapi.testclient import TestClient
+from python_multipart.multipart import QuerystringParser
 from sqlalchemy import select
 
 import app.hashing as hashing
 import app.routes.auth as auth_routes
 import app.security as security
-from app.body_limit import CEILING
+from app.body_limit import CEILING, FORM_LIMIT
 from app.main import app
 from app.models.api_token import ApiToken
 from app.models.auth_event import AuthEvent
@@ -298,6 +299,32 @@ def test_a_large_form_without_a_token_is_not_read(documents):  # noqa: F811
     form = {"Content-Type": "application/x-www-form-urlencoded"}
     r = TestClient(app).post("/oauth/token", content=b"code=" + b"a" * 2_000_000, headers=form)
     assert r.status_code == 413
+
+
+@pytest.mark.parametrize("path", ["/oauth/token", "/oauth/authorize"])
+def test_the_forms_of_a_sign_in_are_small(documents, client_a, path):  # noqa: F811
+    form = {"Content-Type": "application/x-www-form-urlencoded"}
+    big = b"code=" + b"a" * FORM_LIMIT
+    # A full token changes nothing: no form there is ever this large.
+    for caller in (TestClient(app), client_a):
+        assert caller.post(path, content=big, headers=form).status_code == 413
+        assert caller.post(path, content=iter([big]), headers=form).status_code == 413
+    # Up to the limit it is read, and refused for what is in it.
+    r = TestClient(app).post(path, content=big[:FORM_LIMIT], headers=form)
+    assert r.status_code in (400, 401)
+
+
+def test_a_form_of_nothing_but_separators_takes_no_time():
+    # The library that reads forms, not our limit. An older version's time grew
+    # with the square of the length: some twenty seconds for this, where it now
+    # takes a few hundredths. Processor time, so a busy machine does not count.
+    fields = []
+    parser = QuerystringParser({"on_field_start": lambda: fields.append(1)})
+    began = time.process_time()
+    parser.write(b"a;" * 1_000_000)
+    parser.finalize()
+    assert time.process_time() - began < 3
+    assert fields
 
 
 def test_a_large_upload_of_an_athlete_goes_through(client_a):
