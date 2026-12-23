@@ -2,7 +2,8 @@ from datetime import date, datetime
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
+from pydantic_core import PydanticKnownError
 
 from app.local_day import has_room
 
@@ -42,7 +43,10 @@ class SleepSampleIn(BaseModel):
 class SleepSamplesBulkCreate(BaseModel):
     # The client's IANA timezone — needed to place noon-to-noon night windows.
     timezone: str
-    samples: list[SleepSampleIn] = Field(min_length=1, max_length=20000)
+    # Samples that are no longer in Apple Health, each as it was sent. Ahead of
+    # `samples`, whose check reads it.
+    deleted: list[SleepSampleIn] | None = Field(default=None, max_length=20000)
+    samples: list[SleepSampleIn] = Field(max_length=20000)
 
     @field_validator("timezone")
     @classmethod
@@ -50,10 +54,23 @@ class SleepSamplesBulkCreate(BaseModel):
         parse_timezone(v)
         return v
 
+    @field_validator("samples")
+    @classmethod
+    def _something_to_do(cls, v: list[SleepSampleIn], info: ValidationInfo) -> list[SleepSampleIn]:
+        # An empty list alone says nothing: a phone that may not read Health,
+        # or is locked, finds no samples either. (`deleted` is not in the data
+        # when it was itself refused.)
+        if not v and "deleted" in info.data and not info.data["deleted"]:
+            raise PydanticKnownError("too_short", {"field_type": "List", "min_length": 1, "actual_length": 0})
+        return v
+
 
 class SleepSamplesBulkResponse(BaseModel):
     received: int
     stored: int
+    # Rows removed. Always there: it is how the app sees that this server
+    # knows about deletions.
+    deleted: int
     days_updated: list[date]
 
 

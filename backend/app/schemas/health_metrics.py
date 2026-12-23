@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 # What the `integer` column holds. More than that is not a step count, and
@@ -19,7 +19,16 @@ class SleepStagesSchema(BaseModel):
     deep: float | None = None
 
 
+# Not to be named in `clear`: the day itself, and sleep, which is worked out
+# from the samples and goes when they do (POST /api/health/sleep/samples).
+_NOT_CLEARABLE = {"date", "sleep_duration", "sleep_stages", "clear"}
+
+
 class HealthMetricsCreate(BaseModel):
+    """One day of metrics. A field left out never overwrites what is stored;
+    to take a value back, name its column in `clear`. Leaving out means "no
+    opinion", `clear` means "known absent", as for nutrition."""
+
     # A NaN stored for one day would take the averages it is part of with it.
     model_config = ConfigDict(populate_by_name=True, allow_inf_nan=False)
 
@@ -38,6 +47,20 @@ class HealthMetricsCreate(BaseModel):
     respiratory_rate: float | None = Field(default=None, alias="respiratoryRate")
     spo2: float | None = None
     wrist_temperature: float | None = Field(default=None, alias="wristTemperature")
+    clear: list[str] | None = None
+
+    @model_validator(mode="after")
+    def _validate_clear(self) -> "HealthMetricsCreate":
+        if not self.clear:
+            return self
+        unknown = sorted(set(self.clear) - (type(self).model_fields.keys() - _NOT_CLEARABLE))
+        if unknown:
+            raise ValueError(f"clear names unknown or non-clearable field(s): {', '.join(unknown)}")
+        # A client bug, and guessing which one wins would silently drop data.
+        conflicting = sorted(f for f in set(self.clear) if getattr(self, f) is not None)
+        if conflicting:
+            raise ValueError(f"field(s) both provided and cleared: {', '.join(conflicting)}")
+        return self
 
 
 class HealthMetricsBulkCreate(BaseModel):
@@ -70,3 +93,6 @@ class HealthMetricsRead(BaseModel):
 
 class HealthMetricsBulkResponse(BaseModel):
     upserted: int
+    # Values that were there and are gone. Always there: it is how the app
+    # sees that this server knows `clear`.
+    cleared: int

@@ -550,7 +550,7 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/api/health/metrics` | Bulk upsert daily health metrics (null fields preserved) |
+| `POST` | `/api/health/metrics` | Bulk upsert daily health metrics (null fields preserved; `clear` names columns to empty) |
 | `GET` | `/api/health/metrics` | Query metrics (required: `start_date`, optional: `end_date`) |
 | `GET` | `/api/health/metrics/usual` | The last 7 complete days of the daily metrics against the 28 days before (optional: `timezone`) |
 | `GET` | `/api/health/sleep/nights` | When you slept, night by night, and your usual times (optional: `start_date`, `end_date`, `timezone`) |
