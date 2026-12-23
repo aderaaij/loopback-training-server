@@ -6,189 +6,27 @@ The companion iOS app lives at [aderaaij/loopback-training-app](https://github.c
 
 ## Tech Stack
 
-- **Backend:** FastAPI (Python 3.13) with Uvicorn
-- **Database:** PostgreSQL 16 with SQLAlchemy 2.0 ORM, Alembic migrations
-- **Package manager:** uv
-- **Frontend:** React 19 + TypeScript SPA ("Loopback", in `frontend/`) — Vite 8, React Compiler, TanStack Query, react-router, hand-rolled SVG charts, Leaflet route maps
 - **MCP Server:** FastMCP (in `mcp/`; 3.1.1, pinned together with the MCP SDK in `backend/pyproject.toml`)
-- **Infrastructure:** Docker Compose (`docker-compose.yml`)
-
-## Project Structure
-
-```
-backend/
-  app/
-    main.py              # FastAPI app entry point (+ serves the SPA build, see below)
-    auth.py              # Bearer token auth
-    config.py            # Pydantic-settings
-    database.py          # SQLAlchemy setup
-    models/              # ORM models
-    routes/              # API route handlers
-    schemas/             # Pydantic request/response schemas
-  migrations/            # Alembic migrations
-  Dockerfile             # Multi-stage build: Node (frontend) + uv (backend); context = repo root
-frontend/
-  src/
-    lib/                 # api client, wire types, auth context, query hooks, formatters
-    components/          # layout, shared UI, SVG chart primitives, route map
-    screens/             # one file per screen (Overview, Calendar, Workouts, Plans, Notes, Health, Queue, Settings, Users, System; Login, Join and OAuthConsent stand outside the layout)
-    styles/              # global design tokens + per-screen CSS
-mcp/
-  training_mcp/          # Python package (NOT `app` — see MCP Server below)
-    main.py              # FastMCP server; standalone entry point
-    config.py            # MCP settings
-    coaching/            # Coaching playbook content (core.md + goals/*.md) + loader
-    tools/               # MCP tool routers (workouts, shoes, fuel, queue, actions, feedback, health, plans, coaching, pace)
-    services/            # HTTP client for backend API
-```
 
 ## Frontend (web dashboard)
 
-The authenticated React dashboard replaces the old unauthenticated server-rendered one.
-It is served **same-origin by FastAPI**: the Docker build bakes `frontend/dist` into the
-image at `/app/static` (`SPA_DIST` env var), `main.py` serves it at `/` with an SPA
-fallback for client-side routes. No CORS needed; the Tailscale Serve setup is unchanged.
-
-```bash
-cd frontend
-npm run dev        # Vite dev server on :5173, proxies /api → localhost:8001
-npx tsc -b         # typecheck
-npm run build      # production build (also run inside the Docker build)
-npm run lint       # oxlint
-npm test           # the helpers in src/lib, with Node's own test runner
-npm run i18n       # what each translation is missing or no longer uses (a report, not a gate)
-```
-
-**Tests cover the helpers in `src/lib`, not the screens** (since 2026-12-10).
-`npm test` runs `frontend/tests/*.test.ts` with `node --test`. Node strips the types
-itself (22.18 or newer), so there is no test dependency; the one piece added is
-`tests/resolve.mjs`, loaded with `--import`: the source imports its neighbours without
-an extension, Node looks for exactly the file named, so a relative import that is not
-found is tried again with `.ts`. Things worth not re-deriving:
-- **Only `.ts` files can be loaded.** Node does not read JSX, so a helper whose imports
-  reach a `.tsx` file cannot be tested this way. The chart arithmetic in
-  `components/charts.tsx` is in that position until it moves to a `.ts` file.
-- **There is no browser.** A helper that reads `localStorage`, `navigator`, `window` or
-  `document` gets a stand-in put on `globalThis` before it is imported
-  (`language.test.ts`). Node has a `navigator` of its own, with the machine's language.
-- **Each test file is its own process and pins what the machine would otherwise
-  decide.** The language: `setLanguageChoice('en')`, or it follows the machine. The time
-  zone: `process.env.TZ` at the top of the file, one zone per file, because `format.ts`
-  keeps its `Intl` formatters and a formatter keeps the zone it was made in
-  (`dates.test.ts` is New York, `dates-east.test.ts` is Cairo).
-- **Expected translations are read from the catalog**, not repeated, so a translator
-  can reword without touching a test. `locales.test.ts` checks every catalog for a
-  lost or misspelled `{placeholder}`.
-- The tests are a TypeScript project of their own (`tsconfig.test.json`), so
-  `npm run build` typechecks them, inside the Docker build too.
-- **A request in the dashboard writes its path out in the call** (``api.get(`/api/plans/${id}`)``): `backend/tests/test_dashboard_calls.py` reads the calls from `frontend/src` and checks each against the app's routes. A placeholder that picks between routes instead of standing for an id goes in `CHOICES` there.
-- **A day without a time is not a moment.** The API sends plan dates, calendar entries
-  and health days as `2026-06-30`, and `new Date` reads that as midnight UTC: the day
-  before in the Americas, and a time nobody set east of Greenwich. `parseDate` in
-  `format.ts` reads it as local midnight; the first tests found this.
+Dashboard conventions (tests, translations, colours, charts, screens, dialogs, browser sessions) are in `frontend/CLAUDE.md`. Read it before changing anything in `frontend/`.
 
 **Wire-casing warning:** the API's JSON casing is inconsistent per resource — auth,
 feedback and calendar are camelCase; workouts, queue, plans and health-metrics are
 snake_case; plan-notes are mixed. `frontend/src/lib/types.ts` mirrors this exactly on
 purpose. Don't "normalize" one side without the other.
 
-**Dashboard text goes through `t()`.** Write it in English and wrap it:
-`t('Daily steps')`, `t('Last synced {when}', { when })`, and
-`tn('{n} workout', '{n} workouts', n)` for counted text (all from
-`frontend/src/lib/language.ts`). The English text is the key, and text
-without a translation shows in English. A change that adds or rewords text brings Dutch,
-Spanish and Portuguese with it, in `frontend/src/lib/locales/`, in the words each catalog
-already uses for the same thing; `npm run i18n` lists what is missing. An outside
-contributor doesn't have to write them: we add them before the change is released.
-Call `t()` while rendering or in a handler, never at module scope: a label built when the
-file loads keeps the language it loaded in. Don't
-glue a sentence together from translated pieces or pick a plural by hand; give `t()`
-the whole sentence with `{placeholders}`. Screens are being converted one pull request
-at a time, so many still hold bare English text: wrap what you add or change, and leave
-the rest of the screen to its own PR. Text the API sends (`detail` in an error) stays
-English.
-
-**Every colour is a variable in `styles/themes.css`** (since 0.1.57). Write `var(--…)` or a `color-mix` of one, in CSS and TSX alike; `tests/themes.test.ts` fails on a colour written anywhere else (allowed: the QR codes, Strava's dot). Things worth not re-deriving:
-- **The palettes are the phone app's** (`OpenHealthSync/DesignSystem/Palettes.swift`), value for value; a palette changed there is changed here too. The dashboard's own colours (teal, gold, orange, steel, the chart sets) have one value per mode, not per theme. Loopback dark keeps its two purples from before.
-- **`<html>` carries `data-theme` and `data-mode`**, and any element may: that is how Settings shows a theme on a swatch. Variables worked out from others are therefore set on `[data-theme]`, not on `:root`.
-- **Coloured text on a tint of the same colour uses the `-ink` variable** (`--green-ink` on 14% green): on light the plain colour drops under 4.5:1. Glows multiply by `--glow`, which is 0 on light.
-- **`--load-*`, `--macro-*` and `--energy-*` are sets** validated for colour blindness on every theme's cards. Change a set as a whole; the test measures it.
-- **The choice is `lib/appearance.ts`**, per browser like the language. `boot/theme.js` repeats its rules and the twelve page colours, because it has to run before the first paint, outside the bundle (the CSP allows no inline script; the plugin in `vite.config.ts` puts it in the head). `appearance.test.ts` holds the two together: a new theme needs a line in both.
-- **Leaflet draws the route as SVG**, so `var(--accent)` works as a line colour and follows a change by itself. Only the tiles are swapped (`lib/mapTiles.ts`: CARTO's `dark_` to `light_`, any other address untouched).
-
-**Charts are hand-rolled SVG in `components/charts.tsx`** (no charting library), and
-every one stretches a fixed viewBox to the container with `preserveAspectRatio="none"`.
-⚠️ **That means viewBox units are NOT screen pixels** — a pointer event's SVG coordinate
-is meaningless, so `useChartHover` resolves the pointer against the *wrapper element's*
-rect and hands back a data index the chart maps to its own geometry. Hover is one
-primitive (`useChartHover` + `ChartTooltip` + `TipRow` + `Crosshair`), not one per chart;
-`'band'` mode for bars, `'point'` mode for lines/dots. Three things worth not
-re-deriving: (1) the tooltip **pins to the top corner away from the mark** rather than
-tracking it — centred on the mark it covers the mark whenever the card is short (150px
-card vs ~140px tooltip), and a tracking tooltip has no width it can clamp itself to
-without measuring, so it overflows on a narrow screen; (2) **`useChartHover` must be
-called before a chart's early `return null`**, or the hook count changes with the data
-and React throws; (3) sparse series (weight) snap to the nearest real reading resolved
-in **full-day index space** — indexing only the days that have a reading spaces them
-evenly, which they are not, and the marker drifts off the line. Don't add SVG `<title>`
-tooltips back: they're a slow one-line native popup that never fires on a line chart's
-individual points, which is what this replaced.
-**The Health charts place rows by position**, and the API sends no row for a day without
-data: `everyDay` (`lib/everyDay.ts`, since 0.1.56) puts the blank days in, and a new
-chart of daily or weekly rows needs it too. The daily nutrition charts do without on
-purpose: they show logged days only.
-
-**Screens and languages are files of their own (since 0.1.56).** A screen is listed in
-`lib/screens.ts` with its route, a language in `lib/catalogs.ts`. Every `import()` goes
-through `loadChunk` (`lib/chunks.ts`), which reloads the page when the file is gone
-because the server was upgraded: once per build at most, and never when the server's page
-is still the same build. The screens' stylesheets are imported in `screens.ts`, in a fixed
-order, because they build on each other. `setLanguageChoice` takes effect when the catalog
-has arrived; in the tests they are all there from the start (`tests/resolve.mjs`).
-
 **The page is sent with `script-src 'self'`** (`_DASHBOARD_HEADERS` in `main.py`, since
 0.1.56), so an inline script or one from a CDN will not run: import it, so that it is in
 the build. `npm run dev` does not send the header, so such a mistake only shows on a
 served build.
-
-**`Modal` (`components/ui.tsx`) is a `<dialog>` opened with `showModal()`** (since 0.1.56);
-give it its title as `label`. Anything that has to show above an open dialog is rendered
-inside it: the dialog is in the browser's top layer and no z-index reaches over it.
 
 Login is rate-limited (5/min/IP). On any 401 the SPA wipes its token and returns to
 the login screen. The bearer token lives in localStorage (`loopback.*` keys). Because
 of that 401 contract, *authenticated* endpoints that check a password signal "wrong
 password" with **400, never 401** (e.g. `POST /api/auth/password` on a wrong current
 password). Login itself 401s on bad credentials — there is no token to wipe yet.
-
-**One browser, one session, in every tab (since 0.1.36, 2026-11-30):** the
-token is in localStorage, which all tabs share, and every request reads it from there.
-Who the dashboard *shows* is React state per tab, and what it fetched sits in the
-TanStack Query cache. Three things keep those together, all through `show()` in
-`lib/auth.tsx`:
-- **Every change of session drops the cached account data** (`forgetAccountData`).
-  Before, signing out and in as someone else showed the previous account (Settings
-  named it and listed its tokens) until each query happened to refetch.
-- **A `storage` listener makes a tab follow another tab's sign-out or sign-in.** It
-  only changes what the tab holds in memory, **never storage**: a clear from the
-  following tab, arriving late, would wipe the session the other tab just started.
-  `authStorage.save` writes the user last, which the listener takes to mean the
-  session is all there.
-- **`RequireAuth` (`App.tsx`) keys the signed-in screens by session.** Removing a query
-  tells a mounted screen nothing: on a build without the key, a tab switched under a
-  mounted Plans screen kept showing the earlier athlete's plan under the new name.
-- A query asked without a token marks itself `meta: { sessionless: true }` and is kept.
-  Today that is only `useInviteCheck`: accepting an invitation signs the earlier session
-  out with the page still open, and the query, dropped then, would ask again about the
-  code that was just used and write an `invite_failed`.
-- **Known gap, left on purpose** (the user's call, 2026-11-30): a 401 for the *old*
-  token that arrives after a switch still wipes the new session, because `request` in
-  `lib/api.ts` does not compare the token it sent with the one now stored. It needs a
-  request in flight during a switch made by code (an invitation accepted in another tab).
-- Checked in Chrome on 2026-11-30 with two tabs against a local server: sign-out,
-  sign-in, an accepted invitation and a session written over a live one, each followed
-  by the other tab. The dashboard's tests cover only the helpers in `lib/`, so nothing
-  automated guards it.
 
 Account management is fully in the dashboard (admin CRUD on `/api/admin/users` —
 role-guarded, deactivation revokes all tokens, deletion see "Deleting an account"
@@ -267,7 +105,7 @@ maintainer, for claiming the listing on glama.ai; Glama builds the standalone co
 Two places describe how the server is installed, reached, connected and kept running, and a change to any of that goes in both:
 
 - **`README.md` here**, versioned with the code: someone on an older release reads the README at that tag. It stays complete; it is not shortened in favour of the site.
-- **The site, <https://loopback.ardenlab.dev/docs/>** (repository `aderaaij/loopback.ardenlab.dev`, usually checked out at `~/projects/web/loopback.ardenlab.dev`; the pages are Markdown in `src/pages/docs/`, and its README says how they are put together). It describes the latest release only, and walks through the whole product: server, phone app and assistant.
+- **The site, <https://loopback.ardenlab.dev/docs/>** (repository `aderaaij/loopback.ardenlab.dev`, usually checked out at `~/projects/loopback/loopback.ardenlab.dev`; the pages are Markdown in `src/pages/docs/`, and its README says how they are put together). It describes the latest release only, and walks through the whole product: server, phone app and assistant.
 
 What needs the site changed too: the install steps, a setting in `.env` (its Configuration page lists them all), the ways to expose the server and the add-ons under `deploy/`, hosting on Railway or Render (`render.yaml`, `deploy/railway/`), invitations and accounts, connecting the phone or an assistant, what a coach token may do, backups and restore, upgrading, and the name of any button or screen those pages quote. That is a separate pull request in the site's repository, and merging it deploys it.
 
@@ -286,7 +124,7 @@ make create_migration m="desc"   # Create new migration
 
 The API runs on port **8001**. Auth is per-user: `POST /api/auth/login` mints opaque `tapi_` bearer tokens (argon2 passwords, SHA-256-hashed tokens); only `/api/health`, `/api/auth/login`, first-run setup, `/api/auth/pairing/redeem` (the phone trading in a QR code, below), `/api/auth/invite/check` and `/api/auth/invite/accept` (someone joining with an invitation link, below) and the OAuth endpoints an assistant calls before it has a token (`/.well-known/oauth-*`, `/oauth/authorize`, `/oauth/token`; see "Signing in from an assistant") are unauthenticated.
 
-**Connecting the phone app with a QR code (since 0.1.34, 2026-11-28):** `backend/app/pairing.py`, whose docstring has the reasoning; routes at the end of `routes/auth.py`; the dashboard's panel is `components/ConnectPhoneModal.tsx` (Settings → Phone app) with the link built in `lib/phonePairing.ts`. The app's half is `PairingLink.swift`, `PairingScannerSheet.swift` and `SessionStore.connect(with:)` in the app repo, and **the two sides have to agree on the link**: `https://loopback.ardenlab.dev/connect/#server=<address>&user=<username>&code=<code>`, each value percent-encoded and all three required. A third repo is involved since: the site (`~/projects/web/loopback.ardenlab.dev`, public repo `loopback.ardenlab.dev`) serves `/.well-known/apple-app-site-association`, which names the app's team and bundle id and the `/connect` path, and the landing page for a phone without the app.
+**Connecting the phone app with a QR code (since 0.1.34, 2026-11-28):** `backend/app/pairing.py`, whose docstring has the reasoning; routes at the end of `routes/auth.py`; the dashboard's panel is `components/ConnectPhoneModal.tsx` (Settings → Phone app) with the link built in `lib/phonePairing.ts`. The app's half is `PairingLink.swift`, `PairingScannerSheet.swift` and `SessionStore.connect(with:)` in the app repo, and **the two sides have to agree on the link**: `https://loopback.ardenlab.dev/connect/#server=<address>&user=<username>&code=<code>`, each value percent-encoded and all three required. A third repo is involved since: the site (`~/projects/loopback/loopback.ardenlab.dev`, public repo `loopback.ardenlab.dev`) serves `/.well-known/apple-app-site-association`, which names the app's team and bundle id and the `/connect` path, and the landing page for a phone without the app.
 - `POST /api/auth/pairing` (a full token, not an admin) makes a code: 32 random bytes, stored as a SHA-256 hash in `pairing_codes`, good once and for five minutes (`CODE_TTL`). `POST /api/auth/pairing/redeem` takes no token and answers in the shape of a login with an ordinary full `api_tokens` row named after the phone. `GET /api/auth/pairing/{id}` is the dashboard asking what became of its code, every two seconds while the panel is open.
 - **Redeeming is one `UPDATE … RETURNING`**, so two phones cannot both get a token from one code. A code of an account that went inactive is refused with a rollback, which leaves the row as it was.
 - **What cancels a waiting code:** a newer code of the same athlete (`create` deletes their earlier rows, and everyone's expired ones, which is all the tidying the table gets), a password change or reset (dashboard and `app.cli set-password`), deactivation. If another place ever changes a password or shuts an account, it needs `pairing.forget` too, and `invites.forget` next to it (invitation links, below).
@@ -848,22 +686,7 @@ The MCP server (`mcp/`) exposes training data to Claude via FastMCP. It talks to
     Connect token were coach tokens, all 59 tools called through `/mcp` with a coach
     token were answered (none refused), and each of the 56 listed routes was let through.
     Not yet done from claude.ai or ChatGPT themselves.
-- Standalone mode remains (`cd mcp && uv run start`): stdio by default, `MCP_TRANSPORT=http`
-  for its own port (8590). Env: `mcp/config/.env` (`TRAINING_API_URL`, `TRAINING_API_KEY`).
-- **Coaching playbook:** `get_coaching_playbook(goal?, experience?)` serves the running-coach
-  methodology any LLM client should follow before creating/revising a plan (server
-  `instructions` direct models to call it). Content is plain markdown in `mcp/training_mcp/coaching/`:
-  `core.md` (evidence-based principles + API mapping, always included) + `goals/<goal>.md`
-  modules (`first_5k` = C25K walk/run, `5k`, `10k`, `half_marathon`, `marathon`,
-  `general_fitness`). Goal files may have top-level `## Beginner/Intermediate/Advanced`
-  sections — the loader returns only the requested level. Adding a goal = dropping a new
-  `goals/<name>.md` **plus** adding the value to the `Goal` Literal in `tools/coaching.py`.
-  Served as a tool (not an MCP prompt) deliberately: tools are the one primitive every MCP
-  client supports, and content updates ship server-side with no client changes.
-- **Token passthrough (multi-user):** an `Authorization` header on the incoming MCP request is forwarded to the backend as-is, so each caller acts as their own Training API user; any presented header disables the fallback (a bad token fails, never silently downgrades). With no header, `TRAINING_API_KEY` (an athlete token, not admin) is the fallback — set `REQUIRE_AUTH_HEADER=true` in the unit/env to disable the fallback once multiple users have network access to :8590. Note: FastMCP's `get_http_headers()` strips `authorization` unless included explicitly (`include={"authorization"}`).
-- **Text-only tool results (2026-07-23):** every tool is wrapped with `@text_result` (`mcp/training_mcp/wire.py`) so results ship as one compact-JSON text block — no `structuredContent`, which FastMCP otherwise duplicates the entire payload into (and which made empty lists render as `{"result": []}`). New tools must add the decorator **under** `@router.tool`. **That one declares what kind of tool it is** (since 0.1.56) with `reads`, `adds`, `sets` or `replaces` from `mcp/training_mcp/annotations.py` (`@router.tool(**reads("Title"))`), and the tool gets a line in `mcp/tests/test_annotations.py`. Overwriting text, a plan or a session counts as destructive (`replaces`); setting a value that can be set back does not (`sets`). LLM-facing payload trimming lives server-side in `backend/app/workout_summary.py`: `strip_samples` (sample arrays → `samplesSummary`, segment-event pruning, float rounding; the arrays are listed in `_SAMPLE_ARRAYS`, so a series the app starts to upload gets a line there, and until it has one any top-level list of `{timestamp, value}` points is summarised under its own key) plus `downsample_timed`/`round_floats` used by the heartrate/splits endpoints; `get_training_summary` and `get_workout_heartrate` are bounded by default (`limit=52` rows / `max_samples=500`).
-- **A coach tool with a `limit` goes through `up_to` in `mcp/training_mcp/cut_lists.py`** (since 0.1.58). It asks for one row more and answers `{"truncated", "items"}` when that row is there, a bare list otherwise. Give it the API's own maximum, above which the API answers 422, and add the tool to `LISTS` in `mcp/tests/test_cut_lists.py`.
-- **The coach's client sends through `_send` in `api_client.py` only** (since 0.1.56). It refuses a path an argument bent out of shape, passes the server's `detail` on for every error, and puts words to a timeout. It does not reuse connections, on purpose.
+- Standalone mode, the coaching playbook, token passthrough, text-only results and the `_send` rule are in `mcp/CLAUDE.md`. Read it before changing anything in `mcp/`.
 
 ## Deployment
 
@@ -892,81 +715,7 @@ docker compose up -d --build     # Deploy changes
 docker compose logs -f backend   # Check logs
 ```
 
-**Built-in HTTPS (`deploy/https/caddy.yml`, unreleased after 0.1.18):** an add-on compose
-file enabled with `COMPOSE_FILE=docker-compose.yml:deploy/https/caddy.yml` + `DOMAIN=` in
-`.env` (override files with `!override`, same pattern as `deploy/demo`; not compose
-profiles, because a profile cannot change the `app` service's ports). Things worth not
-re-deriving:
-- **Caddy does NOT share the app's network namespace** (`network_mode: service:app`),
-  tempting as it is (the API would see a loopback peer and trust `X-Forwarded-For` with no
-  config). Tested: when the app container restarts on its own — crash, `docker restart` —
-  the sidecar is left in a dead namespace and the site stays down until someone restarts
-  the sidecar; a plain `docker compose up -d` does not fix it. Any future sidecar
-  (Tailscale, cloudflared) has the same problem.
-- **Client addresses come from uvicorn's proxy-header handling, not app code**:
-  `client_ip()` and slowapi both read `request.client.host`, which uvicorn rewrites from
-  `X-Forwarded-For` only for peers in `FORWARDED_ALLOW_IPS` (default: loopback only). The
-  Caddy file sets `*`, which is sound only because the same file makes port 8001
-  loopback-only; the two settings must stay together.
-
-**Tailscale add-on (`deploy/tailscale/tailscale.yml` + `serve.json`, since 0.1.30):** enabled with `COMPOSE_FILE=docker-compose.yml:deploy/tailscale/tailscale.yml`.
-A `tailscale/tailscale` container that is a tailnet device of the server's own, with two
-entrances on one name: 8443 for the tailnet (everything) and 443 through Funnel (the
-coach's four paths only). Things worth not re-deriving:
-- **What is public is the list in `serve.json`**, which Tailscale applies itself
-  (`TS_SERVE_CONFIG`; `${TS_CERT_DOMAIN}` in it is filled in by the container, so no name
-  is written down). Every other path gets Tailscale's own 404. A path there is a prefix,
-  which is why `main.py` refuses `/mcp/…` and friends instead of serving the dashboard.
-  A new endpoint an assistant has to call needs a line in that file.
-- **No hostname is configured anywhere.** The add-on sets `OAUTH_AUTHORIZATION_PORT=8443`,
-  from which the server derives both directions: the approval page is the requesting
-  host on 8443 (`approval_origin`), and the coach's public address shown in the
-  dashboard's Connect dialog is the dashboard's host without the port
-  (`coach_url_for_dashboard`, served as `coachUrl` in `/api/config`). The discovery
-  documents themselves are never rewritten: asked on 8443 the server describes the 8443
-  entrance, or a client on the tailnet would be told a resource address that is not the
-  one it was given.
-- **What a new person's device needs is said in the dashboard, from the address alone**
-  (`frontend/src/lib/reach.ts`): a Tailscale address, a private one, or a name, which is
-  left alone because a public name asks nothing of anybody and cannot be told apart from
-  one that only resolves on a VPN. A link to a server a device cannot reach opens no
-  page at all, so the invite dialog is the only place this can be said. The approval
-  page's address is served as `coachSignInOrigin` in `/api/config`
-  (`sign_in_origin_for_dashboard`); it is the dashboard's own unless `PUBLIC_URL` or
-  `OAUTH_AUTHORIZATION_ORIGIN` says otherwise, and only then do the invite and Connect
-  dialogs name it and try it from the browser. The app has the same test of what a
-  Tailscale address is (`ServerReach.swift`): change the two together.
-- **It is its own container on the compose network, not a sidecar in the app's network
-  namespace**, for the reason given for Caddy above; `serve.json` proxies to `app:8001`.
-  It runs Tailscale's userspace networking (the image's default), so it needs no
-  `NET_ADMIN` and no `/dev/net/tun`; Serve and Funnel work in that mode.
-- **Same pair of settings as the Caddy file**, for the same reason: port 8001 on the
-  host's loopback only, and `FORWARDED_ALLOW_IPS=*`. Tailscale overwrites a forged
-  `X-Forwarded-For` (checked), so the audit trail showed the real public address for a
-  Funnel caller and the 100.x address for a tailnet one.
-- **Joining the tailnet needs no auth key**: without `TS_AUTHKEY` the container logs a
-  login link. The device's identity is in the `tailscale_state` volume.
-- ⚠️ **The image's own start-up (`containerboot`) gives a person 60 seconds to use that
-  link**, then exits with "tailscale up failed: context deadline exceeded"; the restart
-  makes a new node key and a new link. A link approved late signs in the *old* key: the
-  tailnet gains a dead device by the chosen name and the next real one becomes
-  `<name>-1`. 0.1.30 shipped with this, because the one test of the link flow was
-  approved after 51 seconds; it failed on first real use. Since 0.1.31 the service's
-  `command` signs in first with a plain `tailscaled` + `tailscale login` (no time
-  limit), only when the state says `NeedsLogin` and there is no `TS_AUTHKEY`, and then
-  `exec`s containerboot. Not `tailscale up` for that step: on a node that containerboot
-  has already configured it refuses to run without all the flags containerboot used.
-- Funnel has to be allowed for the device by the tailnet's policy (`funnel` node
-  attribute) and HTTPS certificates enabled; without Funnel the tailnet entrance still
-  works. A new Funnel name is found by scanners within a minute of its certificate.
-- Tested 2026-11-27 with the repo's own compose file plus the add-on on the dev Mac: a
-  whole sign-in through the two entrances with curl (Claude's real client document,
-  token, tool call), and the public side probed for everything else. Not repeated from
-  claude.ai itself with the container in the path; the same server build was, behind
-  host Tailscale.
-- With Tailscale already on the host (ardencore), the add-on's device is a second,
-  separate one: the host's own Serve entries keep working, since they point at
-  `127.0.0.1:8001`, which stays published.
+**HTTPS and Tailscale add-ons:** notes are in `deploy/CLAUDE.md`; read it before changing anything in `deploy/`. Two rules reach outside that folder: a new endpoint an assistant has to call needs a line in `deploy/tailscale/serve.json`, and the Tailscale address test in `frontend/src/lib/reach.ts` changes together with the app's `ServerReach.swift`.
 
 **Railway and Render (since 0.1.54; written 2026-12-18, cut down 2026-12-22):** offered as an option for others and marked in the README as community-supported and not tried; the maintainer runs neither. `render.yaml` at the repository root is a Render Blueprint, set up from a fork, and `deploy/railway/README.md` is the recipe for a Railway template, which only a Railway account can create. **Neither has a button in the README until somebody has deployed it once** (Render's would be `https://render.com/deploy?repo=…`): a click costs a stranger about $16 a month and puts their health data there. When one has been tried, the README's note on that platform goes too. What the server itself does for a hosted database is in the section above. README "Hosting on Railway or Render" is what users read. Things worth not re-deriving:
 - **The image tag is `0.1` in both**, not `latest` (unreleased `main`) and not an exact release: it follows the patch releases the README calls always safe, works from the first 0.1.x that has the rewrite whatever it is numbered, and leaves the file alone until a 0.2. Render never pulls a new image by itself ("Image-backed services do not automatically redeploy"; every deploy re-pulls the tag). Railway offers image updates, and applies them on a schedule when the user switches that on; how it reads `0.1` was not tried. It sends template updates only for templates built on a repository.
