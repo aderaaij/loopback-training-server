@@ -490,6 +490,7 @@ export const esES: Catalog = {
     'Loading workout…': 'Cargando el entrenamiento…',
     'Avg pace': 'Ritmo medio',
     'Avg HR': 'FC media',
+    'Elevation gain': 'Desnivel positivo',
     Energy: 'Energía',
     'No heart-rate samples recorded for this session.': 'No se registró la frecuencia cardiaca en esta sesión.',
     Route: 'Ruta',
