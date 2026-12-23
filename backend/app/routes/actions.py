@@ -14,6 +14,7 @@ from app.models.queue import WorkoutQueue
 from app.models.workout import Workout
 from app.routes.queue import _scheduled_date_from_data, queue_item_for_session_id, with_readable_date
 from app.schemas.action import ActionCreate, ActionCreatedRead, ActionRead
+from app.step_results import WATCH_LAG, surely_ran, with_edit_noted
 from app.tenancy import get_owned
 from app.was_skipped import set_composition
 
@@ -151,12 +152,15 @@ def _ran_before(db, user, item: WorkoutQueue, action: WorkoutAction) -> bool:
     `completed` alone does not say it: an edit can reach the watch, be run,
     and be acknowledged after that. Only the start of the runs that count for
     the session does. With none, or one that started later, it is unknown
-    which version was run, and the edit is taken as it always was.
+    which version was run, and the edit is taken as it always was. So it is
+    when the stored one may not be what the watch had at the start of the run
+    (app/step_results.py): there is nothing to protect then, and the edit may
+    be the one that puts it right.
     """
     last_start = db.scalar(
         select(func.max(Workout.start_date)).where(Workout.user_id == user.id, Workout.plan_workout_id == item.id)
     )
-    return last_start is not None and last_start < action.created_at
+    return last_start is not None and last_start < action.created_at and surely_ran(item.workout_data, last_start)
 
 
 @router.delete("/{action_id}", status_code=status.HTTP_200_OK)
@@ -192,7 +196,17 @@ def acknowledge_action(action_id: uuid.UUID, db: DbSession, user: CurrentUser):
             tracking = item.title == (old_name[:255] if isinstance(old_name, str) else old_name)
             if isinstance(new_name, str) and new_name and tracking:
                 item.title = new_name[:255]
-            set_composition(item, action.composition)
+            # The phone may have put it on the watch at any moment since the
+            # action was queued.
+            set_composition(
+                item,
+                with_edit_noted(
+                    item.workout_data,
+                    action.composition,
+                    since=action.created_at,
+                    until=datetime.now(timezone.utc) + WATCH_LAG,
+                ),
+            )
             item.scheduled_date = _scheduled_date_from_data(action.composition) or item.scheduled_date
         elif action.action == "delete" and item.status != "completed":
             # Removed from the watch: retire the item like a skipped session

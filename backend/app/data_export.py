@@ -67,6 +67,7 @@ from app.models import (
     WorkoutInventory,
     WorkoutQueue,
 )
+from app.step_results import without_history
 
 # Rows read from the database at once, and bytes gathered before they are sent.
 _PAGE = 500
@@ -308,6 +309,9 @@ def export_zip(engine: Engine, user_id: uuid.UUID, tz: tzinfo, made_on: date, ve
         stem = _workout_stem(row, tz)
         return {"local_date": stem[:10], **row, "file": f"workouts/{stem}.json"}
 
+    def without_steps_history(row: dict) -> dict:
+        return {**row, "workout_data": without_history(row["workout_data"])}
+
     def same(row: dict) -> dict:
         return row
 
@@ -323,6 +327,8 @@ def export_zip(engine: Engine, user_id: uuid.UUID, tz: tzinfo, made_on: date, ve
             if spec.table is Workout.__table__:
                 columns = [c for c in columns if c.name != "data"]
                 extend = with_day_and_file
+            elif spec.table is WorkoutQueue.__table__:
+                extend = without_steps_history
 
             with archive.open(f"json/{spec.name}.json", "w") as entry:
                 between = "[\n"

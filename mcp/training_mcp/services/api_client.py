@@ -228,6 +228,10 @@ class TrainingClient:
         """Get splits for a workout."""
         return await self._request("GET", f"/api/workouts/{workout_id}/splits")
 
+    async def get_workout_steps(self, workout_id: str) -> list | dict:
+        """Get a workout's steps, planned against run."""
+        return await self._request("GET", f"/api/workouts/{workout_id}/steps")
+
     async def get_workout_heartrate(
         self, workout_id: str, max_samples: int | None = None
     ) -> list | dict:

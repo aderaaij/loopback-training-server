@@ -61,6 +61,33 @@ export const esES: Catalog = {
     'This takes your coach’s analysis off this workout, here and in the phone app. The workout itself stays as it is, and your coach can write a new one.':
       'Esto quita el análisis de tu entrenador de este entrenamiento, aquí y en la app del móvil. El entrenamiento no cambia, y tu entrenador puede escribir uno nuevo.',
 
+    // components/StepResults.tsx and lib/workoutSteps.ts
+    'Step by step': 'Paso a paso',
+    Step: 'Paso',
+    Pace: 'Ritmo',
+    'In small under each step, its pace or its heart rate is what was planned.':
+      'En pequeño, debajo de cada paso, de su ritmo o de su frecuencia cardiaca, está lo previsto.',
+    'Pace over a short rep comes from GPS and can be several seconds off, so look at the reps together.':
+      'El ritmo de una repetición corta viene del GPS y puede desviarse varios segundos, así que mira las repeticiones en conjunto.',
+    'Heart rate trails the effort, so it is only held against its target on steps of 5 minutes or more.':
+      'La frecuencia cardiaca va por detrás del esfuerzo, así que solo se compara con su objetivo en pasos de 5 minutos o más.',
+    'Rep {n} of {total}': 'Repetición {n} de {total}',
+    'Step {n}': 'Paso {n}',
+    'Zone {n}': 'Zona {n}',
+    'Not run': 'Sin hacer',
+    'On target': 'En el objetivo',
+    Faster: 'Más rápido',
+    Slower: 'Más lento',
+    'Heart rate lower': 'FC más baja',
+    'Heart rate higher': 'FC más alta',
+    'Cut short': 'Acortado',
+    'The planned session was changed and this run may have followed the earlier version, so the steps are shown as the watch recorded them.':
+      'La sesión prevista se cambió y puede que esta carrera siguiera la versión anterior, así que los pasos se muestran tal como los registró el reloj.',
+    'The planned session is no longer there, so the steps are shown as the watch recorded them.':
+      'La sesión prevista ya no existe, así que los pasos se muestran tal como los registró el reloj.',
+    'These steps do not fit the planned session, so they are shown as the watch recorded them.':
+      'Estos pasos no encajan con la sesión prevista, así que se muestran tal como los registró el reloj.',
+
     // screens/Workouts.tsx (the mark for an analysis only, so far)
     'Has an analysis from your coach': 'Tiene un análisis de tu entrenador',
 

@@ -2,7 +2,8 @@
 """Seed a Loopback instance with a synthetic demo athlete.
 
 Creates athlete "sofia" and fills ~16 weeks of realistic training through the
-public API only (no DB access): runs with splits/heart-rate/cadence/GPS routes,
+public API only (no DB access): runs with splits/heart-rate/cadence/GPS routes
+and the watch's records of each step on the planned quality sessions,
 Hevy-style strength sessions, daily health metrics, nights, nutrition logs, a completed
 and an active training plan, a strength schedule, queued sessions (past ones
 completed, one skipped with feedback), fuelling products with a plan and a log
@@ -249,6 +250,80 @@ def make_run(
     if kind in ("tempo", "intervals") and rng.random() < 0.5:
         payload["effortScore"] = round(min(10, max(1, est + rng.choice([-1, 0, 0, 1]))), 1)
     return payload
+
+
+def run_of_session(run: dict, day: date, kind: str, comp: dict, rng: random.Random) -> dict:
+    """A quality run rebuilt from the session it did, with the records the
+    watch leaves of each step, so its page shows how every rep went.
+
+    The steps decide the distance, the duration and the splits; the effort
+    stays that of `run`. A step's place is counted as the watch counts it:
+    warmup, blocks and cooldown in order, each from 0.
+    """
+    def ran(place: str, step: dict, easy: tuple[float, float]) -> tuple[str, float, float]:
+        goal = step["goal"]
+        pace = rng.uniform(*easy)
+        if alert := step.get("alert"):
+            # Mostly inside the window, now and then a few seconds out.
+            pace = rng.uniform(1000 / alert["max"] - 1, 1000 / alert["min"] + 3)
+        if goal["type"] == "time":
+            return place, goal["value"], goal["value"] / pace * 1000
+        metres = goal["value"] + rng.uniform(1, 5)
+        return place, metres * pace / 1000, metres
+
+    steps = [ran("0.0.0", comp["warmup"], (380, 398))]
+    for part, block in enumerate(comp["blocks"], start=1):
+        for rep in range(block["iterations"]):
+            for place, step in enumerate(block["steps"]):
+                steps.append(ran(f"{part}.{rep}.{place}", step, (402, 430)))
+    steps.append(ran(f"{len(comp['blocks']) + 1}.0.0", comp["cooldown"], (392, 410)))
+
+    total_s = sum(seconds for _, seconds, _ in steps)
+    total_m = sum(metres for _, _, metres in steps)
+    out = make_run(day, (6, 40), kind, total_m / 1000, total_s / total_m * 1000, rng, run["planWorkoutId"])
+    out.pop("effortScore", None)
+    out.update({k: run[k] for k in ("estimatedEffortScore", "effortScore") if k in run})
+    start = datetime.fromisoformat(out["startDate"].replace("Z", "+00:00"))
+    out["duration"] = round(total_s, 1)
+    out["endDate"] = iso(start + timedelta(seconds=total_s))
+    out["heartRate"] = hr_samples(kind, total_s, start, rng)
+    out["cadence"] = cadence_samples(total_s, start, rng, 172)
+
+    def clock_at(metres: float) -> float:
+        """When the run had covered this much, in seconds from its start."""
+        seconds = 0.0
+        for _, step_s, step_m in steps:
+            if metres <= step_m:
+                return seconds + step_s * metres / step_m
+            seconds, metres = seconds + step_s, metres - step_m
+        return seconds
+
+    covered = 0.0
+    for split in out["splits"]:
+        begin, covered = clock_at(covered), covered + split["distance"]
+        end = clock_at(covered)
+        split.update(
+            duration=round(end - begin, 1),
+            pace=round((end - begin) / split["distance"] * 1000, 1),
+            startDate=iso(start + timedelta(seconds=begin)),
+            endDate=iso(start + timedelta(seconds=end)),
+        )
+
+    rates = [s["value"] for s in out["heartRate"]]  # one every 30 seconds
+    at, out["activities"] = 0.0, []
+    for place, seconds, metres in steps:
+        within = rates[math.ceil(at / 30):math.ceil((at + seconds) / 30)] or rates[-1:]
+        out["activities"].append({
+            "activityType": "running",
+            "startDate": iso(start + timedelta(seconds=at)),
+            "endDate": iso(start + timedelta(seconds=at + seconds)),
+            "duration": round(seconds, 1),
+            "totalDistance": round(metres, 1),
+            "averageHeartRate": round(sum(within) / len(within), 1),
+            "metadata": {"WOIntervalStepKeyPath": place},
+        })
+        at += seconds
+    return out
 
 
 def make_simple(day: date, start_hm: tuple[int, int], activity: str, minutes: float, source: str,
@@ -854,6 +929,10 @@ def main() -> None:
                 n_done += 1
                 if not args.skip_workouts:
                     run = make_run(day, (6, 40), kind, dist, pace_of(kind, day), rng, plan_workout_id=item["id"])
+                    if kind in ("intervals", "tempo"):
+                        # A generator of its own, so the other seeded values stay as they were.
+                        own_rng = random.Random(f"{args.seed}:steps:{day.isoformat()}")
+                        run = run_of_session(run, day, kind, comp, own_rng)
                     api.req("POST", "/api/workouts", run)
                     n_workouts += 1
                     planned_runs.append((kind, title, run))

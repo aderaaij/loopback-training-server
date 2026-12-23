@@ -18,6 +18,7 @@ from app.models.setback import Setback
 from app.models.user import User
 from app.plan_return import shifted_metadata, shifts, suggested
 from app.plan_return_service import apply_choice, options_for
+from app.step_results import HISTORY_KEY
 
 SETBACKS = "/api/setbacks"
 CONTEXT = "/api/plan-notes/context"
@@ -252,6 +253,33 @@ def test_an_edit_the_phone_has_not_seen_is_kept_and_a_delete_is_left(client_a):
     assert last["workoutId"] == edited["id"]
     assert last["composition"]["displayName"] == "New name"
     assert sessions(client_a)[deleted["id"]]["scheduled_date"][:10] == day(2).isoformat()
+
+
+def test_new_steps_the_phone_has_not_seen_are_not_taken_for_the_ones_on_the_watch(client_a, session_factory):
+    """The move stores a waiting edit at once, the watch gets it later; and a
+    session planned again starts without the history of the one it repeats."""
+    plan = make_plan(client_a)
+    ahead = queue(client_a, plan, 1, "Reps", "synced")
+    lost = queue(client_a, plan, -10, "Lost", "synced")
+    steps = [{"iterations": 1, "steps": [{"goal": {"type": "time", "value": 600}}]}]
+    client_a.patch(f"/api/queue/{lost['id']}", json={"workoutData": {**lost["workout_data"], "blocks": steps}})
+    new = {**ahead["workout_data"], "blocks": steps}
+    client_a.post("/api/workouts/actions", json={"workoutId": ahead["id"], "action": "edit", "composition": new})
+    choose(client_a, ill(client_a), "continue")
+
+    def stored():
+        with session_factory() as db:
+            return {str(i.id): (i.title, i.workout_data) for i in db.query(WorkoutQueue)}
+
+    assert stored()[ahead["id"]][1]["blocks"] == steps
+    assert stored()[ahead["id"]][1][HISTORY_KEY][0]["until"] is None
+    (again,) = [data for i, (title, data) in stored().items() if title == "Lost" and i != lost["id"]]
+    assert HISTORY_KEY in stored()[lost["id"]][1] and HISTORY_KEY not in again
+
+    for action in client_a.get("/api/workouts/actions").json():
+        assert HISTORY_KEY not in action["composition"]
+        assert client_a.delete(f"/api/workouts/actions/{action['id']}").status_code == 200
+    assert stored()[ahead["id"]][1][HISTORY_KEY][0]["until"] is not None
 
 
 def test_a_run_keeps_its_time_of_day_when_the_clocks_change():

@@ -45,6 +45,7 @@ import type {
   WorkoutListItem,
   WorkoutRead,
   WorkoutSplit,
+  WorkoutSteps,
   WorkoutSummaryRow,
 } from './types'
 
@@ -416,6 +417,15 @@ export function useWorkoutContext(id: string | undefined) {
   return useQuery({
     queryKey: ['workout', id, 'context'],
     queryFn: () => api.get<WorkoutContext>(`/api/workouts/${id}/context`),
+    enabled: !!id,
+  })
+}
+
+/** The steps of a structured session, planned against run. */
+export function useWorkoutSteps(id: string | undefined) {
+  return useQuery({
+    queryKey: ['workout', id, 'steps'],
+    queryFn: () => api.get<WorkoutSteps>(`/api/workouts/${id}/steps`),
     enabled: !!id,
   })
 }

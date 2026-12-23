@@ -50,6 +50,7 @@ from app.models import (
     WorkoutInventory,
     WorkoutQueue,
 )
+from app.step_results import HISTORY_KEY
 
 START = datetime(2026, 11, 1, 23, 30, tzinfo=timezone.utc)
 GPX = "{http://www.topografix.com/GPX/1/1}"
@@ -198,6 +199,12 @@ def test_it_holds_every_table_of_the_athlete_and_nothing_of_anyone_else(client_a
     assert listed(archive, "account")[0]["username"] == "alice"
     assert listed(archive, "setback_checkins")[0]["note"] == "alice-mark"
     assert listed(archive, "workout_analyses")[0]["workout_id"] == str(run)
+
+
+def test_a_session_is_exported_without_the_servers_notes_on_its_edits(client_a, user_a, session_factory):
+    noted = {"displayName": "Reps", HISTORY_KEY: [{"steps": "0a1b", "since": "2026-11-01T00:00:00+00:00", "until": None}]}
+    add(session_factory, WorkoutQueue(user_id=user_a[0], activity_type="running", title="Reps", workout_data=noted))
+    assert listed(download(client_a), "planned_sessions")[0]["workout_data"] == {"displayName": "Reps"}
 
 
 def test_it_holds_no_secrets(client_a, user_a, session_factory):

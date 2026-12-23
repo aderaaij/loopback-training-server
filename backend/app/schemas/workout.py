@@ -16,6 +16,7 @@ from pydantic import (
 
 from app.local_day import zone
 from app.schemas.bounds import Instant
+from app.schemas.queue import StoredComposition
 
 
 # The measurements an upload carries, all optional.
@@ -349,7 +350,7 @@ class WorkoutContextQueueItem(BaseModel):
     # The pair that was picked for the session ahead of the run, if any. The
     # pair the workout was done in is the workout's own shoe_id.
     planned_shoe_id: uuid.UUID | None = None
-    workout_data: dict | None
+    workout_data: StoredComposition
     completed_at: datetime | None
 
 

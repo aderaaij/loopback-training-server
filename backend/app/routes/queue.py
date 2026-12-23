@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 
 from app import session_dates
 from app.auth import CurrentUser
@@ -24,6 +24,7 @@ from app.schemas.queue import (
     SessionShoeUpdate,
 )
 from app.schemas.validation import ValidationWarning
+from app.step_results import WATCH_LAG, with_delivery_noted, with_edit_noted, without_history
 from app.tenancy import get_owned
 from app.validation_service import owned_plan_or_none, run_validation
 from app.was_skipped import set_composition, set_status
@@ -64,7 +65,7 @@ def _new_item(user, payload: QueueItemCreate, created_at: datetime | None = None
         activity_type=payload.activity_type,
         title=payload.title,
         description=payload.description,
-        workout_data=dated_composition(payload.workout_data, payload.scheduled_date),
+        workout_data=dated_composition(without_history(payload.workout_data), payload.scheduled_date),
         plan_id=payload.plan_id,
         scheduled_date=payload.scheduled_date or _scheduled_date_from_data(payload.workout_data),
         # Left out, the database fills it in.
@@ -227,7 +228,11 @@ def update_queue_item(item_id: uuid.UUID, payload: QueueItemUpdate, db: DbSessio
     if payload.description is not None:
         item.description = payload.description
     if payload.workout_data is not None:
-        set_composition(item, payload.workout_data)
+        # Not on the watch by this alone: see step_results.py.
+        set_composition(
+            item,
+            with_edit_noted(item.workout_data, payload.workout_data, since=datetime.now(timezone.utc), until=None),
+        )
         item.scheduled_date = _scheduled_date_from_data(payload.workout_data)
     if payload.scheduled_date is not None:
         item.scheduled_date = payload.scheduled_date
@@ -280,7 +285,7 @@ def _as_composition(item: WorkoutQueue) -> dict:
     planned on it (`plannedShoeId`, null when none is). Its date is one the
     app can read, whatever was stored: a single one it cannot fails the whole
     list."""
-    composition = dict(session_dates.repaired(item.workout_data or {}, item.scheduled_date))
+    composition = dict(session_dates.repaired(without_history(item.workout_data) or {}, item.scheduled_date))
     # Use the queue item's ID so the app can DELETE /api/workouts/queue/{id}
     composition["id"] = str(item.id)
     # Held in a column, never in workout_data: whatever a stored composition
@@ -341,17 +346,19 @@ def app_get_scheduled(
     return [_as_composition(item) for item in db.scalars(q).all()]
 
 
-def _confirm_on_watch(db, item: WorkoutQueue) -> None:
+def _confirm_on_watch(db, user, item_id: uuid.UUID) -> None:
     """The app has put the session on the watch: `synced`, unless it is past
     that. A session completed or skipped stays so, or `/scheduled` would hand
-    it to the watch again. The database decides, by the status at that moment:
-    the athlete can be skipping the session while the confirmation comes in."""
-    db.execute(
-        update(WorkoutQueue)
-        .where(WorkoutQueue.id == item.id, WorkoutQueue.status.in_(("pending", "fetched")))
-        .values(status="synced", fetched_at=func.coalesce(WorkoutQueue.fetched_at, datetime.now(timezone.utc)))
-        .execution_options(synchronize_session=False)
-    )
+    it to the watch again. The row is held while this is decided: the athlete
+    can be skipping the session while the confirmation comes in."""
+    item = get_owned(db, WorkoutQueue, item_id, user, lock=True)
+    if item.status in ("pending", "fetched"):
+        now = datetime.now(timezone.utc)
+        if item.status == "pending":
+            # The phone fetched it as it is stored now.
+            item.workout_data = with_delivery_noted(item.workout_data, until=now + WATCH_LAG)
+        item.status = "synced"
+        item.fetched_at = item.fetched_at or now
     db.commit()
 
 
@@ -359,7 +366,7 @@ def _confirm_on_watch(db, item: WorkoutQueue) -> None:
 def app_mark_queue_item_synced(item_id: uuid.UUID, db: DbSession, user: CurrentUser):
     """Mark a queue item as synced to Apple Watch (previously deleted it).
     Older app builds confirm with this one."""
-    _confirm_on_watch(db, get_owned(db, WorkoutQueue, item_id, user))
+    _confirm_on_watch(db, user, item_id)
 
 
 @workout_queue_router.patch("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -369,7 +376,7 @@ def app_mark_queue_item_synced_patch(item_id: uuid.UUID, db: DbSession, user: Cu
     No body is parsed: whatever the app sends, a confirmed install means
     `synced`. Statuses past `synced` (completed/skipped) are never downgraded.
     """
-    _confirm_on_watch(db, get_owned(db, WorkoutQueue, item_id, user))
+    _confirm_on_watch(db, user, item_id)
 
 
 def _session_shoe(item: WorkoutQueue) -> SessionShoeRead:

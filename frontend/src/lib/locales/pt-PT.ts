@@ -285,6 +285,33 @@ export const ptPT: Catalog = {
     'Load is a workout’s effort (1 to 10) times its minutes, added up per week. It shows how much you did against what you are used to. It is not a risk score and does not predict injury.':
       'A carga é o esforço de um treino (de 1 a 10) multiplicado pelos seus minutos, somada por semana. Mostra quanto fizeste em comparação com o que é habitual para ti. Não é uma pontuação de risco e não prevê lesões.',
 
+    // components/StepResults.tsx and lib/workoutSteps.ts
+    'Step by step': 'Etapa a etapa',
+    Step: 'Etapa',
+    Pace: 'Ritmo',
+    'In small under each step, its pace or its heart rate is what was planned.':
+      'Em letra pequena, por baixo de cada etapa, do ritmo ou da frequência cardíaca, está o que foi planeado.',
+    'Pace over a short rep comes from GPS and can be several seconds off, so look at the reps together.':
+      'O ritmo de uma repetição curta vem do GPS e pode ter um desvio de vários segundos, por isso convém ver as repetições em conjunto.',
+    'Heart rate trails the effort, so it is only held against its target on steps of 5 minutes or more.':
+      'A frequência cardíaca atrasa-se em relação ao esforço, por isso só é comparada com o objetivo em etapas de 5 minutos ou mais.',
+    'Rep {n} of {total}': 'Repetição {n} de {total}',
+    'Step {n}': 'Etapa {n}',
+    'Zone {n}': 'Zona {n}',
+    'Not run': 'Não feita',
+    'On target': 'No objetivo',
+    Faster: 'Mais rápido',
+    Slower: 'Mais lento',
+    'Heart rate lower': 'FC mais baixa',
+    'Heart rate higher': 'FC mais alta',
+    'Cut short': 'Encurtada',
+    'The planned session was changed and this run may have followed the earlier version, so the steps are shown as the watch recorded them.':
+      'A sessão planeada foi alterada e esta corrida pode ter seguido a versão anterior, por isso as etapas aparecem tal como o relógio as registou.',
+    'The planned session is no longer there, so the steps are shown as the watch recorded them.':
+      'A sessão planeada já não existe, por isso as etapas aparecem tal como o relógio as registou.',
+    'These steps do not fit the planned session, so they are shown as the watch recorded them.':
+      'Estas etapas não correspondem à sessão planeada, por isso aparecem tal como o relógio as registou.',
+
     // screens/Workouts.tsx
     'This month': 'Este mês',
     'Run distance': 'Distância de corrida',

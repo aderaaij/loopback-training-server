@@ -1,12 +1,16 @@
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.bounds import Composition, Instant, in_range
 from app.schemas.validation import ValidationWarning
 from app.session_dates import repaired
+from app.step_results import without_history
+
+# A stored composition as it is sent out.
+StoredComposition = Annotated[dict | None, AfterValidator(without_history)]
 
 
 class QueueItemCreate(BaseModel):
@@ -29,7 +33,7 @@ class QueueItemRead(BaseModel):
     activity_type: str
     title: str
     description: str | None
-    workout_data: dict | None
+    workout_data: StoredComposition
     plan_id: uuid.UUID | None
     status: str
     scheduled_date: datetime | None

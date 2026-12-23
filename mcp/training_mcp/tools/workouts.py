@@ -554,37 +554,100 @@ async def get_workout_heartrate(
         return {"error": str(e)}
 
 
+def _readable_step(step: dict) -> None:
+    """Add a step's pace and its pace target written out in both units, slow
+    end last, so they are quoted and not converted by hand."""
+    per_mile = METERS_PER_MILE / 1000.0
+    pace = step.get("pace")
+    if isinstance(pace, (int, float)) and pace > 0:
+        step["pace_per_km"] = clock(pace)
+        step["pace_per_mile"] = clock(pace * per_mile)
+    target = step.get("target")
+    if isinstance(target, dict) and target.get("pace_fast") and target.get("pace_slow"):
+        fast, slow = target["pace_fast"], target["pace_slow"]
+        target["pace_per_km"] = f"{clock(fast)}-{clock(slow)}"
+        target["pace_per_mile"] = f"{clock(fast * per_mile)}-{clock(slow * per_mile)}"
+
+
 @workouts_router.tool(**reads("Workout intervals"))
 @text_result
 async def get_workout_activities(workout_id: str) -> dict | list:
     """
-    Get the interval/segment breakdown of a workout (warmup, work, rest periods).
+    Get the steps of a structured workout (warmup, reps, recoveries,
+    cooldown), what was planned next to what was run. This is the tool that
+    answers "did I hit the reps?".
 
-    This extracts the 'activities' array from a workout, which describes the
-    structured program that was followed — one entry per step the watch ran
-    (warmup, work, rest, cooldown), each with distance, duration, heart rate,
-    and timing.
+    The watch leaves one record per step it ran; the server joins them to the
+    session the workout counts for. Each step is held against its own target.
+    There is no verdict on the whole run here: whether the run matched its
+    session is plan_deviation (get_recent_runs).
 
     Args:
         workout_id: UUID of the workout.
 
     Returns:
-        List of activity segment objects, each with: activityType, startDate,
-        endDate, duration, totalDistance, totalEnergyBurned, averageHeartRate,
-        and metadata — metadata.WOIntervalStepKeyPath encodes the position in
-        the composed structure as "block.iteration.step" (e.g. "1.2.0" = 2nd
-        block, 3rd iteration, 1st step; map it to the queue item's blocks to
-        know whether a segment was work or recovery), with
-        WOIntervalStepSuccessful/HKElevationAscended alongside.
-        Returns an empty list if the workout has no structured activities.
+        - matched: true when the steps are those of the planned session,
+          repeats counted out, in order, with steps that were not run
+          included. False when they could not be joined; reason says why, and
+          steps then holds only what the watch recorded, with role, goal and
+          target null. Do not work out yourself which step was which: say
+          that the plan and the run cannot be compared step by step.
+        - reason: null, or
+            no_session: the workout counts for no planned session.
+            session_gone: that session was deleted.
+            no_steps_recorded: the watch wrote no steps (the session was not
+              run with the watch's steps, or another app or device recorded
+              it).
+            no_planned_steps: the session has no steps stored.
+            session_changed: the session's steps were edited, and the watch
+              may have run the version before the edit.
+            steps_differ: the records do not fit the session as it is stored
+              now, so the watch ran something else (an edit since, or a step
+              the watch did not record).
+        - session_id, session_name.
+        - steps, each with:
+            role: warmup, work, recovery or cooldown.
+            block, repeat, repeats: which block of the session (from 1; null
+              for warmup and cooldown) and which repeat of how many. Rep 3 of
+              6 is repeat 3, repeats 6.
+            goal: type (distance in metres, time in seconds, energy in kcal,
+              open) and value.
+            target: null when the step had none. type speed: min and max in
+              m/s, and the same as a pace, pace_per_km and pace_per_mile
+              ("4:55-5:10"). heartRate, cadence, power: min and max.
+              heartRateZone, powerZone: zone.
+            state: done, short (stopped before its goal), not_run, or null
+              when that cannot be said.
+            started_at, distance (metres), duration (seconds, without
+              pauses), pace (seconds per km, also written out as pace_per_km
+              and pace_per_mile), average_heart_rate.
+            in_target, off_target: whether the step's average was inside its
+              target, and if not on which side: faster, slower, lower,
+              higher. On a step whose state is short this is about the part
+              that was run: such a rep was cut short, not hit. Null when
+              there is no target, less than half the step was run, a heart
+              rate target is on a step under 5 minutes, or the target is a
+              zone, cadence or power, which the server cannot judge.
+
+    How to read them:
+      - Pace over a short rep comes from GPS and is noisy. Over 200 to 400 m
+        an error of 5 to 10 seconds per km is ordinary, and trees, tall
+        buildings and a track's bends make it worse. Do not make anything of
+        a rep that is a few seconds outside its target; look at the reps
+        together, and at how the athlete felt.
+      - average_heart_rate covers the whole step, and heart rate takes a
+        minute or more to climb. On a short rep it reads low whatever the
+        effort, and on a short recovery high, so do not judge it there.
+      - Uphill, in heat or into wind, a slower rep can be the right effort.
+      - Quote the pace that matches the athlete's `units` (get_plan_context).
     """
     try:
-        workout = await client.get_workout(workout_id, include_samples=False)
-        if isinstance(workout, dict):
-            data = workout.get("data", {})
-            if isinstance(data, dict):
-                return data.get("activities", [])
-        return []
+        result = await client.get_workout_steps(workout_id)
+        if isinstance(result, dict):
+            for step in result.get("steps") or []:
+                if isinstance(step, dict):
+                    _readable_step(step)
+        return result
     except Exception as e:
         logger.exception(f"Error in get_workout_activities: {e}")
         return {"error": str(e)}
