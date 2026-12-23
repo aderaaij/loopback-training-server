@@ -5,6 +5,8 @@ wrong current — never 401, which the SPA reads as "token dead"), and
 self-service token minting.
 """
 
+import pytest
+
 import threading
 
 from fastapi.testclient import TestClient
@@ -180,6 +182,13 @@ def test_mint_token_with_expiry(client_a):
     # A past expiry mints a token that is already dead — the expiry path 401s.
     past = client_a.post("/api/auth/tokens", json={"name": "Dead", "expiresAt": "2020-01-01T00:00:00Z"})
     assert _client(past.json()["token"]).get("/api/auth/me").status_code == 401
+
+
+@pytest.mark.parametrize("when", ["9999-12-31T23:59:59-10:00", "0001-01-01T00:00:00+10:00", "2300-01-01T00:00:00Z"])
+def test_an_expiry_off_the_calendar_is_refused(client_a, when):
+    """One could be stored and not read back, and then the account's page failed."""
+    assert client_a.post("/api/auth/tokens", json={"name": "Far", "expiresAt": when}).status_code == 422
+    assert client_a.get("/api/auth/me").status_code == 200
 
 
 def test_mint_token_validation(client_a):

@@ -83,8 +83,13 @@ matters far less than keeping the easy majority genuinely easy.
   **never two hard days back-to-back** for non-elites.
 - Single-session caps (Daniels): **T ≤10%** of weekly km, **I ≤8%**,
   **R ≤5%**. I reps ≤5 min; R reps ≤2 min with full recovery.
-- **Long run ≤25–30% of weekly volume**, and capped ~3 h regardless of
-  distance — time on feet governs; slower runners cap by time *(heuristic)*.
+- **Long run: 25–30% of weekly volume is where to start, not a limit**
+  *(heuristic)*. The long-run distances in the goal module win over it, and so
+  does your own judgement of this athlete: a marathon plan on 50–65 km a week
+  cannot reach 32 km inside 30%. What does hold: build it up gradually with
+  stepbacks, keep the rest of the week easy when it is a large share, and cap
+  it at ~3 h whatever the distance. Time on feet governs; slower runners cap
+  by time.
 
 ## 6. Taper (well-supported)
 

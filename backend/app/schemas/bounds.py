@@ -8,7 +8,7 @@ the row was removed by hand.
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import AfterValidator
+from pydantic import AfterValidator, AwareDatetime
 
 _FIRST_YEAR, _LAST_YEAR = 1900, 2199
 
@@ -27,6 +27,8 @@ def _in_range(value: datetime) -> datetime:
 
 
 Instant = Annotated[datetime, AfterValidator(_in_range)]
+# The same, for a moment that has to say its offset.
+AwareInstant = Annotated[AwareDatetime, AfterValidator(_in_range)]
 
 
 def session_date(composition: dict | None) -> datetime | None:
