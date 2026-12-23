@@ -11,6 +11,7 @@ notes are cheap, and missing a note is more costly than saving one too many.
 """
 
 import logging
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 
 from fastmcp import FastMCP
@@ -18,6 +19,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from training_mcp.annotations import adds, reads, replaces
+from training_mcp.cut_lists import cut_note, up_to
 from training_mcp.schemas import NoteKind
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
@@ -25,6 +27,32 @@ from training_mcp.wire import text_result
 logger = logging.getLogger(__name__)
 
 plan_notes_router = FastMCP(name="Plan Notes Tools")
+
+_MOST_NOTES = 200
+
+
+def _hold_to_limit(context: dict, since_days: int, limit: int) -> dict:
+    """Take the note asked for beyond `limit` off again, and say that it exists.
+
+    The limit is about the notes of the window. The older ones that come on top
+    (their expiry is still ahead) stand among them, so the window is counted
+    here and not the list.
+    """
+    start = datetime.now(timezone.utc) - timedelta(days=since_days)
+    notes = context.get("notes") or []
+    recent = [i for i, note in enumerate(notes) if datetime.fromisoformat(note["created_at"]) >= start]
+    if len(recent) < limit or len(recent) == limit < _MOST_NOTES:
+        return context
+    beyond = set(recent[limit:])
+    said = cut_note(
+        f"most important notes of the last {since_days} days",
+        limit,
+        _MOST_NOTES,
+        "list_plan_notes finds the others by kind.",
+        certain=bool(beyond),
+    )
+    kept = [note for i, note in enumerate(notes) if i not in beyond]
+    return {"notes_truncated": said, **context, "notes": kept}
 
 
 @plan_notes_router.tool(**reads("Plan and notes"))
@@ -59,6 +87,8 @@ async def get_plan_context(
           - notes: list of PlanNote objects (id, kind, summary, body,
             importance, conversation_id, expires_at, created_at), ordered
             by importance desc then created_at desc
+          - notes_truncated: only there when `limit` left notes of the window
+            out; says how to get them
           - last_note_age_days: age of the most recent note in the window (or
             null)
           - continuity_hint: a directive for how aggressively to save notes
@@ -93,11 +123,12 @@ async def get_plan_context(
             app is chosen.
     """
     try:
-        return await client.get_plan_context(
+        context = await client.get_plan_context(
             plan_id=plan_id,
             since_days=since_days,
-            limit=limit,
+            limit=min(limit + 1, _MOST_NOTES),
         )
+        return _hold_to_limit(context, since_days, limit)
     except Exception as e:
         logger.exception(f"Error in get_plan_context: {e}")
         return {"error": str(e)}
@@ -214,15 +245,24 @@ async def list_plan_notes(
 
     Returns:
         List of PlanNote objects ordered by importance desc, created_at desc.
+
+        When `limit` cut the list short the answer is an object instead:
+        `truncated` says what is missing and how to get it, `items` is the list.
     """
     try:
-        return await client.list_plan_notes(
-            plan_id=plan_id,
-            kind=kind,
-            conversation_id=conversation_id,
-            since_days=since_days,
-            include_expired=include_expired,
-            limit=limit,
+        return await up_to(
+            limit,
+            _MOST_NOTES,
+            lambda n: client.list_plan_notes(
+                plan_id=plan_id,
+                kind=kind,
+                conversation_id=conversation_id,
+                since_days=since_days,
+                include_expired=include_expired,
+                limit=n,
+            ),
+            "most important notes that match",
+            "Filter by kind or since_days to see fewer at once.",
         )
     except Exception as e:
         logger.exception(f"Error in list_plan_notes: {e}")

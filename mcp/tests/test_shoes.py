@@ -73,7 +73,7 @@ async def test_retired_pairs_can_be_left_out(backend):
 
 async def test_runs_can_be_asked_for_by_pair(backend):
     await _call("get_recent_runs", shoe_id=IN_USE["id"])
-    assert backend[-1] == ("GET", "/api/workouts", {"limit": 10, "shoe_id": IN_USE["id"]})
+    assert backend[-1] == ("GET", "/api/workouts", {"limit": 11, "shoe_id": IN_USE["id"]})
 
 
 async def test_a_pair_is_added_in_meters(backend):

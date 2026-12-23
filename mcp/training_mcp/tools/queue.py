@@ -8,6 +8,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from training_mcp.annotations import adds, reads, replaces, sets
+from training_mcp.cut_lists import up_to
 from training_mcp.schemas import (
     ActivityType,
     BatchWorkoutItem,
@@ -72,9 +73,19 @@ async def list_queued_workouts(
         planned_shoe_id, created_at, fetched_at, completed_at.
         `planned_shoe_id` is the pair of shoes picked for the session ahead of
         the run (an id from get_shoes), null when none is; plan_shoe sets it.
+
+        When `limit` cut the list short the answer is an object instead:
+        `truncated` says what is missing and how to get it, `items` is the list.
     """
     try:
-        return await client.list_queue(status=status, limit=limit)
+        return await up_to(
+            limit,
+            200,
+            lambda n: client.list_queue(status=status, limit=n),
+            "most recently created items",
+            "A session that is not here can still exist: filter by status, or use "
+            "get_plan_workouts for all sessions of one plan.",
+        )
     except Exception as e:
         logger.exception(f"Error in list_queued_workouts: {e}")
         return {"error": str(e)}

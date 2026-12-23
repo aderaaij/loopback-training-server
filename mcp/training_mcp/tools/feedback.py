@@ -7,6 +7,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from training_mcp.annotations import reads
+from training_mcp.cut_lists import up_to
 from training_mcp.schemas import FeedbackAction
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
@@ -41,11 +42,20 @@ async def get_workout_feedback(
         action: Filter by action type: "move", "adjust", or "skip".
 
     Returns:
-        List of feedback entries, each with: id, workoutId, workoutName, scheduledDate,
+        List of feedback entries, latest scheduledDate first, each with: id, workoutId, workoutName, scheduledDate,
         detectedAt, acknowledgedAt, reason, reasonNote, action, newDate, dismissed.
+
+        When `limit` cut the list short the answer is an object instead:
+        `truncated` says what is missing and how to get it, `items` is the list.
     """
     try:
-        return await client.get_feedback(since=since, limit=limit, action=action)
+        return await up_to(
+            limit,
+            100,
+            lambda n: client.get_feedback(since=since, limit=n, action=action),
+            "entries with the latest scheduledDate",
+            "Filter by action to see fewer kinds at once.",
+        )
     except Exception as e:
         logger.exception(f"Error in get_workout_feedback: {e}")
         return {"error": str(e)}
