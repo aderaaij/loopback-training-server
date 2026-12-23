@@ -10,6 +10,18 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [0.1.59] — 2026-12-23
+
+What you delete in Apple Health can go from the server too. There is no
+migration.
+
+### Added
+
+- **The server can remove sleep and daily values that were deleted in Apple
+  Health.** It takes a version of the phone app that reports them; until then
+  nothing changes. Only what the phone names as deleted goes. A reading that is
+  merely missing from an upload never removes anything.
+
 ## [0.1.58] — 2026-12-23
 
 A security release, with a few fixes to what the coach and the Health screen
