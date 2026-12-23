@@ -209,6 +209,9 @@ def test_a_relapse_names_the_one_it_is_a_return_of(client_a, client_b):
 
     assert client_a.delete(f"{SETBACKS}/{first['id']}").status_code == 204
     assert client_a.get(path).json()["relapseOf"] is None
+    # And a copy that still names it is taken.
+    r = client_a.post(SETBACKS, json={**again, "relapseOf": first["id"]})
+    assert (r.status_code, r.json()["relapseOf"]) == (200, None)
 
 
 def test_what_a_relapse_cannot_be_of(client_a, client_b):

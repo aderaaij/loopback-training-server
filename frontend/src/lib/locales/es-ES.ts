@@ -655,8 +655,8 @@ export const esES: Catalog = {
     'Not enough nights yet for your usual times.': 'Aún no hay suficientes noches para tus horas habituales.',
     'Each night is in the time of where you slept, or of your home time zone ({zone}) when that is not known.':
       'Cada noche aparece en la hora del lugar donde dormiste, o en tu zona horaria ({zone}) si no se sabe.',
-    'All times are in this browser’s time zone ({zone}). Set your own in Settings, under Calendar.':
-      'Todas las horas están en la zona horaria de este navegador ({zone}). Elige la tuya en Ajustes, en Calendario.',
+    'Each night is in the time of where you slept, or of this browser’s time zone ({zone}) when that is not known. Set your own in Settings, under Calendar.':
+      'Cada noche aparece en la hora del lugar donde dormiste, o en la zona horaria de este navegador ({zone}) si no se sabe. Elige la tuya en Ajustes, en Calendario.',
 
     // components/UsualCharts.tsx and lib/usualRange.ts
     'Not enough readings yet for your usual range': 'Aún no hay suficientes mediciones para tu rango habitual',

@@ -288,12 +288,12 @@ def _move_sessions(db: Session, user, plan: Plan, shift: Shift, resume: date) ->
         if day > resume or (day == resume and item.status != "completed"):
             if item.status in ("completed", "skipped"):
                 continue
+            session_as_run.keep(db, item)
             item.title = title
             again = _dated(composition, later)
             if again is not None:
                 # Other steps only when an edit was waiting, and on the watch
                 # once the phone has taken the action below.
-                session_as_run.keep(db, item)
                 again = with_edit_noted(item.workout_data, again, since=datetime.now(timezone.utc), until=None)
             item.workout_data = again
             item.scheduled_date = later

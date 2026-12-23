@@ -31,6 +31,8 @@ DEFAULT_NIGHTS = 28
 # is now. Older sleep may not have been: a new phone sends years of it, from
 # wherever it is set up.
 SLEPT_HERE = timedelta(days=2)
+# What a journey takes on top of an hour for each hour of time difference.
+TRAVEL = timedelta(hours=2)
 MAX_NIGHTS = 371  # a year, and the week it started in
 
 
@@ -44,7 +46,7 @@ def upload_samples(payload: SleepSamplesBulkCreate, db: DbSession, user: Current
     tz = parse_timezone(payload.timezone)
     one_at_a_time(db, user.id)
 
-    since = local_day.now() - SLEPT_HERE
+    since = _slept_here_since(db, user, payload.timezone, tz)
     rows = [
         {
             "user_id": user.id,
@@ -79,6 +81,25 @@ def upload_samples(payload: SleepSamplesBulkCreate, db: DbSession, user: Current
     return SleepSamplesBulkResponse(
         received=len(payload.samples), stored=stored, deleted=len(removed), days_updated=days_updated
     )
+
+
+def _slept_here_since(db, user, name: str, tz) -> datetime:
+    """Sleep that ended after this moment was slept in the zone the phone is
+    in now. When that is another zone than the last one known, the phone has
+    travelled, and only sleep too recent for the journey counts: a night at
+    home uploaded after landing is not one of the place landed in."""
+    now = local_day.now()
+    last = db.scalar(
+        select(SleepSample.time_zone)
+        .where(SleepSample.user_id == user.id, SleepSample.time_zone.is_not(None))
+        .order_by(SleepSample.end_at.desc())
+        .limit(1)
+    )
+    before = local_day.zone(last or user.timezone)
+    if before is None or before == tz:
+        return now - SLEPT_HERE
+    apart = abs(now.astimezone(tz).utcoffset() - now.astimezone(before).utcoffset())
+    return now - (min(apart + TRAVEL, SLEPT_HERE) if apart else SLEPT_HERE)
 
 
 def _as_samples(samples: list[SleepSampleIn]) -> list[Sample]:

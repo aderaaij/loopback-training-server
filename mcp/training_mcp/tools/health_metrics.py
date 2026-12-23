@@ -168,8 +168,9 @@ async def get_sleep_nights(
     `timezone`, the athlete's home zone, and a night on a trip then looks
     shifted by the time difference. Check for travel before reading a shift
     as a change of habit: a new zone takes the body some days as well.
-    When `timezone_is_athletes` is false no zone is set on their account and
-    the times are UTC: say so, or ask where they live, before quoting one.
+    When `timezone_is_athletes` is false no zone is set on their account: for
+    a night whose `time_zone` is "UTC" the times are UTC. Say so, or ask
+    where they live, before quoting one.
 
     There is no sleep score here and you should not make one. An irregular
     week usually has a plain reason (work, children, travel), so ask before

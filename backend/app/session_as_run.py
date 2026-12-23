@@ -15,6 +15,11 @@ changes or goes, and once the phone has confirmed something about it, which
 is what can settle a doubt. The first copy stays for as long as the workout
 counts for that session.
 
+**Who calls `keep` holds the athlete (`tenancy.one_at_a_time`) before any
+row, and loads the session after that.** It writes workouts from a session and
+an upload does the reverse, and a session read before somebody else's edit
+would be judged by what it no longer is.
+
 A copy is about the link, like `plan_deviation`: whoever changes
 `plan_workout_id` clears it.
 """
@@ -72,7 +77,11 @@ def keep(db: Session, item: WorkoutQueue | None) -> None:
         copy = {"title": item.title, "composition": without_mark(without_history(item.workout_data))}
         db.execute(
             update(Workout)
-            .where(Workout.id.in_(certain))
+            .where(
+                Workout.id.in_(certain),
+                Workout.plan_workout_id == item.id,
+                Workout.session_as_run.is_(None),
+            )
             # Nothing about the workout itself changed.
             .values(session_as_run=copy, updated_at=Workout.updated_at)
             .execution_options(synchronize_session=False)

@@ -301,3 +301,34 @@ def test_the_coach_needs_recovery(client_a, slept):
 )
 def test_a_window_or_zone_that_makes_no_sense_is_refused(client_a, params):
     assert client_a.get(PATH, params=params).status_code == 400
+
+
+def _slept(day: int, name: str) -> dict:
+    tz = ZoneInfo(name)
+    start, end = datetime(2026, 12, day - 1, 23, tzinfo=tz), datetime(2026, 12, day, 6, 30, tzinfo=tz)
+    return {"start": start.isoformat(), "end": end.isoformat(), "stage": "core", "source": WATCH}
+
+
+def test_nights_at_home_first_sent_after_landing(client_a, monkeypatch):
+    """Two nights in Lisbon, sent from Los Angeles in the afternoon of the
+    second: too long ago to have been slept there. The next one was."""
+    la = "America/Los_Angeles"
+
+    def sent(at_, zone_, *samples):
+        monkeypatch.setattr(local_day, "now", lambda: at_)
+        r = client_a.post(UPLOAD, json={"timezone": zone_, "samples": list(samples)})
+        assert r.status_code == 200, r.text
+
+    client_a.put("/api/me/timezone", json={"timezone": "Europe/Lisbon"})
+    sent(datetime(2026, 12, 8, 8, tzinfo=timezone.utc), "Europe/Lisbon", _slept(8, "Europe/Lisbon"))
+    landed = datetime(2026, 12, 10, 21, tzinfo=timezone.utc)
+    sent(landed, la, _slept(9, "Europe/Lisbon"), _slept(10, "Europe/Lisbon"))
+    sent(datetime(2026, 12, 11, 8, tzinfo=ZoneInfo(la)), la, _slept(11, la))
+    nights = client_a.get(PATH).json()["nights"]
+    assert [(n["date"], n["time_zone"]) for n in nights] == [
+        ("2026-12-11", la),
+        ("2026-12-10", "Europe/Lisbon"),
+        ("2026-12-09", "Europe/Lisbon"),
+        ("2026-12-08", "Europe/Lisbon"),
+    ]
+    assert {n["other_sleep_seconds"] for n in nights} == {0}

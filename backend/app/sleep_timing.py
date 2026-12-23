@@ -35,8 +35,8 @@ sleep is under three hours (`MIN_COUNTED`): that is a nap, or a watch that
 ran out. They are in the list with `counted` false. Under five nights there
 is no usual time.
 
-**Where it was slept.** A sample sent within days of the night carries the
-zone the phone was in (routes/sleep.py), and a night is read in the zone of
+**Where it was slept.** A sample sent soon after the night carries the zone the
+phone was in, unless it can have travelled since (routes/sleep.py), and a night is read in the zone of
 its last such sample: 23:00 in Tokyo is 23:00. Without one it is read in the
 zone passed in, the athlete's own. That holds for nights stored before the
 zone was, and for a history sent in one go, so an old trip shows home time.

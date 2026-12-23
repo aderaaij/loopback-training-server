@@ -30,7 +30,7 @@ from app.schemas.setback import (
     SetbackUpdate,
 )
 from app.setback_recovery import BASELINE_DAYS, assess_recovery, baseline_window, usual_until
-from app.tenancy import get_owned
+from app.tenancy import get_owned, one_at_a_time
 
 
 def _require_shared(consent: CurrentConsent) -> None:
@@ -171,10 +171,16 @@ def create_setback(payload: SetbackCreate, response: Response, db: DbSession, us
             raise _conflict(other)
 
     values = payload.model_dump(exclude={"id"})
+    to_check = payload.relapse_of is not None
     if existing is not None:
         # An app that knows nothing of relapses sends its copy again.
         if "relapse_of" not in payload.model_fields_set:
             del values["relapse_of"]
+        elif payload.relapse_of == existing.relapse_of:
+            to_check = False
+        elif payload.relapse_of is not None and db.get(Setback, payload.relapse_of) is None:
+            # Sent again after the earlier one was deleted.
+            values["relapse_of"], to_check = None, False
         for key, value in values.items():
             setattr(existing, key, value)
         setback = existing
@@ -184,7 +190,7 @@ def create_setback(payload: SetbackCreate, response: Response, db: DbSession, us
         if payload.id is not None:
             setback.id = payload.id
         db.add(setback)
-    if payload.relapse_of is not None:
+    if to_check:
         with db.no_autoflush:
             _check_relapse(db, user, setback)
     db.commit()
@@ -207,13 +213,14 @@ def update_setback(setback_id: uuid.UUID, payload: SetbackUpdate, db: DbSession,
             raise HTTPException(status_code=422, detail=f"{required} cannot be null")
     if "start_date" in fields and payload.start_date != setback.start_date:
         _refuse_future_start(user, payload.start_date)
+    to_check = payload.relapse_of is not None and payload.relapse_of != setback.relapse_of
     for name in ("kind", "severity", "start_date", "end_date", "body_part", "note", "relapse_of"):
         if name in fields:
             setattr(setback, name, getattr(payload, name))
 
     if setback.end_date is not None and setback.end_date < setback.start_date:
         raise HTTPException(status_code=422, detail="endDate must not be before startDate")
-    if payload.relapse_of is not None:
+    if to_check:
         with db.no_autoflush:
             _check_relapse(db, user, setback)
     if setback.end_date is None and fields & {"end_date", "kind", "body_part"}:
@@ -296,6 +303,8 @@ def choose_plan_return(setback_id: uuid.UUID, payload: PlanReturnChoice, db: DbS
     A plan is moved once per setback: a second tap, or the coach after the
     app, gets a 409. A choice that moved nothing can still be changed.
     """
+    # See app/session_as_run.py: moving the plan can change sessions.
+    one_at_a_time(db, user)
     setback = _own(db, setback_id, user)
     # Two requests at once would both see a plan that has not moved.
     db.refresh(setback, with_for_update=True)

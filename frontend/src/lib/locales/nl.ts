@@ -208,8 +208,8 @@ export const nl: Catalog = {
     'Not enough nights yet for your usual times.': 'Nog te weinig nachten voor je gebruikelijke tijden.',
     'Each night is in the time of where you slept, or of your home time zone ({zone}) when that is not known.':
       'Elke nacht staat in de tijd van waar je sliep, of in je eigen tijdzone ({zone}) als dat niet bekend is.',
-    'All times are in this browser’s time zone ({zone}). Set your own in Settings, under Calendar.':
-      'Alle tijden zijn in de tijdzone van deze browser ({zone}). Stel je eigen tijdzone in bij Instellingen, onder Agenda.',
+    'Each night is in the time of where you slept, or of this browser’s time zone ({zone}) when that is not known. Set your own in Settings, under Calendar.':
+      'Elke nacht staat in de tijd van waar je sliep, of in de tijdzone van deze browser ({zone}) als dat niet bekend is. Stel je eigen tijdzone in bij Instellingen, onder Agenda.',
 
     // components/UsualCharts.tsx and lib/usualRange.ts
     'Not enough readings yet for your usual range': 'Nog te weinig metingen voor je gebruikelijke bereik',

@@ -659,8 +659,8 @@ export const ptPT: Catalog = {
     'Not enough nights yet for your usual times.': 'Ainda não há noites suficientes para as tuas horas habituais.',
     'Each night is in the time of where you slept, or of your home time zone ({zone}) when that is not known.':
       'Cada noite aparece na hora do sítio onde dormiste, ou no teu fuso horário ({zone}) quando não se sabe.',
-    'All times are in this browser’s time zone ({zone}). Set your own in Settings, under Calendar.':
-      'Todas as horas estão no fuso horário deste navegador ({zone}). Escolhe o teu em Definições, em Calendário.',
+    'Each night is in the time of where you slept, or of this browser’s time zone ({zone}) when that is not known. Set your own in Settings, under Calendar.':
+      'Cada noite aparece na hora do sítio onde dormiste, ou no fuso horário deste navegador ({zone}) quando não se sabe. Escolhe o teu em Definições, em Calendário.',
 
     // components/UsualCharts.tsx and lib/usualRange.ts
     'Not enough readings yet for your usual range': 'Ainda não há medições suficientes para o teu intervalo habitual',

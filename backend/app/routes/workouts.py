@@ -156,9 +156,22 @@ def _keep_session(db, user, workout: Workout) -> None:
     """Keep the session the workout counts for as it was run, where that is
     certain (app/session_as_run.py)."""
     if workout.plan_workout_id is not None:
-        item = db.get(WorkoutQueue, workout.plan_workout_id)
+        item = db.get(WorkoutQueue, workout.plan_workout_id, with_for_update=True)
         if item is not None and item.user_id == user.id:
             session_as_run.keep(db, item)
+
+
+def _left_its_session(db, workout: Workout, sent: uuid.UUID | None, session_id: uuid.UUID | None) -> bool:
+    """Whether an upload says that the workout counts for another session than
+    before. A session that was deleted is one the phone cannot name any more,
+    or only by the id inside it: that is no change, and the workout still has
+    its copy of it."""
+    if workout.plan_workout_id == session_id:
+        return False
+    copy = workout.session_as_run if workout.plan_workout_id is not None else None
+    if copy and (sent is None or str(copy["composition"].get("id")).lower() == str(sent)):
+        return db.get(WorkoutQueue, workout.plan_workout_id) is not None
+    return True
 
 
 def _dated(workout: Workout, user) -> Workout:
@@ -203,6 +216,8 @@ def create_workout(payload: WorkoutCreate, db: DbSession, user: CurrentUser):
 
 
 def _store_workout(payload: WorkoutCreate, db: DbSession, user) -> Workout:
+    # See app/session_as_run.py.
+    one_at_a_time(db, user)
     # Locked, because what an upload may write depends on what is there: a
     # link or a pair the athlete sets by hand meanwhile must not be missed.
     existing = db.get(Workout, payload.id, with_for_update=True)
@@ -224,14 +239,13 @@ def _store_workout(payload: WorkoutCreate, db: DbSession, user) -> Workout:
         # A link the athlete made or removed by hand outlives a re-upload,
         # which only carries the app's automatic match.
         if not existing.plan_link_manual:
-            came_to_count_for_another = existing.plan_workout_id != session_id
+            came_to_count_for_another = _left_its_session(db, existing, payload.plan_workout_id, session_id)
             if came_to_count_for_another:
                 # Whatever was noted about the old session says nothing
                 # about the new one.
                 existing.plan_deviation = None
                 existing.session_as_run = None
-            existing.plan_workout_id = session_id
-            if came_to_count_for_another:
+                existing.plan_workout_id = session_id
                 # The phone uploads a run two or three times and the session
                 # can arrive with a later one, after the first upload put
                 # the run on the default pair.
@@ -1085,6 +1099,7 @@ def set_workout_shoe(
 def delete_workout(workout_id: uuid.UUID, db: DbSession, user: CurrentUser):
     """Remove a workout. The session it counted for is not done any more, so
     it reopens as it does when the link is taken off."""
+    one_at_a_time(db, user)
     workout = get_owned(db, Workout, workout_id, user)
     session_id = workout.plan_workout_id
     db.delete(workout)
