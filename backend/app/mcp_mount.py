@@ -20,11 +20,14 @@ import os
 from collections.abc import Awaitable, Callable, MutableMapping
 from typing import Any
 
+from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
+from mcp.server.auth.provider import AccessToken
 from starlette.concurrency import run_in_threadpool
 from training_mcp.main import HTTP_MIDDLEWARE, mcp
 
 from app.auth import token_is_live
 from app.oauth import MCP_PATH, bearer_challenge, public_origin
+from app.security import hash_token
 
 Scope = MutableMapping[str, Any]
 Receive = Callable[[], Awaitable[MutableMapping[str, Any]]]
@@ -99,4 +102,9 @@ class MCPDispatch:
         child["root_path"] = scope.get("root_path", "") + MCP_PATH
         child["path"] = MCP_PATH + "/"
         child["raw_path"] = (MCP_PATH + "/").encode()
+        # A session belongs to the token that opened it. The SDK compares the
+        # two when it finds a signed-in user here, and answers any other token
+        # as if the session did not exist. Its own sign-in would put one here;
+        # ours is the check above.
+        child["user"] = AuthenticatedUser(AccessToken(token=token, client_id=hash_token(token), scopes=[]))
         await mcp_app(child, receive, send)

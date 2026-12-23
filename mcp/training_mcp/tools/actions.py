@@ -2,7 +2,7 @@
 
 import logging
 
-from fastmcp import FastMCP
+from training_mcp.router import Router
 
 from training_mcp.annotations import reads, replaces
 from training_mcp.schemas import (
@@ -20,7 +20,7 @@ from training_mcp.wire import text_result
 
 logger = logging.getLogger(__name__)
 
-actions_router = FastMCP(name="Action Tools")
+actions_router = Router(name="Action Tools")
 
 
 @actions_router.tool(**reads("Workouts on the watch"))

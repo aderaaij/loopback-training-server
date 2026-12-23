@@ -13,7 +13,7 @@ and belongs to one workout or one planned session.
 import logging
 from typing import Annotated, Any, Literal
 
-from fastmcp import FastMCP
+from training_mcp.router import Router
 from pydantic import BaseModel, Field
 
 from training_mcp.annotations import adds, reads, replaces
@@ -23,7 +23,7 @@ from training_mcp.wire import text_result
 
 logger = logging.getLogger(__name__)
 
-fuel_router = FastMCP(name="Fuelling Tools")
+fuel_router = Router(name="Fuelling Tools")
 
 FuelKind = Literal["drink", "gel", "other"]
 

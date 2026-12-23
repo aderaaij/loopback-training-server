@@ -3,7 +3,7 @@
 import logging
 from typing import Annotated, Any
 
-from fastmcp import FastMCP
+from training_mcp.router import Router
 from pydantic import Field
 
 from training_mcp.annotations import adds, reads, replaces, sets
@@ -12,7 +12,7 @@ from training_mcp.wire import text_result
 
 logger = logging.getLogger(__name__)
 
-shoes_router = FastMCP(name="Shoe Tools")
+shoes_router = Router(name="Shoe Tools")
 
 
 @shoes_router.tool(**reads("Running shoes"))

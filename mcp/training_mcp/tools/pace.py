@@ -11,7 +11,7 @@ import logging
 import math
 from typing import Annotated, Literal
 
-from fastmcp import FastMCP
+from training_mcp.router import Router
 from pydantic import Field
 
 from training_mcp.annotations import reads
@@ -19,7 +19,7 @@ from training_mcp.wire import text_result
 
 logger = logging.getLogger(__name__)
 
-pace_router = FastMCP(name="Pace Tools")
+pace_router = Router(name="Pace Tools")
 
 Race = Literal["5k", "10k", "half_marathon", "marathon"]
 Units = Literal["metric", "imperial"]

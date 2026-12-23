@@ -3,7 +3,7 @@
 import logging
 from typing import Annotated, Any
 
-from fastmcp import FastMCP
+from training_mcp.router import Router
 from pydantic import Field
 
 from training_mcp.annotations import adds, reads, replaces, sets
@@ -13,7 +13,7 @@ from training_mcp.wire import text_result
 
 logger = logging.getLogger(__name__)
 
-plans_router = FastMCP(name="Plan Tools")
+plans_router = Router(name="Plan Tools")
 
 
 @plans_router.tool(**adds("Create a training plan"))

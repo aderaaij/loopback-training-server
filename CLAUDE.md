@@ -6,7 +6,7 @@ The companion iOS app lives at [aderaaij/loopback-training-app](https://github.c
 
 ## Tech Stack
 
-- **MCP Server:** FastMCP (in `mcp/`; 3.1.1, pinned together with the MCP SDK in `backend/pyproject.toml`)
+- **MCP Server:** FastMCP (in `mcp/`; 3.4.16, pinned together with the MCP SDK in `backend/pyproject.toml`)
 
 ## Frontend (web dashboard)
 
@@ -473,6 +473,8 @@ The MCP server (`mcp/`) exposes training data to Claude via FastMCP. It talks to
     assistant that signed in only learns it must sign in again from a 401 at `/mcp`, and
     the endpoint is now meant to be reachable by strangers. The check only reads; the
     last-used stamp and the `token_rejected` event still come from the API calls.
+- **A session belongs to the token that opened it**: `MCPDispatch` puts a signed-in user in the scope, because the SDK's own check looks for one there and our door is not its sign-in. Without that line the check does nothing. Another token gets the 404 of an unknown session.
+- **Sessions end after 30 minutes without a request or an open GET stream** (the SDK's default since 1.30), and the client has to open a new one after the 404, as it does after a restart.
 - **Claude Desktop extension (`.mcpb`), since 0.1.29.** Claude Desktop cannot
   send a bearer token to a remote server, and its connector dialog calls from Anthropic's
   servers, which cannot reach a tailnet. `GET /api/coach/claude-desktop.mcpb`

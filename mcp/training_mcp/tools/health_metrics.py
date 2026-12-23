@@ -3,7 +3,7 @@
 import logging
 from typing import Annotated
 
-from fastmcp import FastMCP
+from training_mcp.router import Router
 from pydantic import Field
 
 from training_mcp.annotations import reads
@@ -13,7 +13,7 @@ from training_mcp.wire import text_result
 
 logger = logging.getLogger(__name__)
 
-health_metrics_router = FastMCP("health-metrics")
+health_metrics_router = Router("health-metrics")
 
 
 @health_metrics_router.tool(**reads("Daily health metrics"))

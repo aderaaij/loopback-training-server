@@ -8,7 +8,7 @@ the server instructions, which every athlete's client reads.
 import logging
 from typing import Annotated, Any, Literal
 
-from fastmcp import FastMCP
+from training_mcp.router import Router
 from pydantic import Field
 
 from training_mcp.annotations import adds, reads, replaces
@@ -17,7 +17,7 @@ from training_mcp.wire import text_result
 
 logger = logging.getLogger(__name__)
 
-setbacks_router = FastMCP(name="Setback Tools")
+setbacks_router = Router(name="Setback Tools")
 
 SetbackKind = Literal["illness", "injury"]
 SetbackSeverity = Literal["mild", "moderate", "severe"]

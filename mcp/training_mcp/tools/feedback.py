@@ -3,7 +3,7 @@
 import logging
 from typing import Annotated
 
-from fastmcp import FastMCP
+from training_mcp.router import Router
 from pydantic import Field
 
 from training_mcp.annotations import reads
@@ -14,7 +14,7 @@ from training_mcp.wire import text_result
 
 logger = logging.getLogger(__name__)
 
-feedback_router = FastMCP(name="Feedback Tools")
+feedback_router = Router(name="Feedback Tools")
 
 
 @feedback_router.tool(**reads("Check-ins on missed workouts"))

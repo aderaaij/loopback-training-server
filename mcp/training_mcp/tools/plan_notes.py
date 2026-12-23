@@ -14,7 +14,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 
-from fastmcp import FastMCP
+from training_mcp.router import Router
 
 from pydantic import Field
 
@@ -26,7 +26,7 @@ from training_mcp.wire import text_result
 
 logger = logging.getLogger(__name__)
 
-plan_notes_router = FastMCP(name="Plan Notes Tools")
+plan_notes_router = Router(name="Plan Notes Tools")
 
 _MOST_NOTES = 200
 
