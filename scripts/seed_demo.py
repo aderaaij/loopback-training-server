@@ -212,7 +212,7 @@ def make_run(
         dur = seg * p / 1000
         splits.append(
             {
-                "index": i,
+                "index": i + 1,  # from 1, as the app numbers them
                 "distance": round(seg, 1),
                 "duration": round(dur, 1),
                 "pace": round(p, 1),
@@ -416,7 +416,7 @@ def run_analysis(kind: str, title: str, run: dict) -> dict:
             "summary": (
                 f"You covered {km:g} km at {pace}/km and held it steady all the way, with your heart "
                 f"rate averaging {heart_rate} bpm.\n\n"
-                f"- **Pacing:** {halves}; your quickest kilometre was number {quickest['index'] + 1}, "
+                f"- **Pacing:** {halves}; your quickest kilometre was number {quickest['index']}, "
                 f"at {_pace_text(quickest['pace'])}\n"
                 "- **Fuelling:** you took the bottle and every gel you had planned\n"
                 "- *Compared with the plan:* the full distance the session asked for\n\n"

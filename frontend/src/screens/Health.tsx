@@ -17,6 +17,7 @@ import { NutritionSection } from '../components/NutritionCards'
 import { SleepTimesChart } from '../components/SleepTimesChart'
 import { NightlyCharts, UsualArea, UsualExplained, UsualLine } from '../components/UsualCharts'
 import { EmptyState, ErrorNote, Loading, SectionLabel } from '../components/ui'
+import { everyDay } from '../lib/everyDay'
 import { addDays, fmtDay, fmtHoursMinutes, fmtNumber, fmtWeight, toDateKey } from '../lib/format'
 import { t, tn } from '../lib/language'
 import { useHealthMetrics, useMetricsUsual, useNutrition, useNutritionSummary } from '../lib/queries'
@@ -164,7 +165,6 @@ type SleepBar = {
 }
 
 function sleepBars(days: HealthMetricsDay[], weekly: boolean): SleepBar[] {
-  const withSleep = days.filter((d) => d.sleep_duration != null || d.sleep_stages != null)
   const toBar = (rows: HealthMetricsDay[], key: string, label: string): SleepBar => {
     const staged = rows.filter((d) => d.sleep_stages != null)
     const stage = (k: 'deep' | 'core' | 'rem') =>
@@ -175,7 +175,7 @@ function sleepBars(days: HealthMetricsDay[], weekly: boolean): SleepBar[] {
     return {
       key,
       label,
-      nights: rows.length,
+      nights: rows.filter((d) => d.sleep_duration != null || d.sleep_stages != null).length,
       duration: mean(rows.filter((d) => d.sleep_duration != null).map((d) => d.sleep_duration!)),
       deep: stage('deep'),
       core: stage('core'),
@@ -183,8 +183,8 @@ function sleepBars(days: HealthMetricsDay[], weekly: boolean): SleepBar[] {
       staged: staged.length > 0,
     }
   }
-  if (!weekly) return withSleep.map((d) => toBar([d], d.date, fmtDay(d.date)))
-  return groupByWeek(withSleep, (d) => d.date).map((g) =>
+  if (!weekly) return days.map((d) => toBar([d], d.date, fmtDay(d.date)))
+  return groupByWeek(days, (d) => d.date).map((g) =>
     toBar(g.rows, g.week, t('week of {date}', { date: fmtDay(g.week) })),
   )
 }
@@ -194,7 +194,7 @@ function SleepChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
   // Before the early return — the hook count must not depend on the data.
   const hover = useChartHover(bars.length)
   const hovered = hover.index != null ? bars[hover.index] : null
-  if (bars.length === 0) return null
+  if (bars.every((b) => b.nights === 0)) return null
   const W = 480
   const H = 150
   const bw = W / Math.max(bars.length, 1)
@@ -240,18 +240,22 @@ function SleepChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
           {hovered && (
             <>
               <span className="tip-date">{hovered.label}</span>
-              <TipRow label={range.weekly ? t('Asleep · avg') : t('Asleep')}
-                value={hovered.duration != null ? fmtHoursMinutes(hovered.duration) : '—'} />
+              {hovered.nights > 0 && (
+                <TipRow label={range.weekly ? t('Asleep · avg') : t('Asleep')}
+                  value={hovered.duration != null ? fmtHoursMinutes(hovered.duration) : '—'} />
+              )}
               {hovered.staged ? (
                 <>
                   <TipRow color={SLEEP_COLORS.deep} label={t('Deep')} value={fmtHoursMinutes(hovered.deep)} />
                   <TipRow color={SLEEP_COLORS.core} label={t('Core')} value={fmtHoursMinutes(hovered.core)} />
                   <TipRow color={SLEEP_COLORS.rem} label={t('REM')} value={fmtHoursMinutes(hovered.rem)} />
                 </>
+              ) : hovered.nights === 0 ? (
+                <span className="tip-note">{t('Nothing recorded.')}</span>
               ) : (
                 <span className="tip-note">{t('No stage breakdown recorded.')}</span>
               )}
-              {range.weekly && (
+              {range.weekly && hovered.nights > 0 && (
                 <span className="tip-note">
                   {tn('{n} night recorded', '{n} nights recorded', hovered.nights)}
                 </span>
@@ -389,21 +393,23 @@ function Vo2Chart({ days }: { days: HealthMetricsDay[] }) {
   )
 }
 
-type StepBar = { key: string; label: string; days: number; steps: number; active: number | null }
+type StepBar = { key: string; label: string; days: number; steps: number | null; active: number | null }
 
 function stepBars(days: HealthMetricsDay[], weekly: boolean): StepBar[] {
-  const withSteps = days.filter((d) => d.steps != null)
-  const toBar = (rows: HealthMetricsDay[], key: string, label: string): StepBar => ({
-    key,
-    label,
-    days: rows.length,
-    steps: mean(rows.map((d) => d.steps!)) ?? 0,
-    active: mean(
-      rows.filter((d) => d.active_energy_burned != null).map((d) => d.active_energy_burned!),
-    ),
-  })
-  if (!weekly) return withSteps.map((d) => toBar([d], d.date, fmtDay(d.date)))
-  return groupByWeek(withSteps, (d) => d.date).map((g) =>
+  const toBar = (all: HealthMetricsDay[], key: string, label: string): StepBar => {
+    const rows = all.filter((d) => d.steps != null)
+    return {
+      key,
+      label,
+      days: rows.length,
+      steps: mean(rows.map((d) => d.steps!)),
+      active: mean(
+        rows.filter((d) => d.active_energy_burned != null).map((d) => d.active_energy_burned!),
+      ),
+    }
+  }
+  if (!weekly) return days.map((d) => toBar([d], d.date, fmtDay(d.date)))
+  return groupByWeek(days, (d) => d.date).map((g) =>
     toBar(g.rows, g.week, t('week of {date}', { date: fmtDay(g.week) })),
   )
 }
@@ -413,11 +419,11 @@ function StepsChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
   // Before the early return — the hook count must not depend on the data.
   const hover = useChartHover(bars.length)
   const hovered = hover.index != null ? bars[hover.index] : null
-  if (bars.length === 0) return null
+  if (bars.every((b) => b.steps == null)) return null
   const W = 1080
   const H = 120
   const bw = W / bars.length
-  const max = Math.max(...bars.map((b) => b.steps), 10000)
+  const max = Math.max(...bars.map((b) => b.steps ?? 0), 10000)
   // Over every day in range. A weekly bar is already a mean, so averaging the
   // bars would weight a 3-day week the same as a 7-day one.
   const avg = mean(days.filter((d) => d.steps != null).map((d) => d.steps!))
@@ -431,6 +437,7 @@ function StepsChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
       <div className="chart-hover" {...hover.bind}>
         <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
           {bars.map((b, i) => {
+            if (b.steps == null) return null
             const h = Math.max(2, (b.steps / max) * (H - 10))
             return (
               <rect
@@ -450,14 +457,18 @@ function StepsChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
           {hovered && (
             <>
               <span className="tip-date">{hovered.label}</span>
-              <TipRow color={hovered.steps > 10000 ? 'var(--green)' : 'var(--accent)'}
-                label={range.weekly ? t('Steps · avg/day') : t('Steps')}
-                value={fmtNumber(Math.round(hovered.steps), 0, true)} />
+              {hovered.steps != null ? (
+                <TipRow color={hovered.steps > 10000 ? 'var(--green)' : 'var(--accent)'}
+                  label={range.weekly ? t('Steps · avg/day') : t('Steps')}
+                  value={fmtNumber(Math.round(hovered.steps), 0, true)} />
+              ) : (
+                <span className="tip-note">{t('Nothing recorded.')}</span>
+              )}
               {hovered.active != null && (
                 <TipRow label={range.weekly ? t('Active · avg/day') : t('Active energy')}
                   value={`${Math.round(hovered.active)} kcal`} />
               )}
-              {range.weekly && (
+              {range.weekly && hovered.days > 0 && (
                 <span className="tip-note">
                   {tn('{n} day recorded', '{n} days recorded', hovered.days)}
                 </span>
@@ -478,8 +489,9 @@ export function Health() {
   const nutrition = useNutrition(start)
   const nutritionSummary = useNutritionSummary(start, 'week')
 
-  // API returns desc by date; charts want chronological order.
-  const days = useMemo(() => [...(data ?? [])].reverse(), [data])
+  // API returns desc by date, and nothing for a day without a reading; the
+  // charts want chronological order and a place for every day.
+  const days = useMemo(() => everyDay([...(data ?? [])].reverse(), 'date'), [data])
   const nutritionDays = useMemo(() => [...(nutrition.data ?? [])].reverse(), [nutrition.data])
 
   usePageHeader(

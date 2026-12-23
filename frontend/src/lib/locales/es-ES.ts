@@ -346,7 +346,7 @@ export const esES: Catalog = {
     'This week': 'Esta semana',
     Rest: 'Descanso',
     'recovery day': 'día de recuperación',
-    'Hevy routine': 'rutina de Hevy',
+    routine: 'rutina',
     strength: 'fuerza',
     'watch queue': 'cola del reloj',
 
@@ -567,6 +567,7 @@ export const esES: Catalog = {
       'Tu entrenador dejará de verla en cualquier conversación futura.',
 
     // screens/Health.tsx
+    '{n}d': '{n} d',
     '30d': '30 d',
     '90d': '90 d',
     '1y': '1 año',
@@ -581,6 +582,7 @@ export const esES: Catalog = {
     Core: 'Básico',
     REM: 'REM', // the same in Spanish
     'No stage breakdown recorded.': 'No se registraron las fases del sueño.',
+    'Nothing recorded.': 'No se registró nada.',
     'Body fat': 'Grasa corporal',
     'Lean mass': 'Masa magra',
     'VO2 max': 'VO2 máx.',
