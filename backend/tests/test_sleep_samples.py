@@ -147,6 +147,54 @@ def test_rederive_repairs_clobbered_rollup(client_a, user_a, session_factory):
     assert client_a.post(f"{BASE}/rederive", json=body).json()["days_updated"] == []
 
 
+def unstaged_night() -> dict:
+    return {
+        "timezone": TZ,
+        "samples": [sample(iso(1, 23, 0), iso(2, 7, 0), "unspecified", "com.apple.health.iphone")],
+    }
+
+
+def store_as_core(session_factory, user_id) -> None:
+    """The night as versions up to 0.1.57 stored it."""
+    with session_factory() as db:
+        row = db.scalar(
+            select(DailyHealthMetrics).where(
+                DailyHealthMetrics.user_id == user_id, DailyHealthMetrics.date == date(2026, 7, 2)
+            )
+        )
+        row.sleep_stages = {"core": 28800}
+        db.commit()
+
+
+def test_a_night_without_stages_says_so(client_a):
+    client_a.post(f"{BASE}/samples", json=unstaged_night())
+    day = get_day(client_a, "2026-07-02")
+    assert day["sleep_duration"] == 28800
+    assert day["sleep_stages"] == {"unspecified": 28800}
+
+
+def test_a_night_stored_as_core_is_corrected_when_it_is_sent_again(client_a, user_a, session_factory):
+    client_a.post(f"{BASE}/samples", json=unstaged_night())
+    store_as_core(session_factory, user_a[0])
+
+    # What the app's "Re-upload health history" does: no sample is new.
+    r = client_a.post(f"{BASE}/samples", json=unstaged_night())
+    assert r.json()["stored"] == 0
+    assert r.json()["days_updated"] == ["2026-07-02"]
+    day = get_day(client_a, "2026-07-02")
+    assert day["sleep_duration"] == 28800
+    assert day["sleep_stages"] == {"unspecified": 28800}
+
+
+def test_a_night_stored_as_core_is_corrected_by_rederive(client_a, user_a, session_factory):
+    client_a.post(f"{BASE}/samples", json=unstaged_night())
+    store_as_core(session_factory, user_a[0])
+
+    body = {"start_date": "2026-07-01", "end_date": "2026-07-03", "timezone": TZ}
+    assert client_a.post(f"{BASE}/rederive", json=body).json()["days_updated"] == ["2026-07-02"]
+    assert get_day(client_a, "2026-07-02")["sleep_stages"] == {"unspecified": 28800}
+
+
 def test_samples_diagnostic_listing(client_a):
     client_a.post(f"{BASE}/samples", json=night_payload())
     rows = client_a.get(f"{BASE}/samples?start_date=2026-07-01").json()

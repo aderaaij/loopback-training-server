@@ -61,16 +61,25 @@ def test_in_bed_never_counts():
     assert derive_night([in_bed], date(2026, 7, 2), TZ) is None
 
 
-def test_unspecified_fills_gaps_and_folds_to_core():
-    """Where no staged data exists, unspecified time still counts as sleep,
-    reported under core (the shape the app always used for unstaged sleep)."""
+def test_a_night_without_stages_is_not_called_core():
+    """Eight hours from a source that records no stages: eight hours of sleep
+    of which no stage is known, not eight hours of core and no deep or REM."""
+    night = Sample(ts(1, 23, 0), ts(2, 7, 0), "unspecified", PHONE)
+    duration, stages = derive_night([night], date(2026, 7, 2), TZ)
+    assert duration == 8 * 3600
+    assert stages == {"unspecified": 8 * 3600}
+
+
+def test_unspecified_fills_gaps_under_its_own_key():
+    """Where no staged data exists, unspecified time still counts as sleep, and
+    the parts of the night that have stages keep them."""
     samples = [
         Sample(ts(1, 23, 0), ts(2, 1, 0), "unspecified", PHONE),
         Sample(ts(2, 1, 0), ts(2, 2, 0), "rem", WATCH),
     ]
     duration, stages = derive_night(samples, date(2026, 7, 2), TZ)
     assert duration == 3 * 3600
-    assert stages == {"rem": 3600, "core": 7200}
+    assert stages == {"rem": 3600, "unspecified": 7200}
 
 
 def test_awake_reported_but_not_counted():

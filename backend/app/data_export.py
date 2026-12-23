@@ -421,7 +421,8 @@ Units
 Everything is metric, whatever units you chose to read in.
 
   distances               metres (total_distance, start_distance, at_distance)
-  durations               seconds (workouts, sleep, sleep stages)
+  durations               seconds (workouts, sleep, sleep stages); the stage
+                          "unspecified" is sleep of which no stage was recorded
   energy                  kilocalories
   heart rate              beats per minute; hrv_sdnn in milliseconds
   effort scores           1 to 10; effort_score is yours, estimated_effort_score
