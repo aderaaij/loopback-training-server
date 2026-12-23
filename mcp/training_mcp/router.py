@@ -24,10 +24,10 @@ class Router(FastMCP):
     def tool(self, **options: Any) -> Callable[[Callable[..., Any]], Any]:  # type: ignore[override]
         def register(fn: Callable[..., Any]) -> Any:
             written = fn.__doc__
-            options.setdefault("description", inspect.getdoc(fn))
+            whole = {"description": inspect.getdoc(fn), **options}
             fn.__doc__ = None
             try:
-                return super(Router, self).tool(**options)(fn)
+                return super(Router, self).tool(**whole)(fn)
             finally:
                 fn.__doc__ = written
 

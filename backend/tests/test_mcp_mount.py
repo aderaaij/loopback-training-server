@@ -142,8 +142,7 @@ def test_a_session_belongs_to_the_token_that_opened_it(live, user_a, user_b):
     assert use(other.json()["token"]).status_code == 404
 
 
-# Up to SDK 1.29 a session stayed in memory after the client ended it, and an
-# abandoned one until the server restarted.
+# An idle session ends the same way, after the SDK's 30 minutes.
 def test_a_session_that_ended_is_forgotten(live, user_a):
     session = live.post("/mcp", json=INITIALIZE, headers=headers(user_a[1])).headers["mcp-session-id"]
     sent = {**headers(user_a[1]), "mcp-session-id": session}

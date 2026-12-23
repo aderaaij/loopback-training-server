@@ -1,6 +1,8 @@
 """The coach reads the whole of a tool's docstring (training_mcp/router.py)."""
 
+import asyncio
 import inspect
+import sys
 from pathlib import Path
 
 from fastmcp import Client
@@ -37,16 +39,32 @@ async def test_what_follows_the_arguments_is_kept_and_nothing_is_said_twice():
     assert "description" not in tool.inputSchema["properties"]["days"]
 
 
-async def test_every_tool_says_what_it_returns():
-    async with Client(mcp) as client:
-        tools = await client.list_tools()
-    assert sum("Returns:" in t.description for t in tools) >= RETURNS
+async def test_every_tool_of_the_coach_is_described_in_whole():
+    """Also one registered on the main server, or on a plain FastMCP."""
+    ours = [m for name, m in sys.modules.items() if name.startswith("training_mcp")]
+    tools = await mcp.list_tools()
+    assert tools
+    for tool in tools:
+        fn = next(getattr(m, tool.name) for m in ours if hasattr(m, tool.name))
+        assert tool.description == inspect.getdoc(fn), tool.name
+
+
+def test_one_decorator_used_twice_describes_each_function():
+    router = Router("t")
+    register = router.tool()
+
+    def one() -> int:
+        """One."""
+
+    def two() -> int:
+        """Two."""
+
+    register(one)
+    register(two)
+    assert (one.__doc__, two.__doc__) == ("One.", "Two.")
+    assert {t.name: t.description for t in asyncio.run(router.list_tools())} == {"one": "One.", "two": "Two."}
 
 
 def test_every_tool_file_uses_it():
     for path in TOOLS.glob("*.py"):
         assert "FastMCP(" not in path.read_text(), path.name
-
-
-# How many tools describe their answer; a tool may well not need to.
-RETURNS = 64

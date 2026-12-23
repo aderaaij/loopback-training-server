@@ -10,16 +10,20 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
-## [Unreleased]
+## [0.1.63] — 2026-12-23
+
+The coach runs on patched libraries. Nothing it says or can do should change,
+and there is no migration.
 
 ### Security
 
 - **The two libraries behind the coach are on patched versions** (FastMCP
   3.4.16, MCP SDK 1.30.0). Most of what was fixed in them is in parts Loopback
   does not use. Two things did concern it, and both needed a valid login:
-  - A coach session can only be used with the token that opened it.
+  - A session at `/mcp` can only be used with the token that opened it.
   - Sessions nobody uses are closed after 30 minutes. They used to stay in
-    memory until the server restarted. An assistant opens a new one by itself.
+    memory until the server restarted. An assistant opens a new one, as
+    it does after a server update.
 
 ## [0.1.62] — 2026-12-23
 
