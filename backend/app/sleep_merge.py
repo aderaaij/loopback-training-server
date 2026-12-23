@@ -10,6 +10,13 @@ Semantics:
 - Overlapping samples never sum. A sweep line over sample edges assigns each
   time slice to exactly one winner: specific stages (rem/core/deep/awake)
   beat `unspecified`; ties break deterministically by source then start.
+- A night that one source followed in stages is that source's. Once the
+  sources with stages have `FOLLOWED` of sleep in a night, a source without
+  any stage in it does not count (`outvoted`). Such an app guesses sleep from
+  lying or sitting still, and its evenings on the sofa used to be added to the
+  night: measured on one athlete's 513 nights, an hour a night on average and
+  more than two on 93 of them. Under `FOLLOWED` the watch may have run out, and
+  the other source fills what it missed. The samples stay stored either way.
 - `in_bed` is bed occupancy, not sleep — it never competes and never counts.
 - `unspecified`-won time is sleep of which no stage is known, and keeps that
   name in sleep_stages. Up to 0.1.57 it was added to `core`, so a night from a
@@ -19,7 +26,7 @@ Semantics:
   counted.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
 
 NOON = time(12, 0)
@@ -34,6 +41,12 @@ def _utc(ts: datetime) -> datetime:
 # Higher wins a slice. in_bed is deliberately absent: it overlaps every real
 # stage across the whole night and must never claim (or inflate) sleep time.
 _STAGE_PRIORITY = {"rem": 2, "core": 2, "deep": 2, "awake": 2, "unspecified": 1}
+
+# A source that records one of these followed the sleep itself.
+_FOLLOWS = ("rem", "core", "deep")
+
+# This much sleep from sources with stages, and the night was followed.
+FOLLOWED = timedelta(hours=3)
 
 # The stages that count as being asleep.
 SLEEP = ("rem", "core", "deep", "unspecified")
@@ -111,9 +124,44 @@ def merge_window(samples: list[Sample], win_start: datetime, win_end: datetime) 
     return totals
 
 
+def outvoted(samples: list[Sample], win_start: datetime, win_end: datetime) -> set[str]:
+    """The sources that do not count in this night, because another one
+    followed it in stages and they did not."""
+    inside = [s for s in samples if s.start < win_end and s.end > win_start]
+    following = {s.source for s in inside if s.stage in _FOLLOWS}
+    totals = merge_window([s for s in inside if s.source in following], win_start, win_end)
+    if sum(totals.get(k, 0.0) for k in SLEEP) < FOLLOWED.total_seconds():
+        return set()
+    return {s.source for s in inside} - following
+
+
+def without_outvoted(samples: list[Sample], tz: tzinfo) -> list[Sample]:
+    """The samples of any number of nights, less what does not count. A sample
+    across noon keeps the part in the night where its source does."""
+    by_night: dict[date, list[Sample]] = {}
+    for s in samples:
+        for day in nights_touched([s], tz):
+            by_night.setdefault(day, []).append(s)
+    out = {day: outvoted(found, *night_window(day, tz)) for day, found in by_night.items()}
+
+    kept: list[Sample] = []
+    for s in samples:
+        days = nights_touched([s], tz)
+        counts = [day for day in days if s.source not in out[day]]
+        if len(counts) == len(days):
+            kept.append(s)
+            continue
+        for day in counts:
+            win_start, win_end = night_window(day, tz)
+            kept.append(replace(s, start=max(_utc(s.start), _utc(win_start)), end=min(_utc(s.end), _utc(win_end))))
+    return kept
+
+
 def derive_night(samples: list[Sample], day: date, tz: tzinfo) -> tuple[float, dict[str, float]] | None:
     """(sleep_duration, sleep_stages) for one night, or None if no sleep time."""
-    totals = merge_window(samples, *night_window(day, tz))
+    window = night_window(day, tz)
+    ignored = outvoted(samples, *window)
+    totals = merge_window([s for s in samples if s.source not in ignored], *window)
     stages: dict[str, float] = {}
     for stage in ("awake", "rem", "core", "deep", "unspecified"):
         if totals.get(stage, 0.0) > 0:
