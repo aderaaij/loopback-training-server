@@ -91,6 +91,18 @@ export const esES: Catalog = {
     // screens/Workouts.tsx (the mark for an analysis only, so far)
     'Has an analysis from your coach': 'Tiene un análisis de tu entrenador',
 
+    // components/AppearanceCard.tsx, in the phone app's words
+    Appearance: 'Apariencia',
+    'Light and dark': 'Claro y oscuro',
+    'kept in this browser · the phone app has its own': 'se guarda en este navegador · la app del móvil tiene la suya',
+    Light: 'Claro',
+    Dark: 'Oscuro',
+    Theme: 'Tema',
+    'Wild Rose': 'Rosa silvestre',
+    Sea: 'Mar',
+    Dusk: 'Ocaso',
+    Ink: 'Tinta',
+
     // screens/Settings.tsx (language and time zone)
     Language: 'Idioma',
     'Dashboard language': 'Idioma del panel',
