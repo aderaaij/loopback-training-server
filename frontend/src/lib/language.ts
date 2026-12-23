@@ -1,8 +1,6 @@
 import { Fragment, type ReactNode, createElement, useSyncExternalStore } from 'react'
-import { type Catalog, type Params, pickLanguage, translate, translateParts, translatePlural } from './i18n'
-import { esES } from './locales/es-ES'
-import { nl } from './locales/nl'
-import { ptPT } from './locales/pt-PT'
+import { catalogs, loadCatalog } from './catalogs'
+import { type Params, pickLanguage, translate, translateParts, translatePlural } from './i18n'
 
 /**
  * The dashboard's language, and `t()`.
@@ -21,8 +19,13 @@ import { ptPT } from './locales/pt-PT'
  *     Compiler would keep what it memoized anyway, so App.tsx remounts the
  *     screens by keying them on the language.
  *
- * Adding a language: a catalog in `locales/`, an entry in LANGUAGES, CATALOGS,
- * LOCALES and LANGUAGE_NAMES.
+ * A language is in use from the moment its catalog is there, never before, so
+ * no text shows in English on its way to another language: main.tsx draws
+ * nothing until `languageReady`, and after a change in Settings the screens
+ * keep the old language until the new one has arrived.
+ *
+ * Adding a language: a catalog in `locales/`, an entry in LANGUAGES, LOCALES
+ * and LANGUAGE_NAMES here, and in LOADERS in catalogs.ts.
  */
 export const LANGUAGES = ['en', 'es-ES', 'nl', 'pt-PT'] as const
 export type Language = (typeof LANGUAGES)[number]
@@ -38,8 +41,6 @@ export const LANGUAGE_NAMES: Record<Language, string> = {
   nl: 'Nederlands',
   'pt-PT': 'Português',
 }
-
-const CATALOGS: Record<Language, Catalog | null> = { en: null, 'es-ES': esES, nl, 'pt-PT': ptPT }
 
 /** The locale `Intl` formats numbers, month and weekday names with. */
 const LOCALES: Record<Language, string> = { en: 'en-US', 'es-ES': 'es-ES', nl: 'nl-NL', 'pt-PT': 'pt-PT' }
@@ -68,24 +69,43 @@ function browserLanguage(): Language {
 }
 
 let choice: LanguageChoice = readChoice()
-let language: Language = choice === 'auto' ? browserLanguage() : choice
+let language: Language = 'en'
 const listeners = new Set<() => void>()
 
-function apply() {
-  choice = readChoice()
-  language = choice === 'auto' ? browserLanguage() : choice
+const wanted = (): Language => (choice === 'auto' ? browserLanguage() : choice)
+
+function switchTo(next: Language) {
+  language = next
   if (typeof document !== 'undefined') document.documentElement.lang = language
+}
+
+/** Resolves once the language is in use, or its catalog could not be had. */
+async function apply(): Promise<void> {
+  choice = readChoice()
+  const next = wanted()
+  if (next !== 'en' && !catalogs.has(next)) {
+    listeners.forEach((fn) => fn())
+    try {
+      await loadCatalog(next)
+    } catch {
+      return // the language there is stays
+    }
+    // Another one may have been picked while this one was on its way.
+    if (wanted() !== next) return
+  }
+  switchTo(next)
   listeners.forEach((fn) => fn())
 }
 
-if (typeof document !== 'undefined') document.documentElement.lang = language
+/** The language of the first screen. English when its catalog cannot be had. */
+export const languageReady: Promise<void> = apply()
 
 if (typeof window !== 'undefined') {
   // Another tab changing the choice, or the browser's own language list changing.
   window.addEventListener('storage', (e) => {
-    if (e.key === KEY || e.key === null) apply()
+    if (e.key === KEY || e.key === null) void apply()
   })
-  window.addEventListener('languagechange', apply)
+  window.addEventListener('languagechange', () => void apply())
 }
 
 function subscribe(fn: () => void): () => void {
@@ -103,7 +123,7 @@ export function setLanguageChoice(value: LanguageChoice) {
   } catch {
     fallback = value === 'auto' ? null : value
   }
-  apply()
+  void apply()
 }
 
 /** The language in use; App.tsx keys the screens on it. */
@@ -126,12 +146,12 @@ export function currentLocale(): string {
  * tells two uses of the same English text apart when they translate differently.
  */
 export function t(text: string, params?: Params, context?: string): string {
-  return translate(CATALOGS[language], text, params, context)
+  return translate(catalogs.get(language) ?? null, text, params, context)
 }
 
 /** Counted text: `tn('{n} workout', '{n} workouts', n)`. */
 export function tn(one: string, other: string, n: number, params?: Params): string {
-  return translatePlural(CATALOGS[language], LOCALES[language], one, other, n, params)
+  return translatePlural(catalogs.get(language) ?? null, LOCALES[language], one, other, n, params)
 }
 
 /**
@@ -145,7 +165,7 @@ export function tx(
   params?: Params,
   context?: string,
 ): ReactNode {
-  return translateParts(CATALOGS[language], text, params, context).map((part, i) =>
+  return translateParts(catalogs.get(language) ?? null, text, params, context).map((part, i) =>
     createElement(Fragment, { key: i }, typeof part === 'string' ? part : (tags[part.tag]?.(part.text) ?? part.text)),
   )
 }

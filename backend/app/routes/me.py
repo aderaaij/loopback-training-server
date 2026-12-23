@@ -1,7 +1,7 @@
 """Self-service endpoints operating on the token's own user.
 
-Data consent, the display preferences (units, week start), the athlete's time zone and the app they
-log strength training in. camelCase on the wire like the other identity-shaped routes (auth, admin),
+Data consent, the display preferences (units, week start), the athlete's time zone, the app they
+log strength training in, and what data has been arriving. camelCase on the wire like the other identity-shaped routes (auth, admin),
 not the snake_case of the data routes.
 """
 
@@ -16,8 +16,9 @@ from sqlalchemy import func
 from app.auth import CurrentUser
 from app.auth_events import client_ip, record_auth_event
 from app.data_consent import consent_state, normalize
+from app.data_coverage import WINDOW_DAYS, coverage
 from app.database import DbSession
-from app.local_day import today_for, zone
+from app.local_day import athlete_zone, today_for, zone
 from app.strength_apps import STRENGTH_APPS
 
 router = APIRouter()
@@ -129,6 +130,7 @@ _UNITS_PATHS = ("/units", "/units/")
 _WEEK_START_PATHS = ("/week-start", "/week-start/")
 _TIMEZONE_PATHS = ("/timezone", "/timezone/")
 _STRENGTH_APP_PATHS = ("/strength-app", "/strength-app/")
+_DATA_COVERAGE_PATHS = ("/data-coverage", "/data-coverage/")
 
 
 @router.get(_PATHS[0], response_model=DataConsentOut)
@@ -306,3 +308,38 @@ def put_strength_app(body: StrengthAppUpdate, db: DbSession, user: CurrentUser) 
         db.commit()
         db.refresh(user)
     return _strength_app_out(user)
+
+
+class KindCoverage(_CamelModel):
+    kind: str
+    # Both null when nothing of this kind has ever arrived.
+    first_day: date | None
+    last_day: date | None
+    recent_days: int
+
+
+class DataCoverageOut(_CamelModel):
+    # The athlete's own today, and how many days back from it (itself
+    # included) `recentDays` counts over.
+    today: date
+    window_days: int
+    kinds: list[KindCoverage]
+
+
+@router.get(_DATA_COVERAGE_PATHS[0], response_model=DataCoverageOut)
+@router.get(_DATA_COVERAGE_PATHS[1], response_model=DataCoverageOut, include_in_schema=False)
+def get_data_coverage(db: DbSession, user: CurrentUser) -> DataCoverageOut:
+    """Per kind of data: the first day, the last day, and on how many of the
+    last 30 days any arrived (app/data_coverage.py).
+
+    It states days and judges nothing: a gap can be a permission, a watch that
+    stayed at home or something the athlete never tracks, and the server
+    cannot tell which. Not for the coach, who is told about each figure where
+    it reads it.
+    """
+    today = today_for(user)
+    return DataCoverageOut(
+        today=today,
+        window_days=WINDOW_DAYS,
+        kinds=[KindCoverage.model_validate(c) for c in coverage(db, user.id, athlete_zone(user), today)],
+    )

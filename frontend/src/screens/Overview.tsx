@@ -34,6 +34,7 @@ import {
   todayKey,
 } from '../lib/format'
 import { t, tn } from '../lib/language'
+import { currentPhaseIndex, planFraction, planTotalWeeks, planWeek } from '../lib/planWeeks'
 import { useUnits } from '../lib/units'
 import {
   useFeedback,
@@ -251,18 +252,12 @@ function ActivePlanCard() {
   }
 
   // progress through startDate → endDate
-  const start = new Date(plan.start_date).getTime()
-  const end = plan.end_date ? new Date(plan.end_date).getTime() : null
-  const now = Date.now()
-  const totalWeeks = end ? Math.max(1, Math.round((end - start) / (7 * 86400_000))) : null
-  const week = Math.max(1, Math.floor((now - start) / (7 * 86400_000)) + 1)
-  const frac = end ? Math.min(1, Math.max(0, (now - start) / (end - start))) : 0
+  const totalWeeks = planTotalWeeks(plan)
+  const week = Math.max(1, planWeek(plan) ?? 1)
+  const frac = planFraction(plan) ?? 0
 
-  const phases = plan.metadata.phases
-  const currentPhase =
-    Array.isArray(phases) && phases.length > 0 && totalWeeks
-      ? phases[Math.min(phases.length - 1, Math.floor(frac * phases.length))]
-      : null
+  const phases = Array.isArray(plan.metadata.phases) ? plan.metadata.phases : []
+  const currentPhase = phases[currentPhaseIndex(plan, phases)]
 
   const SEGS = 12
   const done = Math.floor(frac * SEGS)

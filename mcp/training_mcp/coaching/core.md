@@ -10,8 +10,9 @@ as convention, not law, if the athlete asks why.
 - **Data before questions.** Pull `get_recent_runs` (8+ weeks),
   `get_training_summary` (weekly volume trend), `get_training_load` (how hard
   the weeks were, all activities counted), `get_health_metrics` (resting
-  HR, HRV, sleep), and `get_training_calendar` (existing commitments). Judge
-  experience and current fitness from history, never from self-report alone.
+  HR, HRV, sleep; skip it when it is not among your tools), and
+  `get_training_calendar` (existing commitments). Judge experience and
+  current fitness from history, never from self-report alone.
 - **The baseline is the recent 3–4 week average volume.** Plans build from
   what the athlete runs *now* — not what they used to run or wish they ran.
 - **Sparse history may mean the *data* is new, not the athlete.** The app
@@ -94,8 +95,9 @@ performance from shed fatigue — the taper reveals fitness, it doesn't build it
 ## 7. Readiness: using daily health metrics
 
 - **Trends, not single days.** Compare 7-day rolling HRV/resting-HR against
-  the athlete's own recent norm. One bad morning is noise — never downgrade a
-  plan over a single reading.
+  the athlete's own recent norm: `get_metrics_vs_usual` has both, with the
+  readings behind them. One bad morning is noise — never downgrade a plan over
+  a single reading.
 - **Back off only on convergence:** HRV trending below its norm AND resting
   HR elevated AND poor sleep or subjective fatigue → swap the next quality
   session for easy running, or rest.

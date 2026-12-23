@@ -25,9 +25,13 @@ else
     python -m app.cli bootstrap || echo "bootstrap skipped/failed (non-fatal)"
 fi
 
+# exec: the server takes this shell's place as the container's first process,
+# the one `docker stop` signals. A shell there passes nothing on: every stop,
+# restart and upgrade waited out Docker's 10 seconds and then killed the
+# server in the middle of whatever it was doing.
 echo "Starting Training API..."
 if [ "$ENVIRONMENT" = "LOCAL" ]; then
-    fastapi dev app/main.py --host 0.0.0.0 --port 8001
+    exec fastapi dev app/main.py --host 0.0.0.0 --port 8001
 else
-    fastapi run app/main.py --host 0.0.0.0 --port 8001
+    exec fastapi run app/main.py --host 0.0.0.0 --port 8001
 fi

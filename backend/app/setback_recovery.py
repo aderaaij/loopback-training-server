@@ -77,6 +77,15 @@ def baseline_window(start: date) -> tuple[date, date]:
     return start - timedelta(days=BASELINE_DAYS), start - timedelta(days=1)
 
 
+def usual_and_spread(values: list[float]) -> tuple[float, float] | None:
+    """The median of the weeks before and how far their days lie apart (the
+    standard deviation), or None when there are too few readings for a usual.
+    Shared with app/metrics_usual.py, so "usual" means one thing."""
+    if len(values) < MIN_BASELINE_READINGS:
+        return None
+    return median(values), pstdev(values)
+
+
 def _fmt(value: float, metric: _Metric) -> str:
     return f"{value:.{metric.decimals}f}"
 
@@ -86,11 +95,12 @@ def _assess_metric(metric: _Metric, rows: list[_Row], start: date, today: date) 
     first, last = baseline_window(start)
     readings = [(r.date, getattr(r, metric.field)) for r in rows if getattr(r, metric.field) is not None]
     before = [v for d, v in readings if first <= d <= last]
-    if len(before) < MIN_BASELINE_READINGS:
+    baseline = usual_and_spread(before)
+    if baseline is None:
         return None
 
-    usual = median(before)
-    tolerance = max(pstdev(before), metric.floor, metric.relative_floor * usual)
+    usual, spread = baseline
+    tolerance = max(spread, metric.floor, metric.relative_floor * usual)
     recent = sorted(
         ((d, v) for d, v in readings if d > start and d >= today - timedelta(days=RECENT_DAYS)),
         key=lambda pair: pair[0],

@@ -523,7 +523,7 @@ def join(composition, activities, *, started_at: datetime, miles: bool = False) 
     steps = planned_steps(composition)
     if not steps:
         return NO_PLAN, alone
-    if not _surely_ran(composition, started_at):
+    if not surely_ran(composition, started_at):
         return CHANGED, alone
 
     best: int = -1
@@ -554,7 +554,7 @@ def _history(composition) -> list[dict]:
     return [dict(e) for e in noted if isinstance(e, dict)] if isinstance(noted, list) else []
 
 
-def _surely_ran(composition, at: datetime) -> bool:
+def surely_ran(composition, at: datetime) -> bool:
     """Whether a run that started then can only have been of the steps as they
     are stored."""
     now = _fingerprint(composition)

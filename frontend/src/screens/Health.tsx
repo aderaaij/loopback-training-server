@@ -9,15 +9,21 @@ import {
   areaFromLine,
   groupByWeek,
   linePath,
+  nearestReading,
   useChartHover,
+  yFor,
 } from '../components/charts'
 import { NutritionSection } from '../components/NutritionCards'
+import { SleepTimesChart } from '../components/SleepTimesChart'
+import { NightlyCharts, UsualArea, UsualExplained, UsualLine } from '../components/UsualCharts'
 import { EmptyState, ErrorNote, Loading, SectionLabel } from '../components/ui'
+import { everyDay } from '../lib/everyDay'
 import { addDays, fmtDay, fmtHoursMinutes, fmtNumber, fmtWeight, toDateKey } from '../lib/format'
 import { t, tn } from '../lib/language'
-import { useHealthMetrics, useNutrition, useNutritionSummary } from '../lib/queries'
+import { useHealthMetrics, useMetricsUsual, useNutrition, useNutritionSummary } from '../lib/queries'
 import { useUnits } from '../lib/units'
-import type { HealthMetricsDay } from '../lib/types'
+import { chartDomain, inHalf, usualBand } from '../lib/usualRange'
+import type { HealthMetricsDay, MetricsUsual } from '../lib/types'
 import '../styles/workouts.css'
 import '../styles/health.css'
 
@@ -49,13 +55,18 @@ const SLEEP_COLORS = { deep: '#3A4A6E', core: '#6E91FF', rem: '#48C7C7' }
 const mean = (values: number[]): number | null =>
   values.length ? values.reduce((a, b) => a + b, 0) / values.length : null
 
-function RecoveryChart({ days }: { days: HealthMetricsDay[] }) {
+function RecoveryChart({ days, usual }: { days: HealthMetricsDay[]; usual?: MetricsUsual }) {
   const W = 1080
   const H = 180
   const rhr = days.map((d) => d.resting_heart_rate)
   const hrv = days.map((d) => d.hrv_sdnn)
-  const rhrLine = useMemo(() => linePath(rhr, { w: W, h: H, connectGaps: true }), [days]) // eslint-disable-line react-hooks/exhaustive-deps
-  const hrvLine = useMemo(() => linePath(hrv, { w: W, h: H, connectGaps: true }), [days]) // eslint-disable-line react-hooks/exhaustive-deps
+  const rhrBand = usualBand(days, usual, 'resting_heart_rate')
+  const hrvBand = usualBand(days, usual, 'hrv_sdnn')
+  const rhrDomain = chartDomain(rhr, rhrBand)
+  const hrvDomain = chartDomain(hrv, hrvBand)
+  const apart = rhrBand != null && hrvBand != null
+  const rhrLine = linePath(rhr, { w: W, h: H, connectGaps: true, ...(apart ? inHalf(rhrDomain, 'lower') : rhrDomain) })
+  const hrvLine = linePath(hrv, { w: W, h: H, connectGaps: true, ...(apart ? inHalf(hrvDomain, 'upper') : hrvDomain) })
 
   const lastOf = (vals: (number | null)[]) => {
     for (let i = vals.length - 1; i >= 0; i--) if (vals[i] != null) return vals[i]
@@ -91,6 +102,8 @@ function RecoveryChart({ days }: { days: HealthMetricsDay[] }) {
       </div>
       <div className="chart-hover" {...hover.bind}>
         <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+          <UsualArea band={hrvBand} line={hrvLine} w={W} h={H} count={days.length} color="var(--green)" />
+          <UsualArea band={rhrBand} line={rhrLine} w={W} h={H} count={days.length} color="var(--orange)" />
           <GridLines w={W} h={H} rows={3} />
           {hover.index != null && <Crosshair x={px(hover.index)} h={H} />}
           {hrvLine.path && (
@@ -122,13 +135,12 @@ function RecoveryChart({ days }: { days: HealthMetricsDay[] }) {
           )}
         </ChartTooltip>
       </div>
+      <div className="usual-lines">
+        <UsualLine metric={usual?.metrics.resting_heart_rate} label={t('Resting HR')} color="var(--orange)" unit="bpm" />
+        <UsualLine metric={usual?.metrics.hrv_sdnn} label={t('HRV')} color="var(--green)" unit="ms" />
+      </div>
     </div>
   )
-}
-
-/** Invert linePath's scaling for one value, so a marker lands on the line. */
-function yFor(value: number, line: { min: number; max: number }, h: number): number {
-  return h - ((value - line.min) / (line.max - line.min)) * h
 }
 
 /** Index of the day nearest `from` that carries a weight, searching outwards. */
@@ -136,15 +148,6 @@ function nearestWeighIn(days: HealthMetricsDay[], from: number): number | null {
   for (let r = 0; r < days.length; r++) {
     if (from - r >= 0 && days[from - r].weight != null) return from - r
     if (from + r < days.length && days[from + r].weight != null) return from + r
-  }
-  return null
-}
-
-/** Index of the day nearest `from` that has a reading, searching outwards. */
-function nearestReading(days: HealthMetricsDay[], from: number, has: (d: HealthMetricsDay) => boolean): number | null {
-  for (let r = 0; r < days.length; r++) {
-    if (from - r >= 0 && has(days[from - r])) return from - r
-    if (from + r < days.length && has(days[from + r])) return from + r
   }
   return null
 }
@@ -162,7 +165,6 @@ type SleepBar = {
 }
 
 function sleepBars(days: HealthMetricsDay[], weekly: boolean): SleepBar[] {
-  const withSleep = days.filter((d) => d.sleep_duration != null || d.sleep_stages != null)
   const toBar = (rows: HealthMetricsDay[], key: string, label: string): SleepBar => {
     const staged = rows.filter((d) => d.sleep_stages != null)
     const stage = (k: 'deep' | 'core' | 'rem') =>
@@ -173,7 +175,7 @@ function sleepBars(days: HealthMetricsDay[], weekly: boolean): SleepBar[] {
     return {
       key,
       label,
-      nights: rows.length,
+      nights: rows.filter((d) => d.sleep_duration != null || d.sleep_stages != null).length,
       duration: mean(rows.filter((d) => d.sleep_duration != null).map((d) => d.sleep_duration!)),
       deep: stage('deep'),
       core: stage('core'),
@@ -181,8 +183,8 @@ function sleepBars(days: HealthMetricsDay[], weekly: boolean): SleepBar[] {
       staged: staged.length > 0,
     }
   }
-  if (!weekly) return withSleep.map((d) => toBar([d], d.date, fmtDay(d.date)))
-  return groupByWeek(withSleep, (d) => d.date).map((g) =>
+  if (!weekly) return days.map((d) => toBar([d], d.date, fmtDay(d.date)))
+  return groupByWeek(days, (d) => d.date).map((g) =>
     toBar(g.rows, g.week, t('week of {date}', { date: fmtDay(g.week) })),
   )
 }
@@ -192,7 +194,7 @@ function SleepChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
   // Before the early return — the hook count must not depend on the data.
   const hover = useChartHover(bars.length)
   const hovered = hover.index != null ? bars[hover.index] : null
-  if (bars.length === 0) return null
+  if (bars.every((b) => b.nights === 0)) return null
   const W = 480
   const H = 150
   const bw = W / Math.max(bars.length, 1)
@@ -238,18 +240,22 @@ function SleepChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
           {hovered && (
             <>
               <span className="tip-date">{hovered.label}</span>
-              <TipRow label={range.weekly ? t('Asleep · avg') : t('Asleep')}
-                value={hovered.duration != null ? fmtHoursMinutes(hovered.duration) : '—'} />
+              {hovered.nights > 0 && (
+                <TipRow label={range.weekly ? t('Asleep · avg') : t('Asleep')}
+                  value={hovered.duration != null ? fmtHoursMinutes(hovered.duration) : '—'} />
+              )}
               {hovered.staged ? (
                 <>
                   <TipRow color={SLEEP_COLORS.deep} label={t('Deep')} value={fmtHoursMinutes(hovered.deep)} />
                   <TipRow color={SLEEP_COLORS.core} label={t('Core')} value={fmtHoursMinutes(hovered.core)} />
                   <TipRow color={SLEEP_COLORS.rem} label={t('REM')} value={fmtHoursMinutes(hovered.rem)} />
                 </>
+              ) : hovered.nights === 0 ? (
+                <span className="tip-note">{t('Nothing recorded.')}</span>
               ) : (
                 <span className="tip-note">{t('No stage breakdown recorded.')}</span>
               )}
-              {range.weekly && (
+              {range.weekly && hovered.nights > 0 && (
                 <span className="tip-note">
                   {tn('{n} night recorded', '{n} nights recorded', hovered.nights)}
                 </span>
@@ -387,21 +393,23 @@ function Vo2Chart({ days }: { days: HealthMetricsDay[] }) {
   )
 }
 
-type StepBar = { key: string; label: string; days: number; steps: number; active: number | null }
+type StepBar = { key: string; label: string; days: number; steps: number | null; active: number | null }
 
 function stepBars(days: HealthMetricsDay[], weekly: boolean): StepBar[] {
-  const withSteps = days.filter((d) => d.steps != null)
-  const toBar = (rows: HealthMetricsDay[], key: string, label: string): StepBar => ({
-    key,
-    label,
-    days: rows.length,
-    steps: mean(rows.map((d) => d.steps!)) ?? 0,
-    active: mean(
-      rows.filter((d) => d.active_energy_burned != null).map((d) => d.active_energy_burned!),
-    ),
-  })
-  if (!weekly) return withSteps.map((d) => toBar([d], d.date, fmtDay(d.date)))
-  return groupByWeek(withSteps, (d) => d.date).map((g) =>
+  const toBar = (all: HealthMetricsDay[], key: string, label: string): StepBar => {
+    const rows = all.filter((d) => d.steps != null)
+    return {
+      key,
+      label,
+      days: rows.length,
+      steps: mean(rows.map((d) => d.steps!)),
+      active: mean(
+        rows.filter((d) => d.active_energy_burned != null).map((d) => d.active_energy_burned!),
+      ),
+    }
+  }
+  if (!weekly) return days.map((d) => toBar([d], d.date, fmtDay(d.date)))
+  return groupByWeek(days, (d) => d.date).map((g) =>
     toBar(g.rows, g.week, t('week of {date}', { date: fmtDay(g.week) })),
   )
 }
@@ -411,11 +419,11 @@ function StepsChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
   // Before the early return — the hook count must not depend on the data.
   const hover = useChartHover(bars.length)
   const hovered = hover.index != null ? bars[hover.index] : null
-  if (bars.length === 0) return null
+  if (bars.every((b) => b.steps == null)) return null
   const W = 1080
   const H = 120
   const bw = W / bars.length
-  const max = Math.max(...bars.map((b) => b.steps), 10000)
+  const max = Math.max(...bars.map((b) => b.steps ?? 0), 10000)
   // Over every day in range. A weekly bar is already a mean, so averaging the
   // bars would weight a 3-day week the same as a 7-day one.
   const avg = mean(days.filter((d) => d.steps != null).map((d) => d.steps!))
@@ -429,6 +437,7 @@ function StepsChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
       <div className="chart-hover" {...hover.bind}>
         <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
           {bars.map((b, i) => {
+            if (b.steps == null) return null
             const h = Math.max(2, (b.steps / max) * (H - 10))
             return (
               <rect
@@ -448,14 +457,18 @@ function StepsChart({ days, range }: { days: HealthMetricsDay[]; range: Range })
           {hovered && (
             <>
               <span className="tip-date">{hovered.label}</span>
-              <TipRow color={hovered.steps > 10000 ? 'var(--green)' : 'var(--accent)'}
-                label={range.weekly ? t('Steps · avg/day') : t('Steps')}
-                value={fmtNumber(Math.round(hovered.steps), 0, true)} />
+              {hovered.steps != null ? (
+                <TipRow color={hovered.steps > 10000 ? 'var(--green)' : 'var(--accent)'}
+                  label={range.weekly ? t('Steps · avg/day') : t('Steps')}
+                  value={fmtNumber(Math.round(hovered.steps), 0, true)} />
+              ) : (
+                <span className="tip-note">{t('Nothing recorded.')}</span>
+              )}
               {hovered.active != null && (
                 <TipRow label={range.weekly ? t('Active · avg/day') : t('Active energy')}
                   value={`${Math.round(hovered.active)} kcal`} />
               )}
-              {range.weekly && (
+              {range.weekly && hovered.days > 0 && (
                 <span className="tip-note">
                   {tn('{n} day recorded', '{n} days recorded', hovered.days)}
                 </span>
@@ -472,11 +485,13 @@ export function Health() {
   const [range, setRange] = useState<Range>(RANGES[0])
   const start = toDateKey(addDays(new Date(), -range.days))
   const { data, isLoading, error } = useHealthMetrics(start)
+  const usual = useMetricsUsual().data
   const nutrition = useNutrition(start)
   const nutritionSummary = useNutritionSummary(start, 'week')
 
-  // API returns desc by date; charts want chronological order.
-  const days = useMemo(() => [...(data ?? [])].reverse(), [data])
+  // API returns desc by date, and nothing for a day without a reading; the
+  // charts want chronological order and a place for every day.
+  const days = useMemo(() => everyDay([...(data ?? [])].reverse(), 'date'), [data])
   const nutritionDays = useMemo(() => [...(nutrition.data ?? [])].reverse(), [nutrition.data])
 
   usePageHeader(
@@ -489,7 +504,7 @@ export function Health() {
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 18 }}>
         <div className="seg-toggle">
           {RANGES.map((r) => (
-            <button key={r.key} className={range.key === r.key ? 'on' : ''} onClick={() => setRange(r)}>
+            <button key={r.key} className={range.key === r.key ? 'on' : ''} aria-pressed={range.key === r.key} onClick={() => setRange(r)}>
               {rangeLabel(r.key)}
             </button>
           ))}
@@ -511,11 +526,14 @@ export function Health() {
 
       {days.length > 0 && (
         <div className="health-grid">
-          <RecoveryChart days={days} />
+          <RecoveryChart days={days} usual={usual} />
           <SleepChart days={days} range={range} />
           <WeightChart days={days} />
+          <SleepTimesChart start={start} weekly={range.weekly} />
           <StepsChart days={days} range={range} />
           <Vo2Chart days={days} />
+          <NightlyCharts days={days} usual={usual} />
+          <UsualExplained usual={usual} />
         </div>
       )}
 

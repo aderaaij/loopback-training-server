@@ -1,10 +1,12 @@
 """Server instructions — the always-true part, and only that.
 
 FastMCP snapshots `instructions` when a connection opens, before any middleware
-runs, so they cannot be built per session: whatever is written here is read by
+runs, so they cannot be built per athlete: whatever is written here is read by
 every client regardless of what its athlete shares. (`on_initialize` looks like
 the place for it and is not — by the time middleware sees the InitializeResult,
-the inner handler has already responded.)
+the inner handler has already responded.) The one thing in them that changes,
+the date, is the same for everybody and is kept current by `DatedInstructions`
+below.
 
 That constraint decides where domain guidance lives. Health and nutrition
 guidance used to sit here *and*, in near-identical words, on the tools
@@ -17,9 +19,17 @@ athlete: training, continuity, plans, the queue, units.
 Removing the duplication was most of the work; the text below is verbatim.
 """
 
+from collections.abc import Awaitable, Callable
+from datetime import date
+from typing import Any
+
+from fastmcp import FastMCP
+
 _HEAD = """\
 
-    Today's date is {date.today().isoformat()}.
+    Today's date is {today}, by this server's clock and as this connection opened.
+    `get_plan_context` returns `today`, the date where the athlete is. Go by that
+    one: here it can already be tomorrow, and a connection can stay open for days.
 
     Provides access to workout tracking data and a training queue for planning workouts.
     Data is scoped to the authenticated user — no user discovery step is needed.
@@ -83,7 +93,8 @@ _HEAD = """\
     - list_queued_workouts: List all queued workouts (any status) — use this to find the UUID of a synced workout for edit/delete actions
     - create_workout: Create a structured workout composition and queue it for Apple Watch
     - batch_create_workouts: Queue multiple workouts in one call (for full training plans)
-    - update_workout_status: Change a queue item's status (pending/fetched/completed)
+    - update_queued_workout: Change a queued workout the phone has not picked up yet
+    - update_workout_status: Change a queue item's status (pending/fetched/synced/completed/skipped)
 
     Action tools (edit/delete workouts already on Apple Watch):
     - get_device_workouts: List all workouts currently on the user's Apple Watch (use to find UUIDs for edit/delete)
@@ -215,11 +226,25 @@ _TAIL = """\
 
 
 def build(today: str) -> str:
-    """The instructions, with today's date filled in.
+    """The instructions, with today's date filled in."""
+    return _HEAD.replace("{today}", today) + _TAIL
 
-    NOTE: evaluated once, when the server object is constructed — a long-lived
-    process keeps telling new clients the date it booted on. Left as-is here
-    because fixing it means refreshing the value per connection, which this
-    version of FastMCP gives no public hook for.
+
+class DatedInstructions:
+    """ASGI middleware that keeps the date in the instructions today's.
+
+    The server object is made once and a process lives for weeks, so a date
+    written there told every later client the day the server was started. A
+    session copies `server.instructions` when it opens, inside the request
+    that opens it, so setting them just before that request is passed on
+    gives each new session its own day.
     """
-    return _HEAD.replace("{date.today().isoformat()}", today) + _TAIL
+
+    def __init__(self, app: Callable[..., Awaitable[None]], server: FastMCP) -> None:
+        self.app = app
+        self.server = server
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] == "http":
+            self.server.instructions = build(date.today().isoformat())
+        await self.app(scope, receive, send)

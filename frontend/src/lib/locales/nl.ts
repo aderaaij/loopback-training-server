@@ -34,6 +34,8 @@ export const nl: Catalog = {
     'Password must be at least 8 characters': 'Het wachtwoord moet minstens 8 tekens lang zijn',
     'Passwords do not match': 'De wachtwoorden komen niet overeen',
     'Setup is already complete — sign in instead': 'De setup is al afgerond — je kunt gewoon inloggen',
+    'The server is busy — wait a moment and try again':
+      'De server heeft het druk — wacht even en probeer het opnieuw',
     'Setup failed — is the server reachable?': 'De setup is mislukt — is de server bereikbaar?',
     'Create your admin account': 'Maak je admin account aan',
     'Fresh install — this account manages members and settings. Athletes, yourself included, get their own account from an invitation link you make afterwards.':
@@ -163,6 +165,7 @@ export const nl: Catalog = {
       'Je coach ziet deze notitie in geen enkel volgend gesprek meer.',
 
     // screens/Health.tsx
+    '{n}d': '{n} d',
     '30d': '30 d',
     '90d': '90 d',
     '1y': '1 jr',
@@ -177,6 +180,7 @@ export const nl: Catalog = {
     Core: 'Kern',
     REM: 'REM', // the same in Dutch
     'No stage breakdown recorded.': 'Geen slaapfases vastgelegd.',
+    'Nothing recorded.': 'Niets vastgelegd.',
     'Body fat': 'Vetpercentage',
     'Lean mass': 'Vetvrije massa',
     'VO2 max': 'VO2 max', // the same in Dutch, as in the app
@@ -192,6 +196,28 @@ export const nl: Catalog = {
     'Daily metrics (sleep, resting HR, HRV, weight, steps) sync from HealthKit via the iOS app. Widen the range or check the app is logged in.':
       'Dagelijkse metingen (slaap, rusthartslag, HRV, gewicht, stappen) komen via de iOS-app uit HealthKit. Kies een langere periode of controleer of de app is ingelogd.',
     'week of {date}': 'week van {date}',
+
+    // components/SleepTimesChart.tsx
+    'Sleep times': 'Slaaptijden',
+    'Sleep times · weekly average': 'Slaaptijden · weekgemiddelde',
+    'Fell asleep': 'In slaap gevallen',
+    'Woke up': 'Wakker geworden',
+    'Awake': 'Wakker',
+    'Awakenings': 'Keren wakker',
+    'Not enough nights yet for your usual times.': 'Nog te weinig nachten voor je gebruikelijke tijden.',
+    'All times are in your home time zone ({zone}), also for nights on a trip.':
+      'Alle tijden zijn in je eigen tijdzone ({zone}), ook voor nachten op reis.',
+    'All times are in this browser’s time zone ({zone}). Set your own in Settings, under Calendar.':
+      'Alle tijden zijn in de tijdzone van deze browser ({zone}). Stel je eigen tijdzone in bij Instellingen, onder Agenda.',
+
+    // components/UsualCharts.tsx and lib/usualRange.ts
+    'Not enough readings yet for your usual range': 'Nog te weinig metingen voor je gebruikelijke bereik',
+    'Usual {low}–{high} {unit}': 'Gebruikelijk {low}–{high} {unit}',
+    'Last 7 days {recent} · usual {low}–{high} {unit}': 'Laatste 7 dagen {recent} · gebruikelijk {low}–{high} {unit}',
+    'The shaded band is your own usual range: where most of your days lay in the four weeks before the last seven days. Ordinary days fall outside it too. It is a description, not a health check.':
+      'De gekleurde band is je eigen gebruikelijke bereik: waar de meeste dagen lagen in de vier weken vóór de laatste zeven dagen. Ook gewone dagen vallen er weleens buiten. Het is een beschrijving, geen gezondheidscheck.',
+    'Breathing rate': 'Ademhaling',
+    'breaths/min': 'ademh./min',
 
     // components/NutritionCards.tsx
     Carbs: 'Koolh.',
@@ -250,6 +276,23 @@ export const nl: Catalog = {
     'No nutrition data in this range': 'Geen voedingsgegevens in deze periode',
     'Dietary energy and macros sync from HealthKit via the iOS app, written there by whichever food-logging app you use. Nothing has arrived for these dates yet.':
       "Energie uit voeding en macro's komen via de iOS-app uit HealthKit, waar de app waarmee je je eten logt ze neerzet. Voor deze dagen is nog niets binnengekomen.",
+
+    // components/DataCoverageCard.tsx
+    'Data received': 'Ontvangen gegevens',
+    'Data': 'Gegevens',
+    'Latest': 'Laatste',
+    'Since': 'Sinds',
+    '{n} of {total}': '{n} van {total}',
+    'Respiratory rate': 'Ademhaling',
+    'Blood oxygen': 'Zuurstof in bloed',
+    'Wrist temperature': 'Polstemperatuur',
+    'Resting energy': 'Rustenergie',
+    'Not received so far: {list}. That is as it should be for anything you do not track.':
+      'Tot nu toe niet ontvangen: {list}. Dat klopt voor alles wat je niet bijhoudt.',
+    'If something you do track has stopped, look at what the app syncs in its settings, and at what it may read in the Health app on your iPhone.':
+      'Komt iets wat je wel bijhoudt niet meer binnen, kijk dan in de instellingen van de app wat hij synchroniseert, en in de Gezondheid-app op je iPhone wat hij mag lezen.',
+    'Nothing has arrived yet. Workouts and health data come from the iPhone app once it is connected.':
+      'Er is nog niets binnengekomen. Trainingen en gezondheidsgegevens komen uit de iPhone-app zodra die verbonden is.',
 
     // screens/Welcome.tsx
     Welcome: 'Welkom',
@@ -661,6 +704,8 @@ export const nl: Catalog = {
     planned: 'gepland',
     active: 'actief',
     archived: 'gearchiveerd',
+    upcoming: 'komend',
+    abandoned: 'gestopt',
 
     // screens/Overview.tsx
     'Hey {name}': 'Hoi {name}',
@@ -739,12 +784,27 @@ export const nl: Catalog = {
     'This week': 'Deze week',
     Rest: 'Rust',
     'recovery day': 'hersteldag',
-    'Hevy routine': 'Hevy-routine',
+    routine: 'routine',
     strength: 'kracht',
     'watch queue': 'wachtrij voor het horloge',
 
+    // components/WorkoutExtras.tsx and lib/workoutExtras.ts
+    'At the end': 'Aan het eind',
+    'After 1 minute': 'Na 1 minuut',
+    'After 2 minutes': 'Na 2 minuten',
+    'Heart rate after the workout': 'Hartslag na de training',
+    'Apple Health’s estimate for this workout': 'Schatting van Apple Health bij deze training',
+    Shoes: 'Schoenen',
+    '{distance} in total': '{distance} in totaal',
+    'Taken during the workout': 'Genomen tijdens de training',
+    '{n} g carbs': '{n} g koolhydraten',
+    '{n} mg caffeine': '{n} mg cafeïne',
+    'at {distance}': 'op {distance}',
+
     // screens/Queue.tsx
     'Too busy': 'Te druk',
+    Sick: 'Ziek',
+    Injured: 'Geblesseerd',
     Tired: 'Moe',
     Weather: 'Weer',
     Soreness: 'Spierpijn',
@@ -796,11 +856,11 @@ export const nl: Catalog = {
     '{time} in': 'na {time}',
     Zone: 'Zone',
     'Averaged over ~{n} samples': 'Gemiddelde van ~{n} metingen',
-    'Matched the coach’s estimate.': 'Gelijk aan de inschatting van je coach.',
+    'Matched the watch’s estimate.': 'Gelijk aan de schatting van je horloge.',
     Effort: 'Inspanning',
     'ACTUAL /10': 'WERKELIJK /10',
     'ESTIMATED /10': 'GESCHAT /10',
-    'LLM estimated': 'Geschat door AI',
+    'Watch estimate': 'Schatting van je horloge',
     Duration: 'Duur',
     'on tgt': 'op doel',
     'Planned session': 'Geplande sessie',
@@ -880,6 +940,7 @@ export const nl: Catalog = {
     'Run distance': 'Afstand gelopen',
     'Avg run pace': 'Gem. looptempo',
     'all activity types': 'alle soorten activiteit',
+    'No workouts of this type': 'Geen trainingen van dit type',
     All: 'Alle',
     'Loading workouts…': 'Trainingen laden…',
     'No workouts yet': 'Nog geen trainingen',
@@ -889,6 +950,11 @@ export const nl: Catalog = {
     Date: 'Datum',
     Source: 'Bron',
     'Loading…': 'Laden…',
+
+    // components/ChunkBoundary.tsx
+    'This part of the dashboard could not be loaded': 'Dit deel van het dashboard kon niet worden geladen',
+    'The server may be out of reach for a moment.': 'Misschien is de server even niet bereikbaar.',
+    'Reload the page': 'Pagina opnieuw laden',
     'Load more': 'Meer laden',
 
     // screens/Settings.tsx
@@ -966,6 +1032,21 @@ export const nl: Catalog = {
     "This revokes the web dashboard's token on the server and clears it from this browser.":
       'Hiermee trek je de token van het webdashboard in op de server en wis je hem uit deze browser.',
 
+    // components/DataExportCard.tsx, and its line on screens/System.tsx
+    'Your data': 'Jouw gegevens',
+    'Download my data': 'Mijn gegevens downloaden',
+    'a zip with your workouts, routes, health data, plans and notes, in formats other programs can read':
+      "een zip met je trainingen, routes, gezondheidsgegevens, schema's en notities, in formaten die andere programma's kunnen lezen",
+    '{size} received · keep this page open until it is done': '{size} ontvangen · houd deze pagina open tot het klaar is',
+    'Done: {size}, with your other downloads.': 'Klaar: {size}, bij je andere downloads.',
+    'The file shows where you live: your GPS routes are in it, next to your health history, and it is not encrypted. Keep it somewhere private.':
+      'Het bestand laat zien waar je woont: je gps-routes staan erin, naast je gezondheidsgeschiedenis, en het is niet versleuteld. Bewaar het op een plek waar alleen jij bij kunt.',
+    'That was a lot of downloads in a short time. Try again in ten minutes.':
+      'Dat waren veel downloads in korte tijd. Probeer het over tien minuten opnieuw.',
+    'The download broke off and nothing was saved. Try again.':
+      'De download is afgebroken en er is niets opgeslagen. Probeer het opnieuw.',
+    'Data download rate limit tripped': 'Limiet voor het downloaden van gegevens bereikt',
+
     // components/BestEfforts.tsx
     'Best efforts': 'Beste prestaties',
     Distance: 'Afstand',
@@ -1020,6 +1101,36 @@ export const nl: Catalog = {
     Elliptical: 'Crosstrainer',
     Snowboarding: 'Snowboarden',
     Other: 'Overig',
+
+    // components/PlanSummary.tsx, lib/planSummary.ts
+    'Extra workouts': 'Extra trainingen',
+    'Distance per week · {unit}': 'Afstand per week · {unit}',
+    'Time per week': 'Tijd per week',
+    'Week {n}': 'Week {n}', // the same
+    'Longest workout': 'Langste training',
+    'Distance in a week': 'Afstand in een week',
+    Progress: 'Voortgang',
+    'Start is the first week with a workout and end the last full week. VO2 max is the first and last reading, resting heart rate the average of the first and last seven days.':
+      'Begin is de eerste week met een training en eind de laatste volle week. VO2 max is de eerste en de laatste meting, rusthartslag het gemiddelde van de eerste en de laatste zeven dagen.',
+    Injury: 'Blessure',
+    Illness: 'Ziekte',
+    'still going on': 'nog bezig',
+    'What became of the goals': 'Wat er van de doelen is gekomen',
+    'Your wrap-up': 'Jouw afsluiting',
+    'How it went': 'Hoe het ging',
+    'Stopped early: it was planned to run until {date}.': 'Eerder gestopt: het zou lopen tot {date}.',
+    'No workouts were recorded in the days of this plan.':
+      'In de dagen van dit schema zijn geen trainingen vastgelegd.',
+    Setbacks: 'Tegenslagen',
+    'Your coach has not written a review of this plan. Ask them to look back on it with you and save one.':
+      'Je coach heeft nog geen terugblik op dit schema geschreven. Vraag je coach om er samen op terug te kijken en een terugblik op te slaan.',
+    'Coach’s review': 'Terugblik van je coach',
+    'Remove this review?': 'Deze terugblik verwijderen?',
+    'This takes your coach’s review off this plan, here and in the phone app, with what it says about the goals. The plan itself stays as it is, and your coach can write a new one.':
+      'Hiermee haal je de terugblik van je coach van dit schema af, hier en in de app op je telefoon, met wat erin staat over de doelen. Het schema zelf blijft zoals het is, en je coach kan een nieuwe terugblik schrijven.',
+    'Workouts in a week': 'Trainingen in een week',
+    'Reached in week {week} · best {best}': 'Gehaald in week {week} · beste {best}',
+    'Best {best}, in week {week}': 'Beste {best}, in week {week}',
   },
   contexts: {
     // A reason, on the queue's feedback and on a workout's page: "Anders".
@@ -1027,6 +1138,10 @@ export const nl: Catalog = {
     // An app among the assistants to connect: "Andere". Upcoming plans, all
     // notes and an unknown migration read as they do in `strings`.
     app: { Other: 'Andere' },
+    // What became of a plan's goal.
+    goal: { Met: 'Gehaald', 'Partly met': 'Deels gehaald', Missed: 'Niet gehaald' },
+    // Columns of the Progress table: a figure at the start, at its best, at the end.
+    progress: { Start: 'Begin', Best: 'Beste', End: 'Eind' },
   },
   plurals: {
     // components/PlanCelebration.tsx
@@ -1051,13 +1166,13 @@ export const nl: Catalog = {
     },
     '{n} active token': { one: '{n} actieve token', other: '{n} actieve tokens' },
     // screens/WorkoutDetail.tsx
-    'Harder than the coach predicted ({n} point) — logged for plan calibration.': {
-      one: 'Zwaarder dan je coach voorspelde ({n} punt) — vastgelegd om het schema bij te stellen.',
-      other: 'Zwaarder dan je coach voorspelde ({n} punten) — vastgelegd om het schema bij te stellen.',
+    'Harder than the watch estimated ({n} point).': {
+      one: 'Zwaarder dan je horloge schatte ({n} punt).',
+      other: 'Zwaarder dan je horloge schatte ({n} punten).',
     },
-    'Easier than the coach predicted ({n} point) — logged for plan calibration.': {
-      one: 'Lichter dan je coach voorspelde ({n} punt) — vastgelegd om het schema bij te stellen.',
-      other: 'Lichter dan je coach voorspelde ({n} punten) — vastgelegd om het schema bij te stellen.',
+    'Easier than the watch estimated ({n} point).': {
+      one: 'Lichter dan je horloge schatte ({n} punt).',
+      other: 'Lichter dan je horloge schatte ({n} punten).',
     },
     // screens/Workouts.tsx
     '{n} workout': { one: '{n} training', other: '{n} trainingen' },
@@ -1110,6 +1225,12 @@ export const nl: Catalog = {
     },
     // screens/Health.tsx
     '{n} night recorded': { one: '{n} nacht vastgelegd', other: '{n} nachten vastgelegd' },
+    // components/SleepTimesChart.tsx
+    'Usually asleep at {asleep} (± {asleepSpread} min) and awake at {awake} (± {awakeSpread} min), over {n} night.':
+      {
+        one: 'Meestal in slaap om {asleep} (± {asleepSpread} min) en wakker om {awake} (± {awakeSpread} min), over {n} nacht.',
+        other: 'Meestal in slaap om {asleep} (± {asleepSpread} min) en wakker om {awake} (± {awakeSpread} min), over {n} nachten.',
+      },
     '{n} day recorded': { one: '{n} dag vastgelegd', other: '{n} dagen vastgelegd' },
     '{n} day of metrics in range': { one: '{n} dag met metingen', other: '{n} dagen met metingen' },
     // screens/Notes.tsx
@@ -1150,5 +1271,8 @@ export const nl: Catalog = {
         other:
           "Het account wordt verwijderd met alles wat ervoor is opgeslagen: {count} trainingen, gezondheidsgegevens, schema's, notities, schoenen en instellingen.",
       },
+    // components/PlanSummary.tsx, lib/planSummary.ts
+    '{n} star out of 5': { one: '{n} van de 5 sterren', other: '{n} van de 5 sterren' },
+    '{n} week': { one: '{n} week', other: '{n} weken' },
   },
 }

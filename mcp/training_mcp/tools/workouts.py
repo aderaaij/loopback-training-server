@@ -6,21 +6,23 @@ from typing import Annotated
 from fastmcp import FastMCP
 from pydantic import Field
 
+from training_mcp.annotations import reads, replaces
 from training_mcp.schemas import SummaryPeriod
 from training_mcp.services.api_client import client
 from training_mcp.tools.pace import METERS_PER_MILE, clock
 from training_mcp.wire import text_result
+from training_mcp.workout_types import RecordedActivity
 
 logger = logging.getLogger(__name__)
 
 workouts_router = FastMCP(name="Workout Tools")
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Recent workouts"))
 @text_result
 async def get_recent_runs(
-    activity_type: str | None = None,
-    limit: int = 10,
+    activity_type: RecordedActivity | None = None,
+    limit: Annotated[int, Field(ge=1, le=200)] = 10,
     start_after: str | None = None,
     start_before: str | None = None,
     shoe_id: str | None = None,
@@ -30,8 +32,11 @@ async def get_recent_runs(
     the pair of shoes they were done in.
 
     Args:
-        activity_type: Filter by activity type (e.g. "running", "cycling", "swimming").
-                       If omitted, returns all activity types.
+        activity_type: Filter by activity type: "running", "cycling", "walking",
+                       "hiking", "swimming", "traditionalStrength" (gym work),
+                       "flexibility", "yoga", ... An empty list can mean the name
+                       is not the one the workouts carry: leave it out to see
+                       all types with their names.
         limit: Maximum number of workouts to return (default 10, max 200).
         start_after: Only return workouts starting after this datetime (ISO 8601).
                      Example: "2026-03-01T00:00:00"
@@ -154,7 +159,7 @@ async def get_recent_runs(
         return {"error": str(e)}
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Workout details"))
 @text_result
 async def get_workout_detail(workout_id: str) -> dict | list:
     """
@@ -214,7 +219,7 @@ async def get_workout_detail(workout_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Planned session behind a workout"))
 @text_result
 async def get_workout_context(workout_id: str) -> dict | list:
     """
@@ -297,7 +302,7 @@ async def get_workout_context(workout_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@workouts_router.tool
+@workouts_router.tool(**replaces("Save a workout analysis", repeatable=True))
 @text_result
 async def save_workout_analysis(
     workout_id: str,
@@ -379,7 +384,7 @@ async def save_workout_analysis(
         return {"error": str(e)}
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Workout splits"))
 @text_result
 async def get_workout_splits(workout_id: str) -> dict | list:
     """
@@ -430,13 +435,13 @@ def _readable(effort: dict | None) -> None:
         effort["pace_per_mile"] = clock(pace * METERS_PER_MILE / 1000.0)
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Best efforts"))
 @text_result
 async def get_best_efforts(
-    days: int = 90,
+    days: Annotated[int, Field(ge=1, le=3650)] = 90,
     start_after: str | None = None,
     start_before: str | None = None,
-    activity_type: str = "running",
+    activity_type: RecordedActivity = "running",
 ) -> dict | list:
     """
     Get the athlete's best efforts: their fastest 1 km, 5 km, 10 km, half
@@ -523,11 +528,11 @@ async def get_best_efforts(
         return {"error": str(e)}
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Workout heart rate"))
 @text_result
 async def get_workout_heartrate(
     workout_id: str,
-    max_samples: int | None = 500,
+    max_samples: Annotated[int | None, Field(ge=1, le=5000)] = 500,
 ) -> dict | list:
     """
     Get the heart rate series recorded during a workout.
@@ -564,7 +569,7 @@ def _readable_step(step: dict) -> None:
         target["pace_per_mile"] = f"{clock(fast * per_mile)}-{clock(slow * per_mile)}"
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Workout intervals"))
 @text_result
 async def get_workout_activities(workout_id: str) -> dict | list:
     """
@@ -648,7 +653,7 @@ async def get_workout_activities(workout_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@workouts_router.tool
+@workouts_router.tool(**replaces("Delete a workout", repeatable=True))
 @text_result
 async def delete_workout(workout_id: str) -> dict | list:
     """Delete a recorded workout by ID.
@@ -669,14 +674,14 @@ async def delete_workout(workout_id: str) -> dict | list:
         return {"error": str(e)}
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Training summary"))
 @text_result
 async def get_training_summary(
-    activity_type: str | None = None,
+    activity_type: RecordedActivity | None = None,
     period: SummaryPeriod = "month",
     start_after: str | None = None,
     start_before: str | None = None,
-    limit: int = 52,
+    limit: Annotated[int, Field(ge=1, le=500)] = 52,
 ) -> dict | list:
     """
     Get aggregated training summary grouped by time period, newest first.
@@ -711,10 +716,10 @@ async def get_training_summary(
         return {"error": str(e)}
 
 
-@workouts_router.tool
+@workouts_router.tool(**reads("Training load"))
 @text_result
 async def get_training_load(
-    weeks: int = 8,
+    weeks: Annotated[int, Field(ge=1, le=53)] = 8,
     end_date: str | None = None,
     timezone: str | None = None,
     include_daily: bool = True,

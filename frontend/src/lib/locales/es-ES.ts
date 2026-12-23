@@ -33,6 +33,8 @@ export const esES: Catalog = {
     'Password must be at least 8 characters': 'La contraseña debe tener al menos 8 caracteres',
     'Passwords do not match': 'Las contraseñas no coinciden',
     'Setup is already complete — sign in instead': 'La configuración ya está completa — inicia sesión',
+    'The server is busy — wait a moment and try again':
+      'El servidor está ocupado — espera un momento e inténtalo de nuevo',
     'Setup failed — is the server reachable?': 'La configuración ha fallado — ¿se puede acceder al servidor?',
     'Create your admin account': 'Crea tu cuenta de administrador',
     'Fresh install — this account manages members and settings. Athletes, yourself included, get their own account from an invitation link you make afterwards.':
@@ -103,6 +105,22 @@ export const esES: Catalog = {
     'Use {zone}': 'Usar {zone}',
     'Not set (UTC)': 'Sin definir (UTC)',
 
+    // components/DataExportCard.tsx, and its line on screens/System.tsx
+    'Your data': 'Tus datos',
+    'Download my data': 'Descargar mis datos',
+    'a zip with your workouts, routes, health data, plans and notes, in formats other programs can read':
+      'un zip con tus entrenamientos, rutas, datos de salud, planes y notas, en formatos que otros programas pueden leer',
+    '{size} received · keep this page open until it is done':
+      '{size} recibidos · deja esta página abierta hasta que termine',
+    'Done: {size}, with your other downloads.': 'Listo: {size}, junto a tus otras descargas.',
+    'The file shows where you live: your GPS routes are in it, next to your health history, and it is not encrypted. Keep it somewhere private.':
+      'El archivo muestra dónde vives: contiene tus rutas GPS, junto a tu historial de salud, y no está cifrado. Guárdalo en un lugar privado.',
+    'That was a lot of downloads in a short time. Try again in ten minutes.':
+      'Han sido muchas descargas en poco tiempo. Inténtalo de nuevo en diez minutos.',
+    'The download broke off and nothing was saved. Try again.':
+      'La descarga se interrumpió y no se guardó nada. Inténtalo de nuevo.',
+    'Data download rate limit tripped': 'Se alcanzó el límite de descargas de datos',
+
     // components/BestEfforts.tsx
     'Best efforts': 'Mejores marcas',
     Distance: 'Distancia',
@@ -155,6 +173,23 @@ export const esES: Catalog = {
     Elliptical: 'Elíptica',
     Snowboarding: 'Snowboard',
     Other: 'Otro',
+    // components/DataCoverageCard.tsx
+    'Data received': 'Datos recibidos',
+    'Data': 'Datos',
+    'Latest': 'Último',
+    'Since': 'Desde',
+    '{n} of {total}': '{n} de {total}',
+    'Respiratory rate': 'Frecuencia respiratoria',
+    'Blood oxygen': 'Oxígeno en sangre',
+    'Wrist temperature': 'Temperatura de la muñeca',
+    'Resting energy': 'Energía en reposo',
+    'Not received so far: {list}. That is as it should be for anything you do not track.':
+      'No recibido hasta ahora: {list}. Es lo normal con todo lo que no registras.',
+    'If something you do track has stopped, look at what the app syncs in its settings, and at what it may read in the Health app on your iPhone.':
+      'Si algo que sí registras ha dejado de llegar, mira qué sincroniza la app en sus ajustes y qué puede leer en la app Salud de tu iPhone.',
+    'Nothing has arrived yet. Workouts and health data come from the iPhone app once it is connected.':
+      'Aún no ha llegado nada. Los entrenamientos y los datos de salud llegan de la app para iPhone cuando está conectada.',
+
     // components/ConnectCards.tsx, Layout.tsx, ui.tsx and screens/Settings.tsx
     'Connect the iPhone app': 'Conectar la app para iPhone',
     'scan a QR code with the app instead of typing this server\'s address and your password': 'escanea un código QR con la app en lugar de escribir la dirección de este servidor y tu contraseña',
@@ -260,6 +295,8 @@ export const esES: Catalog = {
     planned: 'previsto',
     active: 'activo',
     archived: 'archivado',
+    upcoming: 'próximo',
+    abandoned: 'abandonado',
 
     // screens/Overview.tsx
     'Hey {name}': 'Hola, {name}',
@@ -336,12 +373,27 @@ export const esES: Catalog = {
     'This week': 'Esta semana',
     Rest: 'Descanso',
     'recovery day': 'día de recuperación',
-    'Hevy routine': 'rutina de Hevy',
+    routine: 'rutina',
     strength: 'fuerza',
     'watch queue': 'cola del reloj',
 
+    // components/WorkoutExtras.tsx and lib/workoutExtras.ts
+    'At the end': 'Al terminar',
+    'After 1 minute': 'Tras 1 minuto',
+    'After 2 minutes': 'Tras 2 minutos',
+    'Heart rate after the workout': 'Frecuencia cardiaca tras el entrenamiento',
+    'Apple Health’s estimate for this workout': 'Estimación de Apple Health para este entrenamiento',
+    Shoes: 'Zapatillas',
+    '{distance} in total': '{distance} en total',
+    'Taken during the workout': 'Tomado durante el entrenamiento',
+    '{n} g carbs': '{n} g de carbohidratos',
+    '{n} mg caffeine': '{n} mg de cafeína',
+    'at {distance}': 'a los {distance}',
+
     // screens/Queue.tsx
     'Too busy': 'Demasiado ocupado',
+    Sick: 'Enfermedad',
+    Injured: 'Lesión',
     Tired: 'Cansado',
     Weather: 'Clima',
     Soreness: 'Agujetas',
@@ -385,11 +437,11 @@ export const esES: Catalog = {
     '{time} in': 'a los {time}',
     Zone: 'Zona',
     'Averaged over ~{n} samples': 'Media de ~{n} muestras',
-    'Matched the coach’s estimate.': 'Coincide con lo que estimó tu entrenador.',
+    'Matched the watch’s estimate.': 'Coincide con lo que estimó el reloj.',
     Effort: 'Esfuerzo',
     'ACTUAL /10': 'REAL /10',
     'ESTIMATED /10': 'ESTIMADO /10',
-    'LLM estimated': 'Estimado por la IA',
+    'Watch estimate': 'Estimado por el reloj',
     Duration: 'Duración',
     'on tgt': 'en objetivo',
     'Planned session': 'Sesión planificada',
@@ -441,6 +493,7 @@ export const esES: Catalog = {
     'Run distance': 'Distancia corrida',
     'Avg run pace': 'Ritmo medio de carrera',
     'all activity types': 'todos los tipos de actividad',
+    'No workouts of this type': 'No hay entrenamientos de este tipo',
     All: 'Todos',
     'Loading workouts…': 'Cargando entrenamientos…',
     'No workouts yet': 'Aún no hay entrenamientos',
@@ -450,6 +503,11 @@ export const esES: Catalog = {
     Date: 'Fecha',
     Source: 'Origen',
     'Loading…': 'Cargando…',
+
+    // components/ChunkBoundary.tsx
+    'This part of the dashboard could not be loaded': 'No se pudo cargar esta parte del panel',
+    'The server may be out of reach for a moment.': 'Puede que el servidor no esté disponible en este momento.',
+    'Reload the page': 'Recargar la página',
     'Load more': 'Cargar más',
 
     // screens/Plans.tsx
@@ -541,6 +599,7 @@ export const esES: Catalog = {
       'Tu entrenador dejará de verla en cualquier conversación futura.',
 
     // screens/Health.tsx
+    '{n}d': '{n} d',
     '30d': '30 d',
     '90d': '90 d',
     '1y': '1 año',
@@ -555,6 +614,7 @@ export const esES: Catalog = {
     Core: 'Básico',
     REM: 'REM', // the same in Spanish
     'No stage breakdown recorded.': 'No se registraron las fases del sueño.',
+    'Nothing recorded.': 'No se registró nada.',
     'Body fat': 'Grasa corporal',
     'Lean mass': 'Masa magra',
     'VO2 max': 'VO2 máx.',
@@ -570,6 +630,28 @@ export const esES: Catalog = {
     'Daily metrics (sleep, resting HR, HRV, weight, steps) sync from HealthKit via the iOS app. Widen the range or check the app is logged in.':
       'Las métricas diarias (sueño, FC en reposo, VFC, peso, pasos) se sincronizan desde HealthKit a través de la app de iOS. Amplía el periodo o comprueba que la app tiene la sesión iniciada.',
     'week of {date}': 'semana del {date}',
+
+    // components/SleepTimesChart.tsx
+    'Sleep times': 'Horario de sueño',
+    'Sleep times · weekly average': 'Horario de sueño · media semanal',
+    'Fell asleep': 'Hora de dormirse',
+    'Woke up': 'Hora de despertar',
+    'Awake': 'Despierto',
+    'Awakenings': 'Despertares',
+    'Not enough nights yet for your usual times.': 'Aún no hay suficientes noches para tus horas habituales.',
+    'All times are in your home time zone ({zone}), also for nights on a trip.':
+      'Todas las horas están en tu zona horaria ({zone}), también las de las noches de viaje.',
+    'All times are in this browser’s time zone ({zone}). Set your own in Settings, under Calendar.':
+      'Todas las horas están en la zona horaria de este navegador ({zone}). Elige la tuya en Ajustes, en Calendario.',
+
+    // components/UsualCharts.tsx and lib/usualRange.ts
+    'Not enough readings yet for your usual range': 'Aún no hay suficientes mediciones para tu rango habitual',
+    'Usual {low}–{high} {unit}': 'Habitual {low}–{high} {unit}',
+    'Last 7 days {recent} · usual {low}–{high} {unit}': 'Últimos 7 días {recent} · habitual {low}–{high} {unit}',
+    'The shaded band is your own usual range: where most of your days lay in the four weeks before the last seven days. Ordinary days fall outside it too. It is a description, not a health check.':
+      'La banda sombreada es tu propio rango habitual: donde estuvo la mayoría de tus días en las cuatro semanas anteriores a los últimos siete días. También hay días normales que quedan fuera. Es una descripción, no un control de salud.',
+    'Breathing rate': 'Frecuencia respiratoria',
+    'breaths/min': 'resp./min',
 
     // components/NutritionCards.tsx
     Carbs: 'Carbos',
@@ -1009,6 +1091,36 @@ export const esES: Catalog = {
     // lib/api.ts
     Unauthorized: 'No autorizado',
     'Request failed ({status})': 'La solicitud falló ({status})',
+
+    // components/PlanSummary.tsx, lib/planSummary.ts
+    'Extra workouts': 'Entrenamientos adicionales',
+    'Distance per week · {unit}': 'Distancia por semana · {unit}',
+    'Time per week': 'Tiempo por semana',
+    'Week {n}': 'Semana {n}',
+    'Longest workout': 'Entrenamiento más largo',
+    'Distance in a week': 'Distancia en una semana',
+    Progress: 'Progreso',
+    'Start is the first week with a workout and end the last full week. VO2 max is the first and last reading, resting heart rate the average of the first and last seven days.':
+      'El inicio es la primera semana con un entrenamiento y el final, la última semana completa. El VO2 máx. es la primera y la última lectura, y la FC en reposo, la media de los primeros y los últimos siete días.',
+    Injury: 'Lesión',
+    Illness: 'Enfermedad',
+    'still going on': 'aún en curso',
+    'What became of the goals': 'Qué fue de los objetivos',
+    'Your wrap-up': 'Tu cierre',
+    'How it went': 'Cómo fue',
+    'Stopped early: it was planned to run until {date}.': 'Terminó antes: estaba previsto hasta el {date}.',
+    'No workouts were recorded in the days of this plan.':
+      'No se registró ningún entrenamiento en los días de este plan.',
+    Setbacks: 'Contratiempos',
+    'Your coach has not written a review of this plan. Ask them to look back on it with you and save one.':
+      'Tu entrenador aún no ha escrito un balance de este plan. Pídele que lo repase contigo y guarde uno.',
+    'Coach’s review': 'Balance de tu entrenador',
+    'Remove this review?': '¿Quitar este balance?',
+    'This takes your coach’s review off this plan, here and in the phone app, with what it says about the goals. The plan itself stays as it is, and your coach can write a new one.':
+      'Esto quita el balance de tu entrenador de este plan, aquí y en la app del móvil, junto con lo que dice de los objetivos. El plan no cambia, y tu entrenador puede escribir uno nuevo.',
+    'Workouts in a week': 'Entrenamientos en una semana',
+    'Reached in week {week} · best {best}': 'Logrado en la semana {week} · máximo {best}',
+    'Best {best}, in week {week}': 'Máximo {best}, en la semana {week}',
   },
   contexts: {
     // Counted sessions are feminine: "sesiones omitidas".
@@ -1019,6 +1131,10 @@ export const esES: Catalog = {
     // Notes are "las notas"; a migration is "la migración".
     notes: { All: 'Todas' },
     migration: { unknown: 'desconocida' },
+    // What became of a plan's goal.
+    goal: { Met: 'Logrado', 'Partly met': 'Logrado en parte', Missed: 'No logrado' },
+    // Columns of the Progress table: a figure at the start, at its best, at the end.
+    progress: { Start: 'Inicio', Best: 'Mejor', End: 'Final' },
   },
   plurals: {
     // components/PlanCelebration.tsx
@@ -1038,13 +1154,13 @@ export const esES: Catalog = {
     '{n} item': { one: '{n} ítem', other: '{n} ítems' },
     '{n} pending': { one: '{n} pendiente', other: '{n} pendientes' },
     // screens/WorkoutDetail.tsx
-    'Harder than the coach predicted ({n} point) — logged for plan calibration.': {
-      one: 'Más duro de lo que previó tu entrenador ({n} punto) — anotado para ajustar el plan.',
-      other: 'Más duro de lo que previó tu entrenador ({n} puntos) — anotado para ajustar el plan.',
+    'Harder than the watch estimated ({n} point).': {
+      one: 'Más duro de lo que estimó el reloj ({n} punto).',
+      other: 'Más duro de lo que estimó el reloj ({n} puntos).',
     },
-    'Easier than the coach predicted ({n} point) — logged for plan calibration.': {
-      one: 'Más fácil de lo que previó tu entrenador ({n} punto) — anotado para ajustar el plan.',
-      other: 'Más fácil de lo que previó tu entrenador ({n} puntos) — anotado para ajustar el plan.',
+    'Easier than the watch estimated ({n} point).': {
+      one: 'Más fácil de lo que estimó el reloj ({n} punto).',
+      other: 'Más fácil de lo que estimó el reloj ({n} puntos).',
     },
     // screens/Workouts.tsx
     '{n} workout': { one: '{n} entrenamiento', other: '{n} entrenamientos' },
@@ -1100,6 +1216,12 @@ export const esES: Catalog = {
     },
     // screens/Health.tsx
     '{n} night recorded': { one: '{n} noche registrada', other: '{n} noches registradas' },
+    // components/SleepTimesChart.tsx
+    'Usually asleep at {asleep} (± {asleepSpread} min) and awake at {awake} (± {awakeSpread} min), over {n} night.':
+      {
+        one: 'Hora habitual de dormirse: {asleep} (± {asleepSpread} min). Hora habitual de despertar: {awake} (± {awakeSpread} min). En {n} noche.',
+        other: 'Hora habitual de dormirse: {asleep} (± {asleepSpread} min). Hora habitual de despertar: {awake} (± {awakeSpread} min). En {n} noches.',
+      },
     '{n} day recorded': { one: '{n} día registrado', other: '{n} días registrados' },
     '{n} day of metrics in range': { one: '{n} día con métricas', other: '{n} días con métricas' },
     // screens/Notes.tsx
@@ -1140,5 +1262,8 @@ export const esES: Catalog = {
         other:
           'Se elimina la cuenta con todo lo que tiene guardado: {count} entrenamientos, datos de salud, planes, notas, zapatillas y ajustes.',
       },
+    // components/PlanSummary.tsx, lib/planSummary.ts
+    '{n} star out of 5': { one: '{n} estrella de 5', other: '{n} estrellas de 5' },
+    '{n} week': { one: '{n} semana', other: '{n} semanas' },
   },
 }

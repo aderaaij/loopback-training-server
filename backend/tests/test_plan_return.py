@@ -1,11 +1,23 @@
 """Picking a plan up again after a setback: the arithmetic
 (app/plan_return.py), and what the choice does to the plan and its sessions."""
 
+import random
 import uuid
+from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 
+import pytest
+from sqlalchemy import select
+
+from app import local_day
+from app.models.action import WorkoutAction
+from app.models.feedback import WorkoutFeedback
+from app.models.plan import Plan
 from app.models.queue import WorkoutQueue
+from app.models.setback import Setback
+from app.models.user import User
 from app.plan_return import shifted_metadata, shifts, suggested
+from app.plan_return_service import apply_choice, options_for
 from app.step_results import HISTORY_KEY
 
 SETBACKS = "/api/setbacks"
@@ -123,6 +135,16 @@ def queue(client, plan, offset, title, status=None):
     return item
 
 
+def skip(client, item):
+    """The athlete skips the session, on the app's missed-run sheet."""
+    when = item["scheduled_date"]
+    r = client.post("/api/workouts/feedback", json={
+        "id": str(uuid.uuid4()), "workoutId": item["id"], "workoutName": item["title"], "scheduledDate": when,
+        "detectedAt": when, "reason": "sick", "action": "skip", "dismissed": False,
+    })
+    assert r.status_code == 201, r.text
+
+
 def ill(client, start=-14, end=-1):
     body = {"kind": "illness", "startDate": day(start).isoformat()}
     if end is not None:
@@ -165,7 +187,8 @@ def test_continuing_moves_the_plan_and_its_sessions(client_a):
     plan = make_plan(client_a)
     done = queue(client_a, plan, -20, "Week 2 easy", "completed")
     lost = queue(client_a, plan, -13, "Week 3 tempo", "synced")
-    skipped = queue(client_a, plan, -11, "Week 3 long", "skipped")
+    skipped = queue(client_a, plan, -11, "Week 3 long", "synced")
+    skip(client_a, skipped)
     on_watch = queue(client_a, plan, 1, "Week 5 easy", "synced")
     waiting = queue(client_a, plan, 3, "Week 5 long")
     dropped = queue(client_a, plan, 4, "Dropped", "skipped")
@@ -340,3 +363,447 @@ def test_an_injury_alongside_the_illness_does_not_move_the_plan_again(client_a):
     assert options(client_a, injury)["options"] == []
     assert choose(client_a, injury, "continue").status_code == 409
     assert client_a.get(f"/api/plans/{plan['id']}").json()["end_date"] == day(55).isoformat()
+
+
+# --- What the first version got wrong ---
+
+
+def at(monkeypatch, offset):
+    """The athlete's today, this many days from the real one."""
+    monkeypatch.setattr(local_day, "now", lambda: datetime.now(timezone.utc) + timedelta(days=offset))
+
+
+def test_an_edit_the_phone_has_not_seen_brings_its_name_along(client_a):
+    plan = make_plan(client_a)
+    ahead = queue(client_a, plan, 1, "Old name", "synced")
+    lost = queue(client_a, plan, -13, "Old tempo", "synced")
+    for item, name in ((ahead, "New name"), (lost, "New tempo")):
+        client_a.post("/api/workouts/actions", json={
+            "workoutId": item["id"], "action": "edit",
+            "composition": {**item["workout_data"], "displayName": name},
+        })
+    choose(client_a, ill(client_a), "continue")
+    # The phone applies what is waiting, in order.
+    for action in client_a.get("/api/workouts/actions").json():
+        assert client_a.delete(f"/api/workouts/actions/{action['id']}").status_code == 200
+    now = sessions(client_a)
+    assert now[ahead["id"]]["title"] == "New name"
+    assert now[ahead["id"]]["scheduled_date"][:10] == day(29).isoformat()
+    (again,) = [i for i in now.values() if i["id"] not in (ahead["id"], lost["id"])]
+    assert (again["title"], again["workout_data"]["displayName"]) == ("New tempo", "New tempo")
+
+
+def test_a_label_of_its_own_survives_the_move(client_a):
+    plan = make_plan(client_a)
+    item = queue(client_a, plan, 1, "Easy", "synced")
+    client_a.patch(f"/api/queue/{item['id']}", json={"title": "Easy (optional)"})
+    client_a.post("/api/workouts/actions", json={
+        "workoutId": item["id"], "action": "edit",
+        "composition": {**item["workout_data"], "displayName": "Easy 30"},
+    })
+    choose(client_a, ill(client_a), "continue")
+    assert sessions(client_a)[item["id"]]["title"] == "Easy (optional)"
+
+
+def test_a_session_an_edit_is_bringing_into_the_lost_weeks_moves_too(client_a):
+    # Planned in week 1, moved to week 5, and the phone has not picked that up.
+    plan = make_plan(client_a)
+    item = queue(client_a, plan, -27, "Long run", "synced")
+    client_a.post("/api/workouts/actions", json={
+        "workoutId": item["id"], "action": "edit",
+        "composition": {**item["workout_data"], "scheduledDate": f"{day(1).isoformat()}T07:00:00Z"},
+    })
+    made = choose(client_a, ill(client_a), "continue").json()["planReturn"]
+    assert made["sessionsMoved"] == 1
+    assert sessions(client_a)[item["id"]]["scheduled_date"][:10] == day(29).isoformat()
+    last = client_a.get("/api/workouts/actions").json()[-1]
+    assert last["composition"]["scheduledDate"][:10] == day(29).isoformat()
+
+
+def test_a_session_planned_again_keeps_its_fuelling_plan(client_a):
+    plan = make_plan(client_a)
+    lost = queue(client_a, plan, -13, "Long run", "synced")
+    entries = [
+        {"name": "Gel", "kind": "gel", "carbsG": 25, "atDistance": 8000},
+        {"name": "Drink", "kind": "drink", "volumeMl": 500, "carbsG": 30},
+    ]
+    r = client_a.put(f"/api/workouts/queue/{lost['id']}/fuel", json={"entries": entries})
+    assert r.status_code == 200, r.text
+    choose(client_a, ill(client_a), "continue")
+    (again,) = [i for i in sessions(client_a) if i != lost["id"]]
+
+    def planned(session_id):
+        found = client_a.get(f"/api/workouts/queue/{session_id}/fuel").json()
+        return [{k: v for k, v in e.items() if k != "id"} for e in found["entries"]]
+
+    assert planned(again) == planned(lost["id"])
+    assert len(planned(again)) == 2
+
+
+def test_a_run_done_this_morning_is_planned_again_with_the_rest(client_a):
+    # Back today, in the week they fell ill in: the whole week comes again.
+    plan = make_plan(client_a, start=-10, end=31)
+    done = queue(client_a, plan, 0, "Easy", "completed")
+    ahead = queue(client_a, plan, 1, "Long", "synced")
+    made = choose(client_a, ill(client_a, start=-3, end=-1), "continue").json()["planReturn"]
+    assert (made["weeksMoved"], made["sessionsMoved"], made["sessionsRepeated"]) == (1, 1, 1)
+    now = sessions(client_a)
+    assert now.pop(done["id"])["status"] == "completed"
+    assert now.pop(ahead["id"])["scheduled_date"][:10] == day(8).isoformat()
+    (again,) = now.values()
+    assert (again["title"], again["scheduled_date"][:10]) == ("Easy", day(7).isoformat())
+
+
+def test_a_relapse_does_not_plan_the_same_week_twice(client_a, monkeypatch):
+    # Ill on the first two days of week 3; the plan goes on in week 4. Ill
+    # again for the rest of week 3: week 4 is still where the plan goes on.
+    plan = make_plan(client_a, start=-21, end=34)
+    monday = queue(client_a, plan, -7, "Intervals", "synced")
+    saturday = queue(client_a, plan, -2, "Long", "synced")
+    at(monkeypatch, -5)
+    assert choose(client_a, ill(client_a, start=-7, end=-6), "continue").json()["planReturn"]["weeksMoved"] == 1
+    at(monkeypatch, 0)
+    relapse = ill(client_a, start=-5, end=-1)
+    assert options(client_a, relapse)["options"] == []
+    assert choose(client_a, relapse, "continue").status_code == 409
+    now = sessions(client_a)
+    due = sorted((i["scheduled_date"][:10], i["title"]) for i in now.values() if i["status"] != "skipped")
+    assert due == [(day(0).isoformat(), "Intervals"), (day(5).isoformat(), "Long")]
+    assert now[monday["id"]]["status"] == "skipped" and now[saturday["id"]]["status"] == "synced"
+
+
+def test_a_relapse_that_outlasts_the_easy_week_moves_on_from_where_the_plan_was(client_a, monkeypatch):
+    # Ill in week 3 (plan goes on in week 5), and again until the middle of week 5.
+    plan = make_plan(client_a, start=-31, end=24)
+    queue(client_a, plan, -16, "Intervals", "synced")
+    at(monkeypatch, -10)
+    first = choose(client_a, ill(client_a, start=-17, end=-11), "continue").json()["planReturn"]
+    assert (first["resumesOn"], first["weeksMoved"]) == (day(-3).isoformat(), 2)
+    at(monkeypatch, 0)
+    relapse = ill(client_a, start=-6, end=-1)
+    found = options(client_a, relapse)
+    # Not back into the weeks that were already planned again.
+    assert [(o["choice"], o["fromWeek"], o["weeksMoved"]) for o in found["options"]] == [
+        ("continue", 5, 1), ("keep", None, 0),
+    ]
+    assert choose(client_a, relapse, "continue").status_code == 200
+    due = [i["scheduled_date"][:10] for i in sessions(client_a).values() if i["status"] != "skipped"]
+    assert due == [day(5).isoformat()]
+
+
+def test_a_next_block_that_has_started_meanwhile_is_named(client_a):
+    # The plan ended while they were ill, and the next block began on its day.
+    make_plan(client_a, start=-28, end=-4)
+    make_plan(client_a, start=-3, end=40, name="Next Block", status="upcoming")
+    made = choose(client_a, ill(client_a), "continue").json()["planReturn"]
+    assert made["planName"] == "Spring Base"
+    assert made["overlapsPlan"] == "Next Block"
+
+
+def test_the_coach_is_not_sent_to_a_plan_that_is_not_there(client_a):
+    ill(client_a)
+    hint = client_a.get(CONTEXT).json()["setback_hint"]
+    assert "Recovered from" in hint
+    assert "return_to_plan" not in hint
+
+
+def test_weeks_in_other_spellings_move():
+    out = shifted_metadata({
+        "phases": [
+            {"name": "Base", "weeks": ["1", "2", "3"]},
+            {"name": "Build", "weeks": "Weeks 4-5"},
+            {"name": "Peak", "weeks": "week 6, 7"},
+            {"name": "Taper", "weeks": [8.0]},
+        ],
+        "goals": [{"type": "long_run", "by_week": "7"}, {"type": "long_run", "by_week": 7.0}, {"by_week": "spring"}],
+    }, pivot=3, weeks=2)
+    assert [p["weeks"] for p in out["phases"]] == [["1", "2", "3"], [4, 5, 6, 7], [8, 9], [10]]
+    assert [g["by_week"] for g in out["goals"]] == [9, 9, "spring"]
+
+
+# --- What the plan was moved for, and what was taken out of it ---
+
+
+def test_deleting_a_setback_and_logging_it_again_does_not_move_the_plan_again(client_a):
+    plan = make_plan(client_a)
+    queue(client_a, plan, -13, "Tempo", "synced")
+    first = client_a.post(SETBACKS, json={
+        "kind": "illness", "startDate": day(-14).isoformat(), "endDate": day(-1).isoformat(), "note": "Flu",
+    }).json()
+    client_a.put(f"{SETBACKS}/{first['id']}/checkins/{day(-3)}", json={"status": "worse", "note": "Fever"})
+    assert choose(client_a, first, "continue").status_code == 200
+    assert client_a.delete(f"{SETBACKS}/{first['id']}").status_code == 204
+
+    # Gone for everyone who reads setbacks.
+    assert client_a.get(SETBACKS).json() == []
+    assert client_a.get(CONTEXT).json()["setbacks"] == []
+    assert client_a.get(f"/api/plans/{plan['id']}/summary").json()["setbacks"] == []
+    url = f"{SETBACKS}/{first['id']}"
+    assert client_a.get(url).status_code == client_a.delete(url).status_code == 404
+    assert client_a.get(f"{url}/plan-return").status_code == 404
+    assert client_a.patch(url, json={"note": "x"}).status_code == 404
+
+    again = ill(client_a)
+    assert options(client_a, again)["options"] == []
+    assert choose(client_a, again, "continue").status_code == 409
+    assert client_a.get(f"/api/plans/{plan['id']}").json()["end_date"] == day(55).isoformat()
+    live = [i for i in sessions(client_a).values() if i["status"] != "skipped"]
+    assert [i["scheduled_date"][:10] for i in live] == [day(15).isoformat()]
+
+
+def test_sending_a_deleted_setback_again_brings_it_back_with_its_move(client_a):
+    make_plan(client_a)
+    body = {"id": str(uuid.uuid4()), "kind": "illness", "startDate": day(-14).isoformat(), "endDate": day(-1).isoformat()}
+    client_a.post(SETBACKS, json=body)
+    choose(client_a, body, "continue")
+    client_a.delete(f"{SETBACKS}/{body['id']}")
+    again = client_a.post(SETBACKS, json=body).json()
+    assert again["kind"] == "illness" and again["planReturn"]["weeksMoved"] == 4
+    assert choose(client_a, again, "continue").status_code == 409
+
+
+def test_what_is_kept_of_a_deleted_setback_says_nothing_about_health(client_a, session_factory):
+    plan = make_plan(client_a)
+    s = client_a.post(SETBACKS, json={
+        "kind": "injury", "severity": "severe", "bodyPart": "Left calf", "note": "Tear",
+        "startDate": day(-14).isoformat(), "endDate": day(-1).isoformat(),
+    }).json()
+    client_a.put(f"{SETBACKS}/{s['id']}/checkins/{day(-3)}", json={"status": "worse", "note": "Sore"})
+    choose(client_a, s, "continue")
+    client_a.delete(f"{SETBACKS}/{s['id']}")
+    with session_factory() as db:
+        (kept,) = db.scalars(select(Setback)).all()
+        assert (kept.kind, kept.severity, kept.body_part, kept.note, kept.checkins) == (
+            "removed", "moderate", None, None, [],
+        )
+        assert kept.start_date == kept.end_date == TODAY
+    # Nothing left to remember once the plan is gone, nor when none was moved.
+    client_a.delete(f"/api/plans/{plan['id']}")
+    client_a.delete(f"{SETBACKS}/{ill(client_a)['id']}")
+    with session_factory() as db:
+        assert db.scalars(select(Setback)).all() == []
+
+
+def test_a_session_the_coach_took_out_stays_out(client_a):
+    plan = make_plan(client_a)
+    deleted = queue(client_a, plan, -13, "Deleted", "synced")
+    retired = queue(client_a, plan, -12, "Retired", "skipped")
+    skipped = queue(client_a, plan, -11, "Skipped", "synced")
+    skip(client_a, skipped)
+    missed = queue(client_a, plan, -10, "Missed", "synced")
+    action = client_a.post("/api/workouts/actions", json={"workoutId": deleted["id"], "action": "delete"}).json()
+    assert client_a.delete(f"/api/workouts/actions/{action['id']}").status_code == 200
+    made = choose(client_a, ill(client_a), "continue").json()["planReturn"]
+    assert made["sessionsRepeated"] == 2
+    known = {i["id"] for i in (deleted, retired, skipped, missed)}
+    again = [i["title"] for i in sessions(client_a).values() if i["id"] not in known]
+    assert sorted(again) == ["Missed", "Skipped"]
+
+
+def test_sessions_pulled_forward_after_a_move_are_not_lost_in_a_relapse(client_a, monkeypatch):
+    # Ill in week 3, going on in week 5. The coach brings it forward to week 4,
+    # and the athlete is ill again there.
+    plan = make_plan(client_a, start=-28, end=27)
+    queue(client_a, plan, -13, "Intervals", "synced")
+    at(monkeypatch, -7)
+    first = choose(client_a, ill(client_a, start=-14, end=-8), "continue").json()["planReturn"]
+    assert first["resumesOn"] == day(0).isoformat()
+    (again,) = [i for i in sessions(client_a).values() if i["status"] != "skipped"]
+    client_a.patch(f"/api/queue/{again['id']}", json={
+        "workout_data": {**again["workout_data"], "scheduledDate": f"{day(-6).isoformat()}T07:00:00Z"},
+    })
+    at(monkeypatch, 0)
+    relapse = ill(client_a, start=-7, end=-1)
+    assert options(client_a, relapse)["options"][0]["fromWeek"] == 4
+    assert choose(client_a, relapse, "continue").json()["planReturn"]["sessionsRepeated"] == 1
+    live = [i for i in sessions(client_a).values() if i["status"] != "skipped"]
+    assert [(i["title"], i["scheduled_date"][:10]) for i in live] == [("Intervals", day(8).isoformat())]
+
+
+def test_a_session_pulled_forward_and_then_skipped_is_not_lost_either(client_a, monkeypatch):
+    plan = make_plan(client_a, start=-28, end=27)
+    queue(client_a, plan, -13, "Intervals", "synced")
+    at(monkeypatch, -7)
+    choose(client_a, ill(client_a, start=-14, end=-8), "continue")
+    (again,) = [i for i in sessions(client_a).values() if i["status"] != "skipped"]
+    earlier = f"{day(-6).isoformat()}T07:00:00Z"
+    client_a.patch(f"/api/queue/{again['id']}", json={"workout_data": {**again["workout_data"], "scheduledDate": earlier}})
+    at(monkeypatch, 0)
+    skip(client_a, {**again, "scheduled_date": earlier})
+    assert choose(client_a, ill(client_a, start=-7, end=-1), "continue").json()["planReturn"]["sessionsRepeated"] == 1
+
+
+def test_easy_runs_planned_in_the_empty_weeks_do_not_hold_the_plan_up(client_a, monkeypatch):
+    plan = make_plan(client_a, start=-28, end=27)
+    queue(client_a, plan, -13, "Intervals", "synced")
+    at(monkeypatch, -7)
+    choose(client_a, ill(client_a, start=-14, end=-8), "continue")
+    queue(client_a, plan, -3, "Easy", "synced")
+    at(monkeypatch, 0)
+    assert options(client_a, ill(client_a, start=-3, end=-1))["options"] == []
+
+
+def test_a_date_off_the_calendar_does_not_stop_the_plan(client_a, session_factory):
+    plan = make_plan(client_a)
+    lost = queue(client_a, plan, -13, "Tempo", "synced")
+    never = queue(client_a, plan, 3, "Never", "synced")
+    with session_factory() as db:
+        # In an edit the phone never picked up, and in a row from before such a date was refused.
+        item = db.get(WorkoutQueue, uuid.UUID(never["id"]))
+        db.add(WorkoutAction(
+            user_id=item.user_id, workout_id=item.id, action="edit",
+            composition={**item.workout_data, "scheduledDate": "9999-12-31T23:59:59Z"},
+        ))
+        db.add(WorkoutQueue(
+            user_id=item.user_id, plan_id=item.plan_id, activity_type="running", title="Someday", status="pending",
+            scheduled_date=datetime(9999, 12, 31, tzinfo=timezone.utc),
+        ))
+        db.commit()
+    made = choose(client_a, ill(client_a), "continue")
+    assert made.status_code == 200, made.text
+    assert made.json()["planReturn"]["sessionsRepeated"] == 1
+    assert client_a.get("/api/queue/pending").json()[-1]["title"] == lost["title"]
+
+
+@pytest.mark.parametrize("seed", range(100))
+def test_in_any_history_a_session_is_ahead_once_and_never_lost(session_factory, user_a, seed):
+    """An athlete who does every session unless they are ill, falls ill two or
+    three times and picks the plan up again each time, with a coach who
+    edits, deletes and pulls forward in between."""
+    rng = random.Random(seed)
+    start = date(2026, 1, 5) + timedelta(days=rng.randrange(7))
+    base = rng.choice([0, 1])
+    weeks = 8
+    with session_factory() as db:
+        user = db.get(User, user_a[0])
+        plan = Plan(
+            user_id=user.id, name="Block", activity_type="running", status="active", start_date=start,
+            end_date=start + timedelta(days=weeks * 7 - 1),
+            metadata_={"phases": [
+                {"name": "One", "weeks": [base, base + 1, base + 2]},
+                {"name": "Two", "weeks": [base + w for w in range(3, weeks)]},
+            ]},
+        )
+        db.add(plan)
+        db.flush()
+
+        def add(title, on):
+            when = datetime(on.year, on.month, on.day, 7, tzinfo=timezone.utc)
+            db.add(WorkoutQueue(
+                user_id=user.id, plan_id=plan.id, activity_type="running", title=title,
+                status=rng.choice(["pending", "synced"]), scheduled_date=when,
+                workout_data={"displayName": title, "scheduledDate": when.strftime("%Y-%m-%dT%H:%M:%SZ")},
+            ))
+
+        titles = [f"{w}-{d}" for w in range(weeks) for d in sorted(rng.sample(range(7), 3))]
+        for title in titles:
+            week, weekday = map(int, title.split("-"))
+            add(title, start + timedelta(days=week * 7 + weekday))
+        db.commit()
+
+        taken_out, done = set(), set()
+
+        def live():
+            q = select(WorkoutQueue).where(WorkoutQueue.status.not_in(["completed", "skipped"]))
+            return db.scalars(q.order_by(WorkoutQueue.scheduled_date)).all()
+
+        def live_until(before, sick=()):
+            """Days pass: what falls on a good day is done."""
+            for item in live():
+                on = item.scheduled_date.date()
+                if on < before and not any(a <= on <= b for a, b in sick):
+                    item.status = "completed"
+                    done.add(item.title)
+                elif on < before and rng.random() < 0.3:
+                    item.status = "skipped"
+                    db.add(WorkoutFeedback(
+                        id=uuid.uuid4(), user_id=user.id, workout_id=item.id, workout_name=item.title,
+                        scheduled_date=item.scheduled_date, detected_at=item.scheduled_date,
+                        reason="sick", action="skip", dismissed=False,
+                    ))
+            db.commit()
+
+        def phone_syncs():
+            for action in db.scalars(select(WorkoutAction).order_by(WorkoutAction.created_at)).all():
+                item = db.get(WorkoutQueue, action.workout_id)
+                if action.action == "delete":
+                    item.status = "skipped" if item.status != "completed" else item.status
+                else:
+                    item.workout_data = action.composition
+                    item.scheduled_date = datetime.fromisoformat(action.composition["scheduledDate"])
+                db.delete(action)
+            db.commit()
+
+        def check(where):
+            waiting = {a.workout_id for a in db.scalars(select(WorkoutAction).where(WorkoutAction.action == "delete"))}
+            ahead = Counter(i.title for i in live() if i.title != "Easy" and i.id not in waiting)
+            assert not [t for t, n in ahead.items() if n > 1], where
+            assert not set(ahead) & taken_out, where
+            assert set(titles) - taken_out - done <= set(ahead), where
+            numbers = [w for p in plan.metadata_["phases"] for w in p["weeks"]]
+            assert numbers == list(range(base, base + len(numbers))), where
+            assert len(numbers) * 7 == (plan.end_date - start).days + 1, where
+
+        today = start
+        sick = []
+        for n in range(rng.choice([2, 3])):
+            first = today + timedelta(days=rng.randrange(0, 12))
+            last = first + timedelta(days=rng.randrange(0, 18))
+            today = last + timedelta(days=rng.randrange(0, 9))
+            sick.append((first, last))
+            live_until(max(today, last + timedelta(days=1)), sick)
+            setback = Setback(user_id=user.id, kind="illness", severity="moderate", start_date=first, end_date=last)
+            db.add(setback)
+            db.commit()
+            options = options_for(db, user, setback, today).options
+            # Always one that brings the lost sessions back.
+            choices = [o.choice for o in options if o.choice != "keep"]
+            if choices:
+                assert apply_choice(db, user, setback, rng.choice(choices), today) is not None
+                db.commit()
+            check(f"setback {n}")
+
+            if rng.random() < 0.3:
+                # Logged anew, the same days move nothing.
+                same = Setback(user_id=user.id, kind="injury", severity="mild", start_date=first, end_date=last)
+                db.add(same)
+                db.commit()
+                if choices:
+                    assert options_for(db, user, same, today).options == []
+                db.delete(same)
+                db.commit()
+            if rng.random() < 0.5:
+                phone_syncs()
+            ahead = [
+                i for i in live()
+                if i.title != "Easy" and i.title not in taken_out and i.scheduled_date.date() > today
+            ]
+            if ahead and rng.random() < 0.4:
+                # The coach takes one out, through the watch or by its status.
+                item = rng.choice(ahead)
+                taken_out.add(item.title)
+                if item.status == "synced":
+                    db.add(WorkoutAction(user_id=user.id, workout_id=item.id, action="delete"))
+                else:
+                    item.status = "skipped"
+                db.commit()
+                ahead = [i for i in ahead if i is not item]
+            if ahead and rng.random() < 0.4:
+                # The coach pulls the rest forward by whole weeks, as far as tomorrow.
+                by = timedelta(days=((ahead[0].scheduled_date.date() - today).days - 1) // 7 * 7)
+                for item in ahead:
+                    when = item.scheduled_date - by
+                    data = {**item.workout_data, "scheduledDate": when.strftime("%Y-%m-%dT%H:%M:%SZ")}
+                    if item.status == "synced":
+                        db.add(WorkoutAction(
+                            user_id=user.id, workout_id=item.id, action="edit",
+                            composition={**data, "id": str(item.id)},
+                        ))
+                        # Now or later, but the athlete runs it on the new day.
+                        if rng.random() < 0.5:
+                            continue
+                    item.workout_data, item.scheduled_date = data, when
+                db.commit()
+            if rng.random() < 0.4:
+                add("Easy", today + timedelta(days=rng.randrange(1, 7)))
+                db.commit()

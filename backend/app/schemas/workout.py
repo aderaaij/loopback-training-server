@@ -1,12 +1,29 @@
+import math
 import uuid
 from datetime import date, datetime, timezone
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.local_day import zone
+from app.schemas.bounds import Instant
 from app.schemas.queue import StoredComposition
 
+
+# The measurements an upload carries, all optional.
+FIGURES = (
+    "duration", "total_distance", "total_energy_burned", "effort_score", "estimated_effort_score",
+    "end_heart_rate", "heart_rate_after_1min", "heart_rate_after_2min", "vo2_max",
+)
 
 _KNOWN_FIELDS = {
     "id", "activityType", "startDate", "endDate",
@@ -22,8 +39,8 @@ class WorkoutCreate(BaseModel):
 
     id: uuid.UUID
     activity_type: str = Field(alias="activityType")
-    start_date: datetime = Field(alias="startDate")
-    end_date: datetime = Field(alias="endDate")
+    start_date: Instant = Field(alias="startDate")
+    end_date: Instant = Field(alias="endDate")
     duration: float | None = None
     total_distance: float | None = Field(default=None, alias="totalDistance")
     total_energy_burned: float | None = Field(default=None, alias="totalEnergyBurned")
@@ -48,6 +65,40 @@ class WorkoutCreate(BaseModel):
         workout must not fail to upload over where it was recorded."""
         return value if zone(value) is not None else None
 
+    # The figures that were dropped for being no number. An upload that leaves
+    # one out or sends null says there is none; this says nothing about it, so
+    # a figure already stored stays (`create_workout`).
+    _no_number: frozenset[str] = PrivateAttr(default=frozenset())
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def note_dropped_figures(cls, values: Any, handler: Any) -> "WorkoutCreate":
+        sent = dict(values) if isinstance(values, dict) else {}
+        workout = handler(values)
+        dropped = set()
+        for name in FIGURES:
+            value = sent.get(cls.model_fields[name].alias or name, sent.get(name))
+            if value is not None and getattr(workout, name) is None:
+                dropped.add(name)
+        workout._no_number = frozenset(dropped)
+        return workout
+
+    def measured(self, name: str, stored: float | None) -> float | None:
+        """A figure for a workout that has `stored` for it already."""
+        return stored if name in self._no_number else getattr(self, name)
+
+    @field_validator(*FIGURES, mode="before")
+    @classmethod
+    def number_or_nothing(cls, value: Any) -> Any:
+        """NaN and infinity are not figures, and one stored took every total
+        it was part of with it. Dropped rather than refused, for the same
+        reason as a zone: the rest of the workout is good, and the phone would
+        send it again for ever."""
+        try:
+            return value if value is None or math.isfinite(float(value)) else None
+        except (TypeError, ValueError, OverflowError):
+            return value  # not a number at all, which the field itself says
+
     @property
     def recorded_in(self) -> str | None:
         """The zone this upload says the workout was recorded in, if any."""
@@ -59,8 +110,10 @@ class WorkoutCreate(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def collect_extra_into_data(cls, values: dict[str, Any]) -> dict[str, Any]:
+    def collect_extra_into_data(cls, values: Any) -> Any:
         """Collect any extra top-level keys (splits, heartRate, etc.) into data."""
+        if not isinstance(values, dict):
+            return values  # not a workout, which the model itself says
         data = values.get("data", {})
         extra_keys = set(values.keys()) - _KNOWN_FIELDS
         if extra_keys:

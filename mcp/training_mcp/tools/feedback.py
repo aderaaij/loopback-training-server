@@ -1,9 +1,12 @@
 """MCP tools for accessing workout feedback data."""
 
 import logging
+from typing import Annotated
 
 from fastmcp import FastMCP
+from pydantic import Field
 
+from training_mcp.annotations import reads
 from training_mcp.schemas import FeedbackAction
 from training_mcp.services.api_client import client
 from training_mcp.wire import text_result
@@ -13,11 +16,11 @@ logger = logging.getLogger(__name__)
 feedback_router = FastMCP(name="Feedback Tools")
 
 
-@feedback_router.tool
+@feedback_router.tool(**reads("Check-ins on missed workouts"))
 @text_result
 async def get_workout_feedback(
     since: str | None = None,
-    limit: int = 20,
+    limit: Annotated[int, Field(ge=1, le=100)] = 20,
     action: FeedbackAction | None = None,
 ) -> dict | list:
     """
@@ -34,7 +37,7 @@ async def get_workout_feedback(
 
     Args:
         since: Only return entries with scheduledDate on or after this date (ISO 8601, e.g. "2026-03-01").
-        limit: Max entries to return (default 20).
+        limit: Max entries to return (default 20, max 100).
         action: Filter by action type: "move", "adjust", or "skip".
 
     Returns:
@@ -48,7 +51,7 @@ async def get_workout_feedback(
         return {"error": str(e)}
 
 
-@feedback_router.tool
+@feedback_router.tool(**reads("Missed workouts"))
 @text_result
 async def get_missed_workouts() -> dict | list:
     """

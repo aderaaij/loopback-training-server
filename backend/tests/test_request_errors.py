@@ -94,12 +94,12 @@ def test_a_route_that_takes_a_token(client_a):
 
     r = post(
         "/api/workouts",
-        b'{"id": "00000000-0000-4000-8000-000000000001", "activityType": "running",'
-        b' "startDate": "2026-12-01T07:00:00Z", "endDate": "2026-12-01T07:30:00Z", "effortScore": NaN}',
+        b'{"id": "00000000-0000-4000-8000-000000000001", "activityType": NaN,'
+        b' "startDate": "2026-12-01T07:00:00Z", "endDate": "2026-12-01T07:30:00Z"}',
         client=client_a,
     )
     assert r.status_code == 422, r.text
-    assert r.json()["detail"][0]["loc"] == ["body", "effortScore"]
+    assert r.json()["detail"][0]["loc"] == ["body", "activityType"]
 
 
 def test_what_can_be_written_is_left_alone():

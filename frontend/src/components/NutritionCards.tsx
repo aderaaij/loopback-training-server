@@ -16,8 +16,9 @@
  * (kcal), which is exactly why they belong on one axis in one card.
  */
 import { ForkKnife } from '@phosphor-icons/react'
-import { ChartTooltip, Crosshair, GridLines, TipRow, useChartHover } from './charts'
+import { ChartTooltip, Crosshair, GridLines, TipRow, nearestReading, useChartHover } from './charts'
 import { EmptyState, SectionLabel } from './ui'
+import { everyDay } from '../lib/everyDay'
 import { fmtDay, fmtDistance, fmtNumber, fmtWeight, todayKey, weightValue } from '../lib/format'
 import { t, tn } from '../lib/language'
 import { useUnits } from '../lib/units'
@@ -377,9 +378,12 @@ function ProteinPerKgChart({ periods }: { periods: NutritionPeriod[] }) {
   // Every week in range, not a fixed 12: `periods` is already bounded by the
   // range toggle, and 52 dots on a line read fine where 52 bars would not.
   const withProtein = periods.filter((p) => p.protein_g_per_kg != null).slice(0, 52).reverse()
+  // A week without a figure keeps its place, and the line runs across it.
+  const weeks = everyDay(withProtein, 'period_start', 7)
   // Before the early return — the hook count must not depend on the data.
-  const hover = useChartHover(withProtein.length, 'point')
-  const hovered = hover.index != null ? withProtein[hover.index] : null
+  const hover = useChartHover(weeks.length, 'point')
+  const at = hover.index != null ? nearestReading(weeks, hover.index, (p) => p.protein_g_per_kg != null) : null
+  const hovered = at != null ? weeks[at] : null
   if (withProtein.length === 0) return null
 
   const W = 480
@@ -391,7 +395,8 @@ function ProteinPerKgChart({ periods }: { periods: NutritionPeriod[] }) {
   const lo = Math.min(...values, PROTEIN_BAND.lo) - 0.25
   const hi = Math.max(...values, PROTEIN_BAND.hi) + 0.25
   const y = (v: number) => H - 8 - ((v - lo) / (hi - lo)) * (H - 26)
-  const x = (i: number) => (withProtein.length === 1 ? W / 2 : 14 + (i * (W - 28)) / (withProtein.length - 1))
+  const x = (i: number) => (weeks.length === 1 ? W / 2 : 14 + (i * (W - 28)) / (weeks.length - 1))
+  const drawn = weeks.flatMap((p, i) => (p.protein_g_per_kg != null ? [{ week: p.period_start, v: p.protein_g_per_kg, i }] : []))
   const last = values[values.length - 1]
 
   return (
@@ -408,25 +413,22 @@ function ProteinPerKgChart({ periods }: { periods: NutritionPeriod[] }) {
             fill="color-mix(in srgb, var(--green) 12%, transparent)" />
           <path d={`M0 ${y(PROTEIN_BAND.lo).toFixed(1)} H${W} M0 ${y(PROTEIN_BAND.hi).toFixed(1)} H${W}`}
             stroke="color-mix(in srgb, var(--green) 40%, transparent)" strokeWidth="1" strokeDasharray="3 3" fill="none" />
-          {hover.index != null && <Crosshair x={x(hover.index)} h={H} />}
+          {at != null && <Crosshair x={x(at)} h={H} />}
           <path
-            d={values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('')}
+            d={drawn.map(({ v, i }) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('')}
             fill="none"
             stroke="color-mix(in srgb, var(--green) 55%, transparent)"
             strokeWidth="2"
             strokeLinecap="round"
           />
-          {withProtein.map((p, i) => {
-            const v = p.protein_g_per_kg!
-            return (
-              <circle key={p.period_start} cx={x(i)} cy={y(v)} r={hover.index === i ? 6 : 4.5}
-                fill={v >= PROTEIN_BAND.lo ? 'var(--green)' : 'var(--steel)'}
-                // 2px surface ring so overlapping dots stay countable.
-                stroke="var(--card-deep)" strokeWidth="2" />
-            )
-          })}
+          {drawn.map(({ week, v, i }) => (
+            <circle key={week} cx={x(i)} cy={y(v)} r={at === i ? 6 : 4.5}
+              fill={v >= PROTEIN_BAND.lo ? 'var(--green)' : 'var(--steel)'}
+              // 2px surface ring so overlapping dots stay countable.
+              stroke="var(--card-deep)" strokeWidth="2" />
+          ))}
         </svg>
-        <ChartTooltip index={hover.index} count={withProtein.length} mode="point">
+        <ChartTooltip index={at} count={weeks.length} mode="point">
           {hovered && (
             <>
               <span className="tip-date">{t('week of {date}', { date: fmtDay(hovered.period_start) })}</span>
@@ -535,7 +537,7 @@ function WeeklyTable({ periods }: { periods: NutritionPeriod[] }) {
                 {exp.balance_kcal_avg != null ? (
                   <>
                     {signed(exp.balance_kcal_avg)}
-                    <span style={{ color: 'var(--faint)' }}> ·{exp.days_with_balance}d</span>
+                    <span style={{ color: 'var(--faint)' }}> ·{t('{n}d', { n: exp.days_with_balance })}</span>
                   </>
                 ) : (
                   '—'

@@ -115,10 +115,10 @@ export function Calendar() {
     <div className="screen">
       <div className="cal-toolbar">
         <div className="seg-toggle">
-          <button className={view === 'month' ? 'on' : ''} onClick={() => setView('month')}>
+          <button className={view === 'month' ? 'on' : ''} aria-pressed={view === 'month'} onClick={() => setView('month')}>
             {t('Month')}
           </button>
-          <button className={view === 'week' ? 'on' : ''} onClick={() => setView('week')}>
+          <button className={view === 'week' ? 'on' : ''} aria-pressed={view === 'week'} onClick={() => setView('week')}>
             {t('Week')}
           </button>
         </div>
@@ -282,7 +282,7 @@ export function Calendar() {
                     <div className={`row-title${status === 'skipped' ? ' cal-skipped' : ''}`}>{e.title}</div>
                     <div className="row-meta">
                       {e.kind === 'strength'
-                        ? [e.planName, e.routineId ? t('Hevy routine') : null].filter(Boolean).join(' · ') || t('strength')
+                        ? [e.planName, e.routineId ? t('routine') : null].filter(Boolean).join(' · ') || t('strength')
                         : e.planName || t('watch queue')}
                     </div>
                   </div>

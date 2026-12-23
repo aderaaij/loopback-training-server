@@ -8,6 +8,13 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
 
+# The `kind` of a setback the athlete deleted after a plan was moved for it.
+# What it said about their health is gone; what stays is that the plan moved,
+# and when (`plan_return`), or logging it again would move the plan twice.
+# Every reader of setbacks leaves these out.
+REMOVED = "removed"
+
+
 class Setback(Base):
     """An illness or injury with a start and, once it is over, an end.
 
@@ -22,7 +29,7 @@ class Setback(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    # "illness" or "injury".
+    # "illness" or "injury", or REMOVED.
     kind: Mapped[str] = mapped_column(String(16))
     # "mild", "moderate" or "severe": the athlete's own call.
     severity: Mapped[str] = mapped_column(String(16), default="moderate", server_default="moderate")

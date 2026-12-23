@@ -62,6 +62,31 @@ export interface TimezoneSetting {
   today: string
 }
 
+export type DataKind =
+  | 'workouts'
+  | 'sleep'
+  | 'restingHeartRate'
+  | 'hrv'
+  | 'respiratoryRate'
+  | 'bloodOxygen'
+  | 'wristTemperature'
+  | 'steps'
+  | 'activeEnergy'
+  | 'restingEnergy'
+  | 'weight'
+  | 'bodyFat'
+  | 'leanMass'
+  | 'vo2Max'
+  | 'nutrition'
+
+/** `/api/me/data-coverage` (camelCase). Which days had data, per kind; a kind
+ *  that never arrived is there with nulls. */
+export interface DataCoverage {
+  today: string
+  windowDays: number
+  kinds: { kind: DataKind; firstDay: string | null; lastDay: string | null; recentDays: number }[]
+}
+
 export interface ChangePasswordResponse {
   revokedTokens: number
 }
@@ -196,6 +221,14 @@ export interface WorkoutListItem {
   plan_workout_id: string | null
   effort_score: number | null
   estimated_effort_score: number | null
+  /** Heart rate as the workout ended and one and two minutes later, bpm. */
+  end_heart_rate?: number | null
+  heart_rate_after_1min?: number | null
+  heart_rate_after_2min?: number | null
+  /** The estimate Apple Health recorded for this workout, mL/kg/min. */
+  vo2_max?: number | null
+  /** The pair it was done in (GET /api/shoes). */
+  shoe_id?: string | null
   /** Set when the run did not match the session it counts for. */
   plan_deviation?: PlanDeviation | null
   /** The coach's analysis of this workout was saved; its text is in the context. */
@@ -524,6 +557,31 @@ export interface WorkoutComposition {
   [key: string]: unknown
 }
 
+// ── shoes and fuelling (camelCase, meters, ml, g, mg) ──
+
+export interface Shoe {
+  id: string
+  name: string
+  distance: number // everything run in the pair so far
+  retiredAt: string | null
+}
+
+export interface FuelEntry {
+  id: string
+  name: string
+  kind: string // drink | gel | other
+  volumeMl: number | null
+  carbsG: number | null
+  caffeineMg: number | null
+  atDistance: number | null
+}
+
+/** GET /api/workouts/{id}/fuel: what was taken. The plan is there too. */
+export interface WorkoutFuel {
+  entries: FuelEntry[]
+  summary: { volumeMl: number; carbsG: number; caffeineMg: number }
+}
+
 // ── feedback (camelCase) ──
 
 export interface FeedbackItem {
@@ -570,6 +628,71 @@ export interface HealthMetricsDay {
   wrist_temperature?: number | null
   created_at: string
   updated_at: string
+}
+
+/** One day's main sleep, from GET /api/health/sleep/nights. The two moments
+ *  carry the offset of the answer's own zone, which is the one to show them in. */
+export interface SleepNight {
+  date: string
+  fell_asleep: string
+  woke_up: string
+  asleep_seconds: number
+  awake_seconds: number
+  unrecorded_seconds: number
+  awakenings: number
+  other_sleep_seconds: number
+  /** False for a night still going on or under three hours: not in `typical`. */
+  counted: boolean
+}
+
+export interface SleepNights {
+  timezone: string
+  timezone_is_athletes: boolean
+  start_date: string
+  end_date: string
+  typical: {
+    status: 'ok' | 'not_enough_nights'
+    nights: number
+    min_nights: number
+    /** Clock times, "23:12". */
+    fell_asleep: string | null
+    fell_asleep_spread_minutes: number | null
+    woke_up: string | null
+    woke_up_spread_minutes: number | null
+  }
+  /** Newest first. */
+  nights: SleepNight[]
+}
+
+/** GET /api/health/metrics/usual: the last 7 complete days of a metric next to
+ *  the 28 before them. Null where too few days have a reading. */
+export interface MetricUsual {
+  unit: string
+  status: 'ok' | 'not_enough_readings'
+  recent: { mean: number | null; readings: number }
+  usual: {
+    median: number | null
+    spread: number | null
+    low: number | null
+    high: number | null
+    readings: number
+  }
+  difference: number | null
+}
+
+export interface UsualWindow {
+  start_date: string
+  end_date: string
+  days: number
+  min_readings: number
+}
+
+export interface MetricsUsual {
+  timezone: string
+  recent: UsualWindow
+  usual: UsualWindow
+  /** Keyed by the metric's name in `HealthMetricsDay`. */
+  metrics: Partial<Record<string, MetricUsual>>
 }
 
 // ── nutrition (snake_case, like health metrics) ──
@@ -648,7 +771,8 @@ export interface NutritionSummary {
 
 export interface PlanPhase {
   name?: string
-  weeks?: string | number
+  /** The plan's week numbers; read them with lib/planWeeks.ts. */
+  weeks?: string | number | number[]
   focus?: string
   [key: string]: unknown
 }
@@ -705,6 +829,90 @@ export interface PlanRace {
   date: string
   /** "A": the race the plan builds to; "B": one on the way. */
   priority: 'A' | 'B'
+}
+
+/** How a plan went (GET /api/plans/{id}/summary). Meters and seconds. */
+export interface PlanSummary {
+  plan_id: string
+  /** The days counted: a plan stopped early ends here before its own end date. */
+  start_date: string
+  end_date: string
+  days: number
+  in_progress: boolean
+  sessions: PlanProgress
+  totals: {
+    workouts: number
+    distance: number
+    duration: number
+    planned_workouts: number
+    extra_workouts: number
+  }
+  weeks: PlanSummaryWeek[]
+  weekly_distance: PlanChange | null
+  longest_run: PlanChange | null
+  vo2_max: { first: PlanReading; last: PlanReading; highest: PlanReading; readings: number } | null
+  resting_heart_rate: { first: { value: number; days: number }; last: { value: number; days: number } } | null
+  setbacks: PlanSetback[]
+  goals: PlanSummaryGoal[]
+  completion: { completed_on: string | null; rating: number | null; feedback: string | null } | null
+  review: PlanReview | null
+}
+
+export interface PlanSummaryWeek {
+  /** Week 1 is the seven days that begin on the start date. */
+  week: number
+  start_date: string
+  end_date: string
+  /** False for a last week cut short. */
+  complete: boolean
+  workouts: number
+  distance: number
+  duration: number
+  longest_distance: number | null
+}
+
+/** The first week with a workout, the best week and the last full one. */
+export interface PlanChange {
+  first: { week: number; value: number }
+  best: { week: number; value: number }
+  last: { week: number; value: number }
+}
+
+export interface PlanReading {
+  date: string
+  value: number
+}
+
+export interface PlanSetback {
+  kind: string // illness | injury
+  start_date: string
+  end_date: string | null
+  body_part: string | null
+}
+
+export type GoalOutcome = 'met' | 'partly' | 'missed'
+
+export interface PlanSummaryGoal {
+  /** The goal's place in metadata.goals, from 1. */
+  position: number
+  type: string
+  target: number | string | null
+  unit: string | null
+  description: string | null
+  /** `actual` is the plan's best. `week` is the week the target was first
+   *  reached, which need not be the week of the best; the best week when it
+   *  never was. */
+  measured: { actual: number; met: boolean; week: number } | null
+  /** The coach's verdict, from the review. */
+  outcome: { outcome: GoalOutcome; note: string | null } | null
+}
+
+/** The coach's look back on a plan: light Markdown, like a workout's analysis. */
+export interface PlanReview {
+  headline: string | null
+  summary: string
+  created_at: string
+  updated_at: string
 }
 
 export interface PlanCompleteResponse {

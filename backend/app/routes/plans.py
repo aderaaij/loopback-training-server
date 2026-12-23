@@ -15,12 +15,12 @@ from app.models.health_metrics import DailyHealthMetrics
 from app.models.plan import SCHEDULED_STATUSES, Plan, PlanReview
 from app.models.plan_note import PlanNote
 from app.models.queue import WorkoutQueue
-from app.models.setback import Setback
+from app.models.setback import REMOVED, Setback
 from app.models.user import User
 from app.models.workout import Workout
 from app.plan_start import start_due_plans
 from app.routes.schedule import STRENGTH_ACTIVITY
-from app.schedule_utils import normalize_schedule, resolve_sessions
+from app.schedule_utils import normalize_schedule, readable_schedule, resolve_sessions
 from app.schemas.plan import (
     PlanCompleteRequest,
     PlanCompleteResponse,
@@ -157,6 +157,17 @@ def _runs_by_date(db: DbSession, user: User, dates: list) -> dict:
     return out
 
 
+def _schedule_read(raw) -> PlanSchedule | None:
+    """The stored schedule as sent. What can't be read is left out, and so is
+    a weekly pattern without a start or a length, which has no sessions."""
+    schedule = readable_schedule(raw)
+    if "startDate" not in schedule or "weeks" not in schedule:
+        schedule.pop("days", None)
+    if not schedule.get("days") and not schedule.get("sessions"):
+        return None
+    return PlanSchedule.model_validate(schedule)
+
+
 def _build_schedule_response(db: DbSession, user: User, plan: Plan) -> PlanScheduleResponse:
     schedule = (plan.metadata_ or {}).get("schedule")
     raw_sessions = resolve_sessions(schedule)
@@ -183,10 +194,20 @@ def _build_schedule_response(db: DbSession, user: User, plan: Plan) -> PlanSched
 
     return PlanScheduleResponse(
         plan_id=plan.id,
-        schedule=PlanSchedule.model_validate(schedule) if schedule else None,
+        schedule=_schedule_read(schedule),
         sessions=sessions,
         warnings=warnings,
     )
+
+
+def _plan_to_change(db: DbSession, user: User, plan_id: uuid.UUID) -> Plan:
+    """The caller's plan, held until this request is done, for a write that
+    depends on what the plan holds now. Its metadata is written as a whole,
+    so of two sessions added at the same moment (an assistant sends its tool
+    calls together) the second write used to drop the first."""
+    plan = get_owned(db, Plan, plan_id, user)
+    db.refresh(plan, with_for_update=True)
+    return plan
 
 
 @router.post("", response_model=PlanRead, status_code=status.HTTP_201_CREATED)
@@ -242,6 +263,20 @@ def get_plan(plan_id: uuid.UUID, db: DbSession, user: CurrentUser):
 def update_plan(plan_id: uuid.UUID, payload: PlanUpdate, db: DbSession, user: CurrentUser):
     plan = get_owned(db, Plan, plan_id, user)
 
+    # Only one of the two dates may be sent, so the check is on the result.
+    # A plan stored the wrong way round, from before it was refused, can
+    # still be changed in every other way.
+    start = payload.start_date or plan.start_date
+    end = payload.end_date or plan.end_date
+    if (start, end) != (plan.start_date, plan.end_date) and end is not None and end < start:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"The plan would end on {end.isoformat()}, before it starts on {start.isoformat()}. "
+                "To move both, send the start date and the end date together."
+            ),
+        )
+
     if payload.name is not None:
         plan.name = payload.name
     if payload.activity_type is not None:
@@ -277,7 +312,9 @@ def complete_plan(plan_id: uuid.UUID, payload: PlanCompleteRequest, db: DbSessio
     (app/plan_start.py) — so the UI knows whether to suggest planning the
     next block.
     """
-    plan = get_owned(db, Plan, plan_id, user)
+    # Held, so a second tap finds the plan completed instead of adding the
+    # athlete's feedback again.
+    plan = _plan_to_change(db, user, plan_id)
     if plan.status != "active":
         raise HTTPException(status_code=400, detail="Only an active plan can be completed")
 
@@ -339,6 +376,12 @@ def complete_plan(plan_id: uuid.UUID, payload: PlanCompleteRequest, db: DbSessio
 @router.delete("/{plan_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_plan(plan_id: uuid.UUID, db: DbSession, user: CurrentUser):
     plan = get_owned(db, Plan, plan_id, user)
+    # What is left of deleted setbacks says that this plan moved (routes/setbacks.py).
+    db.execute(delete(Setback).where(
+        Setback.user_id == user.id,
+        Setback.kind == REMOVED,
+        Setback.plan_return["planId"].astext == str(plan.id),
+    ))
     db.delete(plan)
     db.commit()
 
@@ -500,6 +543,7 @@ def _summary(db: DbSession, user: User, plan: Plan, body: bool, recovery: bool) 
                 select(Setback)
                 .where(
                     Setback.user_id == user.id,
+                    Setback.kind != REMOVED,
                     Setback.start_date <= span.last,
                     or_(Setback.end_date.is_(None), Setback.end_date >= span.first),
                 )
@@ -642,7 +686,7 @@ def _strength_plan(db: DbSession, user: User, plan_id: uuid.UUID) -> Plan:
     days, and the iOS app renders it as a gym cycle purely because a schedule
     is present. Guarded on write only; readers stay permissive so an existing
     plan can't 404 retroactively."""
-    plan = get_owned(db, Plan, plan_id, user)
+    plan = _plan_to_change(db, user, plan_id)
     if plan.activity_type != "strength":
         raise HTTPException(
             status_code=400,
@@ -704,7 +748,7 @@ def add_schedule_session(plan_id: uuid.UUID, payload: ScheduleSession, db: DbSes
     made of individual sessions only. Adding the same title on the same date
     again replaces it."""
     plan = _strength_plan(db, user, plan_id)
-    schedule = dict((plan.metadata_ or {}).get("schedule") or {})
+    schedule = readable_schedule((plan.metadata_ or {}).get("schedule"))
     schedule["sessions"] = [
         *(schedule.get("sessions") or []),
         payload.model_dump(by_alias=True, mode="json", exclude_none=True),
@@ -718,7 +762,7 @@ def remove_schedule_session(plan_id: uuid.UUID, day: date, db: DbSession, user: 
     is removed; a weekly occurrence is skipped for that date and keeps
     recurring. 404 when nothing is scheduled that day."""
     plan = _strength_plan(db, user, plan_id)
-    schedule = dict((plan.metadata_ or {}).get("schedule") or {})
+    schedule = readable_schedule((plan.metadata_ or {}).get("schedule"))
     return _store_schedule(db, user, plan, _without_day(schedule, day, _sessions_on(schedule, day)))
 
 
@@ -730,7 +774,7 @@ def move_schedule_session(
     routine. A weekly occurrence moves for that week only. 404 when nothing is
     scheduled on the date moved from."""
     plan = _strength_plan(db, user, plan_id)
-    schedule = dict((plan.metadata_ or {}).get("schedule") or {})
+    schedule = readable_schedule((plan.metadata_ or {}).get("schedule"))
     found = _sessions_on(schedule, day)
     if payload.to == day:
         return _build_schedule_response(db, user, plan)
@@ -748,7 +792,7 @@ def move_schedule_session(
 @router.delete("/{plan_id}/schedule", response_model=PlanScheduleResponse)
 def clear_plan_schedule(plan_id: uuid.UUID, db: DbSession, user: CurrentUser):
     """Remove the plan's whole schedule, weekly pattern and dated sessions alike."""
-    plan = get_owned(db, Plan, plan_id, user)
+    plan = _plan_to_change(db, user, plan_id)
     metadata = dict(plan.metadata_ or {})
     metadata.pop("schedule", None)
     plan.metadata_ = metadata

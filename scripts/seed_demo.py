@@ -4,7 +4,7 @@
 Creates athlete "sofia" and fills ~16 weeks of realistic training through the
 public API only (no DB access): runs with splits/heart-rate/cadence/GPS routes
 and the watch's records of each step on the planned quality sessions,
-Hevy-style strength sessions, daily health metrics, nutrition logs, a completed
+Hevy-style strength sessions, daily health metrics, nights, nutrition logs, a completed
 and an active training plan, a strength schedule, queued sessions (past ones
 completed, one skipped with feedback), fuelling products with a plan and a log
 on the recent long runs, the coach's analysis on the latest long run and the
@@ -37,7 +37,8 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time as clock_time, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 NS = uuid.uuid5(uuid.NAMESPACE_URL, "loopback-demo-seed")
 DEFAULT_ATHLETE = "sofia"
@@ -212,7 +213,7 @@ def make_run(
         dur = seg * p / 1000
         splits.append(
             {
-                "index": i,
+                "index": i + 1,  # from 1, as the app numbers them
                 "distance": round(seg, 1),
                 "duration": round(dur, 1),
                 "pace": round(p, 1),
@@ -490,7 +491,7 @@ def run_analysis(kind: str, title: str, run: dict) -> dict:
             "summary": (
                 f"You covered {km:g} km at {pace}/km and held it steady all the way, with your heart "
                 f"rate averaging {heart_rate} bpm.\n\n"
-                f"- **Pacing:** {halves}; your quickest kilometre was number {quickest['index'] + 1}, "
+                f"- **Pacing:** {halves}; your quickest kilometre was number {quickest['index']}, "
                 f"at {_pace_text(quickest['pace'])}\n"
                 "- **Fuelling:** you took the bottle and every gel you had planned\n"
                 "- *Compared with the plan:* the full distance the session asked for\n\n"
@@ -531,7 +532,9 @@ def run_analysis(kind: str, title: str, run: dict) -> dict:
 # ── health metrics ───────────────────────────────────────────────────────────
 
 
-def health_days(first: date, today: date, rng: random.Random) -> list[dict]:
+def health_days(first: date, today: date, rng: random.Random, night_rng: random.Random) -> list[dict]:
+    """`night_rng` draws what was added after the story was fixed: one more
+    draw from `rng` would change everything seeded after it."""
     n = (today - first).days + 1
     out = []
     for i in range(n):
@@ -554,11 +557,59 @@ def health_days(first: date, today: date, rng: random.Random) -> list[dict]:
             "steps": round(rng.uniform(9000, 15000) if d.weekday() >= 5 else rng.uniform(6000, 11000)),
             "activeEnergyBurned": round(rng.uniform(320, 900), 1),
             "respiratoryRate": round(rng.uniform(13.4, 15.4), 1),
-            "spo2": round(rng.uniform(0.955, 0.99), 3),
+            # Percent, as the app sends it.
+            "spo2": round(100 * rng.uniform(0.955, 0.99), 1),
         }
+        # The watch needs a few nights before it gives a wrist temperature.
+        if i >= 5:
+            entry["wristTemperature"] = round(35.6 + night_rng.gauss(0, 0.14), 2)
         if i % 3 == 0:
             entry["vo2Max"] = round(44.0 + 2.6 * f + rng.uniform(-0.2, 0.2), 1)
         out.append(entry)
+    return out
+
+
+# Where the athlete lives. Without a zone database on this machine (Windows)
+# her nights are placed on UTC, which is Lisbon's time in winter.
+HOME = "Europe/Lisbon"
+
+
+def sleep_samples(metrics: list[dict], rng: random.Random) -> list[dict]:
+    """The nights behind the sleep totals above, as a watch records them:
+    cycles of core, deep and REM with a few short awakenings. Each night adds
+    up to its totals, and starts later before a day off."""
+    try:
+        home = ZoneInfo(HOME)
+    except ZoneInfoNotFoundError:
+        home = timezone.utc
+    now = datetime.now(timezone.utc)
+    out: list[dict] = []
+    for m in metrics:
+        woke_on = date.fromisoformat(m["date"])
+        late = 50 if woke_on.weekday() >= 5 else 0
+        bedtime = datetime.combine(woke_on - timedelta(days=1), clock_time(22, 50), tzinfo=home)
+        at = bedtime.astimezone(timezone.utc) + timedelta(minutes=late + round(rng.gauss(0, 16)))
+
+        stages, cycles = m["sleepStages"], 5
+        awakenings = rng.randint(1, cycles - 1)
+        wakes_after = set(rng.sample(range(cycles - 1), awakenings))
+        night: list[dict] = []
+        for c in range(cycles):
+            # Deep sleep comes early in the night and REM late.
+            parts = [
+                ("core", stages["core"] / cycles / 2),
+                ("deep", stages["deep"] * (cycles - c) / 15),
+                ("core", stages["core"] / cycles / 2),
+                ("rem", stages["rem"] * (c + 1) / 15),
+            ]
+            if c in wakes_after:
+                parts.append(("awake", stages["awake"] / awakenings))
+            for stage, seconds in parts:
+                end = at + timedelta(seconds=max(1, round(seconds)))
+                night.append({"start": iso(at), "end": iso(end), "stage": stage, "source": "com.apple.health.demo-watch"})
+                at = end
+        if at <= now:  # last night, seeded before she is up
+            out.extend(night)
     return out
 
 
@@ -667,7 +718,7 @@ def main() -> None:
     ap.add_argument(
         "--skip-workouts",
         action="store_true",
-        help="Seed everything except recorded workout rows (plans, queue + completions, "
+        help="Seed everything except recorded workout rows and sleep samples (plans, queue + completions, "
         "feedback, health metrics, notes). For the combined simulator demo: the iOS app's "
         "DEBUG seeder writes the same story into HealthKit and uploads it, so workout ids "
         "match end-to-end.",
@@ -707,9 +758,19 @@ def main() -> None:
     history_start = plan_start - timedelta(weeks=12)
 
     # Health metrics (one bulk call)
-    metrics = health_days(history_start, today, rng)
+    metrics = health_days(history_start, today, rng, random.Random(args.seed + 1))
     api.req("POST", "/api/health/metrics", {"metrics": metrics})
     print(f"health metrics: {len(metrics)} days")
+
+    api.req("PUT", "/api/me/timezone", {"timezone": HOME})
+    if args.skip_workouts:
+        # The app's seeder writes nights of its own into HealthKit and uploads
+        # them; two different watches on one night would add up to neither.
+        print("sleep samples: skipped, the app uploads its own")
+    else:
+        samples = sleep_samples(metrics, random.Random(args.seed + 2))
+        api.req("POST", "/api/health/sleep/samples", {"timezone": HOME, "samples": samples})
+        print(f"sleep samples: {len(samples)}")
 
     nutrition = nutrition_days(metrics, rng)
     api.req("POST", "/api/nutrition", {"days": nutrition})

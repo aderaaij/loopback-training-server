@@ -69,10 +69,11 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.hashing import hash_for_member
 from app.models.api_token import ApiToken
 from app.models.invite import Invite
 from app.models.user import User
-from app.security import generate_token, hash_password, hash_token
+from app.security import generate_token, hash_token
 
 # Long enough for a message to be read at leisure, short enough that a link
 # nobody used does not stay good for ever.
@@ -199,8 +200,16 @@ def accept(
     Stages the account and the token without committing, so the caller's
     audit event lands with them.
     """
-    if not _CODE_SHAPE.fullmatch(code):
+    if find(db, code) is None:
         return None
+    # Everything that can be said about what was typed comes first, and then
+    # the hash, which takes long enough that neither the invitation nor a
+    # database connection should be held for it.
+    name = _checked_username(username)
+    _check_password(password)
+    if db.scalar(select(User.id).where(User.username == name)) is not None:
+        raise UsernameTaken("That username is taken. Pick another.")
+    password_hash = hash_for_member(db, password)
     taken = db.execute(
         delete(Invite)
         .where(Invite.code_hash == hash_token(code), Invite.expires_at > _now())
@@ -215,16 +224,12 @@ def accept(
             # as it was, and stays as worthless.
             db.rollback()
             return None
-        name = _checked_username(username)
-        _check_password(password)
-        if db.scalar(select(User.id).where(User.username == name)) is not None:
-            raise UsernameTaken("That username is taken. Pick another.")
         user = User(
             username=name,
             # What they typed, else what the admin called them, else the username.
             display_name=clean_display_name(display_name) or taken.display_name or name,
             role="user",
-            password_hash=hash_password(password),
+            password_hash=password_hash,
         )
         db.add(user)
         try:

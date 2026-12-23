@@ -101,6 +101,8 @@ COACH_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("DELETE", "/api/plan-notes/{note_id}"),
         # Health, nutrition, fuelling
         ("GET", "/api/health/metrics"),
+        ("GET", "/api/health/metrics/usual"),
+        ("GET", "/api/health/sleep/nights"),
         ("GET", "/api/nutrition"),
         ("GET", "/api/nutrition/summary"),
         ("GET", "/api/fuel/history"),

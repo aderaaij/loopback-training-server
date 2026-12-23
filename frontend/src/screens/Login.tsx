@@ -61,6 +61,9 @@ export function Login() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
         setError(t('Too many attempts — wait a minute and try again'))
+      } else if (err instanceof ApiError && err.status === 503) {
+        // The password was not looked at, so it must not be called wrong.
+        setError(t('The server is busy — wait a moment and try again'))
       } else {
         // The backend deliberately returns one indistinguishable message.
         setError(t('Invalid username or password'))
@@ -160,8 +163,9 @@ export function Login() {
               )}
             </div>
 
-            <div className="login-field-label">{t('Username')}</div>
+            <label className="login-field-label" htmlFor="username">{t('Username')}</label>
             <input
+              id="username"
               className="login-input"
               type="text"
               autoComplete="username"
@@ -169,8 +173,9 @@ export function Login() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
             />
-            <div className="login-field-label">{t('Display name (optional)')}</div>
+            <label className="login-field-label" htmlFor="display-name">{t('Display name (optional)')}</label>
             <input
+              id="display-name"
               className="login-input"
               type="text"
               autoComplete="name"
@@ -178,16 +183,18 @@ export function Login() {
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
             />
-            <div className="login-field-label">{t('Password')}</div>
+            <label className="login-field-label" htmlFor="password">{t('Password')}</label>
             <input
+              id="password"
               className="login-input"
               type="password"
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <div className="login-field-label">{t('Confirm password')}</div>
+            <label className="login-field-label" htmlFor="confirm-password">{t('Confirm password')}</label>
             <input
+              id="confirm-password"
               className="login-input"
               type="password"
               autoComplete="new-password"
@@ -211,8 +218,9 @@ export function Login() {
 
         {mode === 'login' && (
           <>
-            <div className="login-field-label">{t('Username')}</div>
+            <label className="login-field-label" htmlFor="username">{t('Username')}</label>
             <input
+              id="username"
               className="login-input"
               type="text"
               autoComplete="username"
@@ -220,8 +228,9 @@ export function Login() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
             />
-            <div className="login-field-label">{t('Password')}</div>
+            <label className="login-field-label" htmlFor="password">{t('Password')}</label>
             <input
+              id="password"
               className="login-input"
               type="password"
               autoComplete="current-password"

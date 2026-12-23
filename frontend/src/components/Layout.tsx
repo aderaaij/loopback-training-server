@@ -15,13 +15,16 @@ import {
   Watch,
 } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
-import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Suspense, useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { t } from '../lib/language'
 import { useLiveness, useQueue } from '../lib/queries'
+import { loadRest } from '../lib/screens'
+import { ChunkBoundary } from './ChunkBoundary'
 import { LogoMark } from './LogoMark'
 import { usePageHeaderValue } from './PageHeader'
+import { Loading } from './ui'
 import '../styles/layout.css'
 
 // Functions, called while rendering: a label built when the file loads would keep the language it loaded in.
@@ -44,10 +47,17 @@ const adminNav = (): { to: string; label: string; icon: Icon }[] => [
 export function Layout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const header = usePageHeaderValue()
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   const isAdmin = user?.role === 'admin'
+
+  // After the first screen has its data under way, not in competition with it.
+  useEffect(() => {
+    const timer = setTimeout(() => loadRest(isAdmin), 2000)
+    return () => clearTimeout(timer)
+  }, [isAdmin])
 
   const pending = useQueue('pending', 100, !isAdmin)
   const pendingCount = pending.data?.length ?? 0
@@ -148,7 +158,11 @@ export function Layout() {
 
         <div className="scroll-region">
           <div className="page-pad">
-            <Outlet />
+            <ChunkBoundary resetKey={pathname}>
+              <Suspense fallback={<Loading />}>
+                <Outlet />
+              </Suspense>
+            </ChunkBoundary>
           </div>
         </div>
       </div>

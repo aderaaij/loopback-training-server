@@ -5,7 +5,14 @@ also prove the runtime image / CI runner carries a pg_dump that can talk to
 the Postgres version in use.
 """
 
+import errno
 import gzip
+import os
+import stat
+import subprocess
+import time
+from datetime import datetime
+from pathlib import Path
 
 import pytest
 from alembic.config import Config
@@ -13,7 +20,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import text
 
 import app.backup as backup_module
-from app.backup import BackupError, _has_revision, _pg_uri, pre_migrate, run_backup
+from app.backup import BackupError, _has_revision, _pg_uri, _seconds_until, pre_migrate, run_backup
 from app.config import Settings, get_settings
 
 TEST_DB_NAME = "training_api_test"
@@ -172,3 +179,142 @@ def test_pre_migrate_takes_no_dump_of_a_database_from_a_newer_version(
     assert list(tmp_path.glob("*.sql.gz")) == []
     out = capsys.readouterr().out
     assert "ffffffffffff" in out and "newer version" in out
+
+
+def test_a_migration_that_keeps_failing_does_not_push_the_nightly_dumps_out(
+    backup_settings, database_revision, migrations, tmp_path, monkeypatch
+):
+    """The container restarts after every failed migration, and each start
+    takes a dump first."""
+    backup_settings(backup_keep=5)
+    nightly = [tmp_path / f"training-api-2020010{i}-033000.sql.gz" for i in (1, 2, 3)]
+    for f in nightly:
+        f.write_bytes(b"old dump")
+    before = migrations.get_revision(migrations.get_current_head()).down_revision
+    database_revision(before)
+
+    starts = iter(range(10, 20))
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 1, 1, 12, 0, next(starts), tzinfo=tz)
+
+    monkeypatch.setattr(backup_module, "datetime", Clock)
+    for _ in range(6):
+        pre_migrate()
+
+    # The first and the last of the six, next to every nightly one.
+    assert sorted(tmp_path.glob("*.sql.gz")) == [
+        *nightly,
+        tmp_path / f"training-api-20260101-120010-{before}-premigrate.sql.gz",
+        tmp_path / f"training-api-20260101-120015-{before}-premigrate.sql.gz",
+    ]
+
+
+# --- a backup that goes wrong halfway ---
+
+
+@pytest.fixture()
+def fake_pg_dump(tmp_path_factory, monkeypatch):
+    """Puts a script in front of the real pg_dump."""
+
+    def make(script: str) -> None:
+        folder = tmp_path_factory.mktemp("bin")
+        program = folder / "pg_dump"
+        program.write_text("#!/bin/sh\n" + script)
+        program.chmod(program.stat().st_mode | stat.S_IXUSR)
+        monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
+
+    return make
+
+
+def test_what_an_interrupted_backup_left_is_cleared_away(backup_settings, tmp_path):
+    backup_settings()
+    leftover = tmp_path / "training-api-20200101-033000.sql.gz.partial"
+    leftover.write_bytes(b"half a dump")
+    path = run_backup("test")
+    assert [f for f in tmp_path.iterdir() if f.name != ".backup.lock"] == [path]
+
+
+def test_a_dump_that_stops_writing_is_stopped(backup_settings, fake_pg_dump, tmp_path, monkeypatch):
+    # Without the limit the backup waited for ever, holding the lock, and
+    # every later one said "already in progress".
+    backup_settings()
+    fake_pg_dump("echo start\nexec sleep 30\n")
+    monkeypatch.setattr(backup_module, "_PG_DUMP_SILENCE_S", 0.5)
+    started = time.monotonic()
+    with pytest.raises(BackupError, match="wrote nothing"):
+        run_backup("test")
+    assert time.monotonic() - started < 10
+    assert not list(tmp_path.glob("training-api-*"))
+
+
+def test_a_slow_dump_that_keeps_writing_is_left_alone(backup_settings, fake_pg_dump, monkeypatch):
+    backup_settings()
+    fake_pg_dump("for i in 1 2 3 4 5 6 7 8; do head -c 500 /dev/zero; sleep 0.2; done\n")
+    monkeypatch.setattr(backup_module, "_PG_DUMP_SILENCE_S", 1)
+    path = run_backup("test")
+    with gzip.open(path, "rb") as f:
+        assert len(f.read()) == 4000
+
+
+def test_a_full_disk_is_said_to_the_admin(backup_settings, tmp_path, monkeypatch, client_admin):
+    backup_settings()
+    older = tmp_path / "training-api-20200101-033000.sql.gz"
+    older.write_bytes(b"old dump")
+
+    def full(self, data):
+        raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+
+    monkeypatch.setattr(gzip.GzipFile, "write", full)
+    resp = client_admin.post("/api/admin/backup")
+    assert resp.status_code == 503
+    assert "No space left on device" in resp.json()["detail"]
+    assert list(tmp_path.glob("training-api-*")) == [older]
+
+
+# --- the time of the nightly one ---
+
+
+@pytest.fixture()
+def lisbon(monkeypatch):
+    monkeypatch.setenv("TZ", "Europe/Lisbon")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+@pytest.mark.parametrize(
+    ("evening", "hours"),
+    [
+        (datetime(2026, 6, 10, 22, 0), 5.5),
+        (datetime(2026, 3, 28, 22, 0), 4.5),  # the clock goes forward that night
+        (datetime(2026, 10, 24, 22, 0), 6.5),  # and back: an hour early, there would be two dumps
+    ],
+)
+def test_the_nightly_backup_keeps_its_time_when_the_clocks_change(lisbon, evening, hours):
+    assert _seconds_until("03:30", evening) == hours * 3600
+
+
+# --- how the container is stopped (scripts/start.sh) ---
+
+
+def test_the_server_is_the_process_a_stop_reaches(tmp_path):
+    """`docker stop` signals the container's first process, start.sh. As a
+    shell waiting for the server it passes no signal on, so the server has to
+    take its place. The programs it calls are stand-ins here."""
+    for name, script in {
+        "python": "exit 0",
+        "alembic": "exit 0",
+        "fastapi": 'echo "server $$"',
+    }.items():
+        program = tmp_path / name
+        program.write_text(f"#!/bin/sh\n{script}\n")
+        program.chmod(0o755)
+    env = {"PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}", "ENVIRONMENT": "PRODUCTION"}
+    start = Path(__file__).resolve().parent.parent / "scripts" / "start.sh"
+    proc = subprocess.Popen(["bash", str(start)], env=env, stdout=subprocess.PIPE, text=True)
+    out, _ = proc.communicate(timeout=20)
+    assert f"server {proc.pid}" in out

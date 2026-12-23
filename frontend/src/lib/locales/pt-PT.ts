@@ -26,6 +26,8 @@ export const ptPT: Catalog = {
     'Password must be at least 8 characters': 'A palavra-passe tem de ter pelo menos 8 caracteres',
     'Passwords do not match': 'As palavras-passe não coincidem',
     'Setup is already complete — sign in instead': 'A configuração já foi concluída — basta iniciar sessão',
+    'The server is busy — wait a moment and try again':
+      'O servidor está ocupado — é preciso esperar um momento antes de tentar de novo',
     'Setup failed — is the server reachable?': 'A configuração falhou — o servidor está acessível?',
     'Create your admin account': 'Criar a conta de administrador',
     'Fresh install — this account manages members and settings. Athletes, yourself included, get their own account from an invitation link you make afterwards.':
@@ -142,6 +144,22 @@ export const ptPT: Catalog = {
     'Use {zone}': 'Usar {zone}',
     'Not set (UTC)': 'Não definido (UTC)',
 
+    // components/DataExportCard.tsx, and its line on screens/System.tsx
+    'Your data': 'Os teus dados',
+    'Download my data': 'Descarregar os meus dados',
+    'a zip with your workouts, routes, health data, plans and notes, in formats other programs can read':
+      'um zip com os treinos, percursos, dados de saúde, planos e notas, em formatos que outros programas conseguem ler',
+    '{size} received · keep this page open until it is done':
+      '{size} recebidos · esta página tem de ficar aberta até terminar',
+    'Done: {size}, with your other downloads.': 'Concluído: {size}, junto das outras transferências.',
+    'The file shows where you live: your GPS routes are in it, next to your health history, and it is not encrypted. Keep it somewhere private.':
+      'O ficheiro mostra onde vives: contém os percursos de GPS, ao lado do historial de saúde, e não está cifrado. Deve ser guardado num sítio privado.',
+    'That was a lot of downloads in a short time. Try again in ten minutes.':
+      'Foram muitas transferências em pouco tempo. Tenta de novo daqui a dez minutos.',
+    'The download broke off and nothing was saved. Try again.':
+      'A transferência foi interrompida e nada foi guardado. Tenta de novo.',
+    'Data download rate limit tripped': 'Limite de transferências de dados atingido',
+
     // lib/activity.ts
     Running: 'Corrida',
     Walking: 'Caminhada',
@@ -164,6 +182,25 @@ export const ptPT: Catalog = {
     planned: 'planeado',
     active: 'ativo',
     archived: 'arquivado',
+    upcoming: 'por começar',
+    abandoned: 'abandonado',
+
+    // components/DataCoverageCard.tsx
+    'Data received': 'Dados recebidos',
+    'Data': 'Dados',
+    'Latest': 'Último',
+    'Since': 'Desde',
+    '{n} of {total}': '{n} de {total}',
+    'Respiratory rate': 'Frequência respiratória',
+    'Blood oxygen': 'Oxigénio no sangue',
+    'Wrist temperature': 'Temperatura do pulso',
+    'Resting energy': 'Energia em repouso',
+    'Not received so far: {list}. That is as it should be for anything you do not track.':
+      'Ainda não recebido: {list}. É normal para tudo o que não é registado.',
+    'If something you do track has stopped, look at what the app syncs in its settings, and at what it may read in the Health app on your iPhone.':
+      'Se algo que é registado deixou de chegar, convém ver o que a app sincroniza nas suas definições e o que pode ler na app Saúde do iPhone.',
+    'Nothing has arrived yet. Workouts and health data come from the iPhone app once it is connected.':
+      'Ainda não chegou nada. Os treinos e os dados de saúde vêm da app do iPhone assim que estiver ligada.',
 
     // screens/Overview.tsx
     'Hey {name}': 'Olá, {name}',
@@ -281,6 +318,7 @@ export const ptPT: Catalog = {
     'Avg run pace': 'Ritmo médio de corrida',
     Energy: 'Energia',
     'all activity types': 'todos os tipos de atividade',
+    'No workouts of this type': 'Não há treinos deste tipo',
     All: 'Todos',
     'Loading workouts…': 'A carregar os treinos…',
     'No workouts yet': 'Ainda não há treinos',
@@ -294,6 +332,11 @@ export const ptPT: Catalog = {
     Effort: 'Esforço',
     'Has an analysis from your coach': 'Tem uma análise do treinador',
     'Loading…': 'A carregar…',
+
+    // components/ChunkBoundary.tsx
+    'This part of the dashboard could not be loaded': 'Não foi possível carregar esta parte do painel',
+    'The server may be out of reach for a moment.': 'O servidor pode estar indisponível de momento.',
+    'Reload the page': 'Recarregar a página',
     'Load more': 'Carregar mais',
 
     // components/BestEfforts.tsx
@@ -326,10 +369,10 @@ export const ptPT: Catalog = {
     Zone: 'Zona',
     'Averaged over ~{n} samples': 'Média de ~{n} amostras',
     'No heart-rate samples recorded for this session.': 'Não há amostras de frequência cardíaca gravadas nesta sessão.',
-    'Matched the coach’s estimate.': 'Igual à estimativa do treinador.',
+    'Matched the watch’s estimate.': 'Igual à estimativa do relógio.',
     'ACTUAL /10': 'REAL /10',
     'ESTIMATED /10': 'ESTIMADO /10',
-    'LLM estimated': 'Estimado pela IA',
+    'Watch estimate': 'Estimado pelo relógio',
     'on tgt': 'no alvo',
     'Planned session': 'Sessão planeada',
     Planned: 'Planeado',
@@ -402,9 +445,22 @@ export const ptPT: Catalog = {
     'This week': 'Esta semana',
     Rest: 'Descanso',
     'recovery day': 'dia de recuperação',
-    'Hevy routine': 'rotina do Hevy',
+    routine: 'rotina',
     strength: 'força',
     'watch queue': 'fila do relógio',
+
+    // components/WorkoutExtras.tsx and lib/workoutExtras.ts
+    'At the end': 'No fim',
+    'After 1 minute': 'Após 1 minuto',
+    'After 2 minutes': 'Após 2 minutos',
+    'Heart rate after the workout': 'Frequência cardíaca após o treino',
+    'Apple Health’s estimate for this workout': 'Estimativa do Apple Health para este treino',
+    Shoes: 'Sapatilhas',
+    '{distance} in total': '{distance} no total',
+    'Taken during the workout': 'Consumido durante o treino',
+    '{n} g carbs': '{n} g de hidratos',
+    '{n} mg caffeine': '{n} mg de cafeína',
+    'at {distance}': 'aos {distance}',
 
     // screens/Queue.tsx
     'Watch queue': 'Fila do relógio',
@@ -423,6 +479,8 @@ export const ptPT: Catalog = {
     'When a scheduled session is missed, the iOS app records why — those show up here for review.':
       'Quando uma sessão agendada é falhada, a app de iOS regista o motivo — esses registos aparecem aqui para revisão.',
     'Too busy': 'Falta de tempo',
+    Sick: 'Doença',
+    Injured: 'Lesão',
     Soreness: 'Dores musculares',
     Motivation: 'Motivação',
     'Rescheduled → {date}': 'Reagendado → {date}',
@@ -545,6 +603,7 @@ export const ptPT: Catalog = {
       'O treinador deixa de a ver em qualquer conversa futura.',
 
     // screens/Health.tsx
+    '{n}d': '{n} d',
     '30d': '30 d',
     '90d': '90 d',
     '1y': '1 ano',
@@ -559,6 +618,7 @@ export const ptPT: Catalog = {
     Core: 'Essencial',
     REM: 'REM',
     'No stage breakdown recorded.': 'Sem registo das fases do sono.',
+    'Nothing recorded.': 'Sem registo.',
     'Body fat': 'Gordura corporal',
     'Lean mass': 'Massa magra',
     'VO2 max': 'VO2 máx.',
@@ -574,6 +634,28 @@ export const ptPT: Catalog = {
     'Daily metrics (sleep, resting HR, HRV, weight, steps) sync from HealthKit via the iOS app. Widen the range or check the app is logged in.':
       'As métricas diárias (sono, FC em repouso, VFC, peso, passos) são sincronizadas do HealthKit através da app de iOS. Convém alargar o intervalo ou confirmar que a app tem sessão iniciada.',
     'week of {date}': 'semana de {date}',
+
+    // components/SleepTimesChart.tsx
+    'Sleep times': 'Horários de sono',
+    'Sleep times · weekly average': 'Horários de sono · média semanal',
+    'Fell asleep': 'Adormeceu',
+    'Woke up': 'Acordou',
+    'Awake': 'Acordado',
+    'Awakenings': 'Despertares',
+    'Not enough nights yet for your usual times.': 'Ainda não há noites suficientes para as tuas horas habituais.',
+    'All times are in your home time zone ({zone}), also for nights on a trip.':
+      'Todas as horas estão no teu fuso horário ({zone}), também nas noites em viagem.',
+    'All times are in this browser’s time zone ({zone}). Set your own in Settings, under Calendar.':
+      'Todas as horas estão no fuso horário deste navegador ({zone}). Escolhe o teu em Definições, em Calendário.',
+
+    // components/UsualCharts.tsx and lib/usualRange.ts
+    'Not enough readings yet for your usual range': 'Ainda não há medições suficientes para o teu intervalo habitual',
+    'Usual {low}–{high} {unit}': 'Habitual {low}–{high} {unit}',
+    'Last 7 days {recent} · usual {low}–{high} {unit}': 'Últimos 7 dias {recent} · habitual {low}–{high} {unit}',
+    'The shaded band is your own usual range: where most of your days lay in the four weeks before the last seven days. Ordinary days fall outside it too. It is a description, not a health check.':
+      'A faixa sombreada é o teu próprio intervalo habitual: onde ficou a maioria dos teus dias nas quatro semanas anteriores aos últimos sete dias. Também há dias normais fora dela. É uma descrição, não um exame de saúde.',
+    'Breathing rate': 'Frequência respiratória',
+    'breaths/min': 'resp./min',
 
     // components/NutritionCards.tsx
     Carbs: 'Hidratos',
@@ -1020,6 +1102,35 @@ export const ptPT: Catalog = {
     'Something went wrong': 'Algo correu mal',
     Cancel: 'Cancelar',
     'Working…': 'A processar…',
+
+    // components/PlanSummary.tsx, lib/planSummary.ts
+    'Extra workouts': 'Treinos extra',
+    'Distance per week · {unit}': 'Distância por semana · {unit}',
+    'Time per week': 'Tempo por semana',
+    'Week {n}': 'Semana {n}',
+    'Longest workout': 'Treino mais longo',
+    'Distance in a week': 'Distância numa semana',
+    Progress: 'Progresso',
+    'Start is the first week with a workout and end the last full week. VO2 max is the first and last reading, resting heart rate the average of the first and last seven days.':
+      'O início é a primeira semana com um treino e o fim a última semana completa. O VO2 máx. é a primeira e a última leitura, e a FC em repouso a média dos primeiros e dos últimos sete dias.',
+    Injury: 'Lesão',
+    Illness: 'Doença',
+    'still going on': 'ainda em curso',
+    'What became of the goals': 'O que foi feito dos objetivos',
+    'Your wrap-up': 'O teu balanço',
+    'How it went': 'Como correu',
+    'Stopped early: it was planned to run until {date}.': 'Terminou mais cedo: estava previsto até {date}.',
+    'No workouts were recorded in the days of this plan.': 'Não foi registado nenhum treino nos dias deste plano.',
+    Setbacks: 'Contratempos',
+    'Your coach has not written a review of this plan. Ask them to look back on it with you and save one.':
+      'O treinador ainda não escreveu uma avaliação deste plano. Pede-lhe para o rever contigo e guardar uma.',
+    'Coach’s review': 'Avaliação do treinador',
+    'Remove this review?': 'Remover esta avaliação?',
+    'This takes your coach’s review off this plan, here and in the phone app, with what it says about the goals. The plan itself stays as it is, and your coach can write a new one.':
+      'Isto retira a avaliação do treinador deste plano, aqui e na app do telemóvel, com o que diz sobre os objetivos. O plano fica como está, e o treinador pode escrever uma nova.',
+    'Workouts in a week': 'Treinos numa semana',
+    'Reached in week {week} · best {best}': 'Atingido na semana {week} · máximo {best}',
+    'Best {best}, in week {week}': 'Máximo {best}, na semana {week}',
   },
   contexts: {
     // A reason is "o motivo"; an activity, as in `strings`, is "a atividade".
@@ -1032,6 +1143,10 @@ export const ptPT: Catalog = {
     // Notes are "as notas"; a migration is "a migração".
     notes: { All: 'Todas' },
     migration: { unknown: 'desconhecida' },
+    // What became of a plan's goal.
+    goal: { Met: 'Atingido', 'Partly met': 'Atingido em parte', Missed: 'Não atingido' },
+    // Columns of the Progress table: a figure at the start, at its best, at the end.
+    progress: { Start: 'Início', Best: 'Melhor', End: 'Fim' },
   },
   plurals: {
     '{n} active token': { one: '{n} token ativo', other: '{n} tokens ativos' },
@@ -1052,13 +1167,13 @@ export const ptPT: Catalog = {
       one: 'A {n} sessão está feita.',
       other: 'As {n} sessões estão todas feitas.',
     },
-    'Harder than the coach predicted ({n} point) — logged for plan calibration.': {
-      one: 'Mais difícil do que o treinador previu ({n} ponto) — registado para calibrar o plano.',
-      other: 'Mais difícil do que o treinador previu ({n} pontos) — registado para calibrar o plano.',
+    'Harder than the watch estimated ({n} point).': {
+      one: 'Mais difícil do que o relógio estimou ({n} ponto).',
+      other: 'Mais difícil do que o relógio estimou ({n} pontos).',
     },
-    'Easier than the coach predicted ({n} point) — logged for plan calibration.': {
-      one: 'Mais fácil do que o treinador previu ({n} ponto) — registado para calibrar o plano.',
-      other: 'Mais fácil do que o treinador previu ({n} pontos) — registado para calibrar o plano.',
+    'Easier than the watch estimated ({n} point).': {
+      one: 'Mais fácil do que o relógio estimou ({n} ponto).',
+      other: 'Mais fácil do que o relógio estimou ({n} pontos).',
     },
     '{n} run without GPS splits is not counted.': {
       one: 'Não é contada {n} corrida sem parciais de GPS.',
@@ -1103,6 +1218,12 @@ export const ptPT: Catalog = {
       other: 'Média dos {n} dias com a ingestão e o gasto completos',
     },
     '{n} night recorded': { one: '{n} noite registada', other: '{n} noites registadas' },
+    // components/SleepTimesChart.tsx
+    'Usually asleep at {asleep} (± {asleepSpread} min) and awake at {awake} (± {awakeSpread} min), over {n} night.':
+      {
+        one: 'Hora habitual de adormecer: {asleep} (± {asleepSpread} min). Hora habitual de acordar: {awake} (± {awakeSpread} min). Em {n} noite.',
+        other: 'Hora habitual de adormecer: {asleep} (± {asleepSpread} min). Hora habitual de acordar: {awake} (± {awakeSpread} min). Em {n} noites.',
+      },
     '{n} day recorded': { one: '{n} dia registado', other: '{n} dias registados' },
     '{n} day of metrics in range': {
       one: '{n} dia de métricas no intervalo',
@@ -1138,5 +1259,8 @@ export const ptPT: Catalog = {
       one: 'A conta é removida com tudo o que está guardado para ela: {count} treino, dados de saúde, planos, notas, sapatilhas e definições.',
       other: 'A conta é removida com tudo o que está guardado para ela: {count} treinos, dados de saúde, planos, notas, sapatilhas e definições.',
     },
+    // components/PlanSummary.tsx, lib/planSummary.ts
+    '{n} star out of 5': { one: '{n} estrela em 5', other: '{n} estrelas em 5' },
+    '{n} week': { one: '{n} semana', other: '{n} semanas' },
   },
 }

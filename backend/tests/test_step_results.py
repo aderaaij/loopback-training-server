@@ -523,7 +523,12 @@ def test_a_target_changed_after_the_run_unmatches_it(client_a, change, uploaded_
     change(client_a, session_id, FASTER)
     run = run or upload(client_a, session_id, intervals(), started)
     answer = steps_of(client_a, run)
-    assert (answer["matched"], answer["reason"]) == (False, "session_changed")
+    if uploaded_first and change is acknowledged_edit:
+        # The server knows the run by then and leaves the session as it was
+        # run (_ran_before in app/routes/actions.py).
+        assert (answer["matched"], answer["reason"]) == (True, None)
+    else:
+        assert (answer["matched"], answer["reason"]) == (False, "session_changed")
 
     change(client_a, session_id, session())
     assert steps_of(client_a, run)["matched"] is True

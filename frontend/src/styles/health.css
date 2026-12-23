@@ -22,6 +22,63 @@
   display: inline-block;
 }
 
+/* ── the usual range, and the three night metrics ── */
+.usual-lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.usual-lines:empty {
+  display: none;
+}
+.usual-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.usual-name {
+  color: var(--text-3);
+}
+.usual-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.sleep-times {
+  grid-column: 1 / -1;
+}
+.sleep-plot {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+}
+.sleep-plot svg {
+  display: block;
+}
+.sleep-hours {
+  position: relative;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--faint);
+}
+.sleep-hours span {
+  position: absolute;
+  transform: translateY(-50%);
+}
+.sleep-note {
+  margin-top: 14px;
+}
+.night-grid {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
+
 @media (max-width: 860px) {
   .health-grid {
     grid-template-columns: 1fr;
