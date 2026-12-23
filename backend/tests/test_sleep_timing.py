@@ -73,6 +73,19 @@ def test_a_second_source_changes_nothing_inside_the_night():
     assert one(night(D) + night(D)) == one(night(D))
 
 
+def test_an_app_that_guesses_does_not_move_the_night():
+    """It took sitting still for sleep: an hour in the evening, and from two
+    hours before the athlete fell asleep. The watch followed the night."""
+    guesses = [
+        Sample(at(EVE, 18, 25), at(EVE, 19, 25), "unspecified", "a.sleep.app"),
+        Sample(at(EVE, 21, 0), at(D, 8, 30), "unspecified", "a.sleep.app"),
+    ]
+    assert nights(night(D) + guesses, EVE, D, TZ, LATER) == nights(night(D), EVE, D, TZ, LATER)
+    # Without the watch it is all there is.
+    alone = one(guesses)
+    assert (clock(alone["fell_asleep"]), clock(alone["woke_up"])) == ("12-09 21:00", "12-10 08:30")
+
+
 def test_lying_awake_and_being_in_bed_are_not_part_of_it():
     extra = [
         Sample(at(EVE, 22, 0), at(D, 8), "in_bed", PHONE),

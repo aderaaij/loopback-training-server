@@ -4,7 +4,7 @@ broken, and the usual clock times over a stretch of nights.
 The daily metrics say how long somebody slept and in which stages. This says
 when, from the same raw samples and with the same rule for overlapping
 sources (app/sleep_merge.py), so a night two apps recorded is one night here
-too.
+too, and an app that only guessed at a night the watch followed is left out.
 
 **One sleep.** Samples are joined into a sleep for as long as something was
 recorded: an awake stretch inside the night does not end it, however long it
@@ -53,7 +53,7 @@ from statistics import median, pstdev
 from typing import Iterable
 
 from app.local_day import zone
-from app.sleep_merge import Sample, merge_slices, night_window
+from app.sleep_merge import Sample, merge_slices, night_window, without_outvoted
 
 MAX_HOLE = timedelta(hours=1)
 MIN_COUNTED = timedelta(hours=3)
@@ -151,7 +151,7 @@ def nights(samples: Iterable[Sample], first: date, last: date, tz: tzinfo, now: 
     today, it is today where the athlete slept."""
     up_to_now = last >= now.astimezone(tz).date()
     by_date: dict[date, list[Sleep]] = {}
-    for sleep in sleeps_in(samples):
+    for sleep in sleeps_in(without_outvoted(list(samples), tz)):
         there = zone(sleep.zone) or tz
         day = sleep.end.astimezone(there).date()
         if first <= day <= (max(last, now.astimezone(there).date()) if up_to_now else last):

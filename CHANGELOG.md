@@ -10,6 +10,21 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [0.1.62] — 2026-12-23
+
+Sleep is what your watch recorded. There is no migration.
+
+### Fixed
+
+- **Another sleep app no longer makes your nights longer than your watch says.**
+  Apps that take sitting still for sleep had those hours added to the night.
+  When a watch has recorded at least three hours of a night in stages, only the
+  sources with stages count for that night, in the totals and in the sleep
+  times. Nights the watch did not record still come from the other app. Recent
+  nights correct themselves as the phone sends them again; older ones keep
+  their figures until they are worked out again with
+  `POST /api/health/sleep/rederive`.
+
 ## [0.1.61] — 2026-12-23
 
 The server keeps more of what was true at the time: the session you ran, and

@@ -10,7 +10,15 @@ The scenarios mirror the July 2026 corruption:
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from app.sleep_merge import Sample, attribution_date, derive_night, merge_window, night_window, nights_touched
+from app.sleep_merge import (
+    Sample,
+    attribution_date,
+    derive_night,
+    merge_window,
+    night_window,
+    nights_touched,
+    without_outvoted,
+)
 
 TZ = ZoneInfo("Europe/Amsterdam")
 WATCH = "com.apple.health.watch"
@@ -80,6 +88,54 @@ def test_unspecified_fills_gaps_under_its_own_key():
     duration, stages = derive_night(samples, date(2026, 7, 2), TZ)
     assert duration == 3 * 3600
     assert stages == {"rem": 3600, "unspecified": 7200}
+
+
+def test_a_guess_does_not_lengthen_a_night_the_watch_followed():
+    """An app without stages that takes an evening on the sofa for sleep, and
+    calls the night longer on both ends. Its awake time counts no more than
+    its sleep does."""
+    guesses = [
+        Sample(ts(1, 18, 25), ts(1, 18, 56), "unspecified", PHONE),
+        Sample(ts(1, 21, 0), ts(2, 8, 30), "unspecified", PHONE),
+        Sample(ts(2, 3, 0), ts(2, 3, 30), "awake", PHONE),
+    ]
+    assert derive_night([*staged_night(), *guesses], date(2026, 7, 2), TZ) == derive_night(
+        staged_night(), date(2026, 7, 2), TZ
+    )
+
+
+def test_a_watch_that_ran_out_does_not_end_the_night():
+    """Just under three hours in stages is not a night that was followed."""
+    other = Sample(ts(1, 23, 0), ts(2, 7, 0), "unspecified", PHONE)
+
+    def night(minutes):
+        return derive_night(
+            [Sample(ts(1, 23, 0), ts(1, 23, 0) + timedelta(minutes=minutes), "core", WATCH), other],
+            date(2026, 7, 2),
+            TZ,
+        )
+
+    assert night(179) == (8 * 3600, {"core": 179 * 60, "unspecified": (480 - 179) * 60})
+    assert night(180) == (3 * 3600, {"core": 3 * 3600})
+
+
+def test_a_source_with_stages_keeps_its_sleep_without_one():
+    late = Sample(ts(2, 6, 30), ts(2, 7, 0), "unspecified", WATCH)
+    duration, stages = derive_night([*staged_night(), late], date(2026, 7, 2), TZ)
+    assert duration == 31800
+    assert stages["unspecified"] == 1800
+
+
+def test_each_night_decides_for_itself():
+    """The night after has no stages, so there the other source is all there is.
+    A sample across noon keeps only the part in that night."""
+    across = Sample(ts(2, 11, 0), ts(2, 13, 0), "unspecified", PHONE)
+    later = Sample(ts(2, 23, 0), ts(3, 7, 0), "unspecified", PHONE)
+    samples = [*staged_night(), across, later]
+    kept = without_outvoted(samples, TZ)
+    assert kept == [*staged_night(), Sample(ts(2, 12, 0), ts(2, 13, 0), "unspecified", PHONE), later]
+    for day in (date(2026, 7, 2), date(2026, 7, 3)):
+        assert merge_window(kept, *night_window(day, TZ)) == derive_night(samples, day, TZ)[1]
 
 
 def test_awake_reported_but_not_counted():
