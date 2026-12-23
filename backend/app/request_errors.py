@@ -58,6 +58,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DataError
 
+from app.route_paths import route_path
+
 logger = logging.getLogger("uvicorn.error")
 
 # A real pair is one character in a `str`, so any of these is half of one.
@@ -109,8 +111,7 @@ _UNSTORABLE: dict[str | None, str] = {
 
 
 def _refused(request: Request, code: str, detail: str) -> JSONResponse:
-    route = getattr(request.scope.get("route"), "path", None)
-    logger.warning("%s %s: refused a value that cannot be stored (%s)", request.method, route, code)
+    logger.warning("%s %s: refused a value that cannot be stored (%s)", request.method, route_path(request), code)
     return JSONResponse(status_code=422, content={"detail": detail})
 
 

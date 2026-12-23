@@ -10,6 +10,19 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [0.1.60] — 2026-12-23
+
+The libraries the server and the dashboard are built on, brought up to date.
+Nothing should look or work differently. There is no migration.
+
+### Changed
+
+- **FastAPI, Starlette, SQLAlchemy and about eighty other packages are on
+  current versions.** Security fixes for the web framework mostly come out for
+  its latest versions only, and those can now be taken as they appear. The
+  framework can also report requests to a monitoring service these days; that
+  is switched off in the code, so the server still sends no telemetry.
+
 ## [0.1.59] — 2026-12-23
 
 What you delete in Apple Health can go from the server too. There is no

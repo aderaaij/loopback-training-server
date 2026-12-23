@@ -797,9 +797,12 @@ The MCP server (`mcp/`) exposes training data to Claude via FastMCP. It talks to
     dependency, and those are the routes that matter most. Every authenticated request
     passes through `get_current_user`, so a route added later is closed to coach tokens
     until it is listed.
-  - **It compares the matched route's own path** (`request.scope["route"].path`, e.g.
-    `/api/plans/{plan_id}`, which FastAPI's `APIRoute.matches` puts there), with the
-    method. Nothing in that is shaped by the caller. The trailing-slash twins some routes
+  - **It compares the path the matched route was registered under** (`route_path` in
+    `app/route_paths.py`, e.g. `/api/plans/{plan_id}`), with the method. Nothing in that is
+    shaped by the caller. Do not read `request.scope["route"].path` for it: since FastAPI
+    0.137 that lacks what `include_router` put before it, and every coach token got a 403.
+    List routes with `iter_route_contexts`, not `router.routes`. A router included twice
+    gives its routes no path, so a coach token is refused on them. The trailing-slash twins some routes
     have (`/api/me/data-consent/`) are separate routes and are not listed.
   - **`COACH_ROUTES` is exactly what `mcp/training_mcp/services/api_client.py` calls**
     (68 method and path pairs out of 145 that take a token, 2026-12-23).
@@ -868,7 +871,9 @@ Managed via Docker Compose. The backend container auto-runs migrations on startu
 
 **Releases (since v0.1.0, 2026-07-23):** the version's single source of truth is `backend/app/version.py` (`pyproject.toml` reads it via hatchling; surfaced at `/api/health` and the admin System screen as `appVersion`). Cutting a release = bump it + CHANGELOG entry + `git tag -a vX.Y.Z` + push — the Docker workflow then publishes GHCR images tagged `X.Y.Z` and `X.Y` alongside `latest` (which tracks `main`). Compose pins via `IMAGE_TAG` in the root `.env` (default `latest`). SemVer with the 0.x caveat: breaking changes bump the minor. The workflow builds main one push at a time, and only main sets `latest` (`flavor: latest=false`, since 0.1.56): side by side, an earlier commit's build could finish last and take `latest` back. A push that is overtaken while it waits gets no image.
 
-**Dependabot moves patch and minor versions weekly** (`.github/dependabot.yml`), in the lock files only for Python. fastmcp, mcp, starlette and every major version are raised by hand.
+**Dependabot moves patch and minor versions weekly** (`.github/dependabot.yml`), in the lock files only for Python. fastmcp, mcp, starlette and every major version are raised by hand. FastAPI and SQLAlchemy come as a pull request each: read their release notes, since their minor versions change behaviour.
+
+**FastAPI's OpenTelemetry support is off in `main.py` on purpose** (since 0.1.60): variables in the environment could otherwise switch it on, and SECURITY.md says there is no telemetry.
 
 **A Postgres that is not Compose's own (since 0.1.53, 2026-12-22):** hosted databases and hosting platforms differ from the Compose setup in four ways, each handled at start-up. Things worth not re-deriving:
 - **They hand out `postgresql://`** (`postgres://` turns up too). SQLAlchemy reads the first as psycopg2, which is not installed, and does not know the second. `Settings._psycopg_driver` (`app/config.py`) rewrites both to `postgresql+psycopg://`, once, so `migrations/env.py`, the engine, `db_host` and `backup.py` all see one value; an address that names a driver is left alone and the query (`?sslmode=require`) is kept, which `backup._pg_uri` passes on to `pg_dump`. Tests that patch `settings.database_url` bypass the validator (no `validate_assignment`); they pass a psycopg address anyway.

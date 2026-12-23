@@ -17,12 +17,14 @@ from pathlib import Path
 
 import pytest
 import training_mcp.services.api_client as installed_client
-from fastapi.routing import APIRoute
+from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi.routing import APIRoute, RouteContext, iter_route_contexts
 from fastapi.testclient import TestClient
 from starlette.routing import Match
 
 import app.auth as auth_module
 from app.main import app
+from app.route_paths import route_path
 from app.token_scope import COACH_ROUTES
 
 REFUSAL = "This token is for the coach only"
@@ -63,13 +65,10 @@ _IN_CHECKOUT = Path(__file__).resolve().parents[2] / "mcp" / "training_mcp" / "s
 CLIENT = _IN_CHECKOUT if _IN_CHECKOUT.exists() else Path(installed_client.__file__)
 
 
-def _route_for(method: str, path: str) -> str | None:
-    """The path of the route that would answer this request, as registered."""
+def route_for(method: str, path: str) -> RouteContext | None:
+    """The route that would answer this request, with its path as registered."""
     scope = {"type": "http", "method": method, "path": path}
-    for route in app.router.routes:
-        if route.matches(scope)[0] == Match.FULL:
-            return route.path
-    return None
+    return next((r for r in iter_route_contexts(app.routes) if r.matches(scope)[0] == Match.FULL), None)
 
 
 def _calls_in_the_client() -> set[tuple[str, str]]:
@@ -105,7 +104,8 @@ def test_every_request_the_client_makes_can_be_read_from_its_source():
 
 
 def test_the_list_is_exactly_what_the_coach_calls():
-    called = {(method, _route_for(method, path)) for method, path in _calls_in_the_client()}
+    answering = [(method, route_for(method, path)) for method, path in _calls_in_the_client()]
+    called = {(method, route.path if route else None) for method, route in answering}
     # A tool calling something unlisted works with a full token and answers
     # 403 for every assistant that signed in.
     assert called - COACH_ROUTES == set(), "add these to COACH_ROUTES in app/token_scope.py"
@@ -153,8 +153,8 @@ def _routes_taking_a_token() -> list[tuple[str, str]]:
     """
     anon = TestClient(app)
     found, public = [], set()
-    for route in app.router.routes:
-        if not isinstance(route, APIRoute):
+    for route in iter_route_contexts(app.routes):
+        if not isinstance(route.original_route, APIRoute):
             assert route.path in DOCS, f"a route of another kind: {route.path}"
             continue
         for method in sorted(route.methods - {"HEAD", "OPTIONS"}):
@@ -167,6 +167,9 @@ def _routes_taking_a_token() -> list[tuple[str, str]]:
             else:
                 public.add((method, route.path))
     assert public == PUBLIC
+    # The walk missed nothing the app itself documents.
+    documented = {(m.upper(), path) for path, item in app.openapi()["paths"].items() for m in item}
+    assert documented <= {*found, *public}
     return found
 
 
@@ -184,6 +187,37 @@ def test_everything_else_refuses_a_coach_token(coach_a):
         if r.status_code != 403 or REFUSAL not in r.json().get("detail", ""):
             let_through.append((method, template, r.status_code))
     assert let_through == []
+
+
+def test_everything_on_the_list_lets_a_coach_token_in(coach_a):
+    """The other half: a check that refuses everything passes the test above."""
+    refused = []
+    for method, template in sorted(COACH_ROUTES):
+        r = coach_a.request(method, re.sub(r"\{[^}]+\}", str(uuid.uuid4()), template))
+        if r.status_code == 401 or REFUSAL in r.text:
+            refused.append((method, template, r.status_code))
+    assert refused == []
+
+
+def test_the_route_is_known_by_its_full_path():
+    """Through nested routers, whatever the address looks like, and not at all
+    for a router that is reachable under two paths."""
+    said = []
+
+    def note(request: Request):
+        said.append(route_path(request))
+
+    plans, twice, api, small = APIRouter(), APIRouter(), APIRouter(prefix="/api"), FastAPI()
+    for router in (plans, twice):
+        router.add_api_route("/{plan_id}", lambda plan_id: plan_id, dependencies=[Depends(note)])
+    api.include_router(plans, prefix="/plans")
+    api.include_router(twice, prefix="/old")
+    api.include_router(twice, prefix="/new")
+    small.include_router(api)
+    client = TestClient(small)
+    for path in ("/api/plans/7", "/api/plans/%7Bplan_id%7D", "/api/old/7", "/api/new/7"):
+        assert client.get(path).status_code == 200
+    assert said == ["/api/plans/{plan_id}", "/api/plans/{plan_id}", None, None]
 
 
 @pytest.mark.parametrize(

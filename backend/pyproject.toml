@@ -4,7 +4,8 @@ dynamic = ["version"]
 description = "Workout data store and training queue API"
 requires-python = ">=3.13"
 dependencies = [
-    "fastapi[standard]>=0.115",
+    # iter_route_contexts, right for included routers (app/route_paths.py).
+    "fastapi[standard]>=0.143.1",
     "sqlalchemy>=2.0",
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.0",
