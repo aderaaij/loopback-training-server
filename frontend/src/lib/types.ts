@@ -591,6 +591,40 @@ export interface HealthMetricsDay {
   updated_at: string
 }
 
+/** One day's main sleep, from GET /api/health/sleep/nights. The two moments
+ *  carry the offset of the answer's own zone, which is the one to show them in. */
+export interface SleepNight {
+  date: string
+  fell_asleep: string
+  woke_up: string
+  asleep_seconds: number
+  awake_seconds: number
+  unrecorded_seconds: number
+  awakenings: number
+  other_sleep_seconds: number
+  /** False for a night still going on or under three hours: not in `typical`. */
+  counted: boolean
+}
+
+export interface SleepNights {
+  timezone: string
+  timezone_is_athletes: boolean
+  start_date: string
+  end_date: string
+  typical: {
+    status: 'ok' | 'not_enough_nights'
+    nights: number
+    min_nights: number
+    /** Clock times, "23:12". */
+    fell_asleep: string | null
+    fell_asleep_spread_minutes: number | null
+    woke_up: string | null
+    woke_up_spread_minutes: number | null
+  }
+  /** Newest first. */
+  nights: SleepNight[]
+}
+
 /** GET /api/health/metrics/usual: the last 7 complete days of a metric next to
  *  the 28 before them. Null where too few days have a reading. */
 export interface MetricUsual {

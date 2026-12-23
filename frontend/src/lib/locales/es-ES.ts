@@ -597,6 +597,19 @@ export const esES: Catalog = {
       'Las métricas diarias (sueño, FC en reposo, VFC, peso, pasos) se sincronizan desde HealthKit a través de la app de iOS. Amplía el periodo o comprueba que la app tiene la sesión iniciada.',
     'week of {date}': 'semana del {date}',
 
+    // components/SleepTimesChart.tsx
+    'Sleep times': 'Horario de sueño',
+    'Sleep times · weekly average': 'Horario de sueño · media semanal',
+    'Fell asleep': 'Hora de dormirse',
+    'Woke up': 'Hora de despertar',
+    'Awake': 'Despierto',
+    'Awakenings': 'Despertares',
+    'Not enough nights yet for your usual times.': 'Aún no hay suficientes noches para tus horas habituales.',
+    'All times are in your home time zone ({zone}), also for nights on a trip.':
+      'Todas las horas están en tu zona horaria ({zone}), también las de las noches de viaje.',
+    'All times are in this browser’s time zone ({zone}). Set your own in Settings, under Calendar.':
+      'Todas las horas están en la zona horaria de este navegador ({zone}). Elige la tuya en Ajustes, en Calendario.',
+
     // components/UsualCharts.tsx and lib/usualRange.ts
     'Not enough readings yet for your usual range': 'Aún no hay suficientes mediciones para tu rango habitual',
     'Usual {low}–{high} {unit}': 'Habitual {low}–{high} {unit}',
@@ -1169,6 +1182,12 @@ export const esES: Catalog = {
     },
     // screens/Health.tsx
     '{n} night recorded': { one: '{n} noche registrada', other: '{n} noches registradas' },
+    // components/SleepTimesChart.tsx
+    'Usually asleep at {asleep} (± {asleepSpread} min) and awake at {awake} (± {awakeSpread} min), over {n} night.':
+      {
+        one: 'Hora habitual de dormirse: {asleep} (± {asleepSpread} min). Hora habitual de despertar: {awake} (± {awakeSpread} min). En {n} noche.',
+        other: 'Hora habitual de dormirse: {asleep} (± {asleepSpread} min). Hora habitual de despertar: {awake} (± {awakeSpread} min). En {n} noches.',
+      },
     '{n} day recorded': { one: '{n} día registrado', other: '{n} días registrados' },
     '{n} day of metrics in range': { one: '{n} día con métricas', other: '{n} días con métricas' },
     // screens/Notes.tsx

@@ -607,6 +607,19 @@ class TrainingClient:
         """The last week of the daily metrics against the four weeks before."""
         return await self._request("GET", "/api/health/metrics/usual")
 
+    async def get_sleep_nights(
+        self,
+        start_date: str | None = None,
+        end_date: str | None = None,
+    ) -> list | dict:
+        """When the athlete slept, night by night, and the usual clock times."""
+        params: dict[str, Any] = {}
+        if start_date:
+            params["start_date"] = start_date
+        if end_date:
+            params["end_date"] = end_date
+        return await self._request("GET", "/api/health/sleep/nights", params=params)
+
     async def get_nutrition(
         self,
         start_date: str,

@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
+from app import local_day, sleep_timing
 from app.auth import CurrentUser
 from app.daily_writes import one_at_a_time
 from app.data_consent import RECOVERY, CurrentConsent
@@ -18,10 +19,14 @@ from app.schemas.sleep import (
     SleepSamplesBulkResponse,
     parse_timezone,
 )
-from app.sleep_merge import Sample, nights_touched
+from app.schemas.sleep_timing import SleepNightsRead
+from app.sleep_merge import Sample, night_window, nights_touched
 from app.sleep_service import rederive_sleep
 
 router = APIRouter()
+
+DEFAULT_NIGHTS = 28
+MAX_NIGHTS = 371  # a year, and the week it started in
 
 
 @router.post("/samples", response_model=SleepSamplesBulkResponse)
@@ -83,6 +88,71 @@ def list_samples(
         win_end = datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=dt_timezone.utc)
         q = q.where(SleepSample.start_at < win_end)
     return db.scalars(q.order_by(SleepSample.start_at, SleepSample.source)).all()
+
+
+@router.get("/nights", response_model=SleepNightsRead)
+def list_nights(
+    db: DbSession,
+    user: CurrentUser,
+    consent: CurrentConsent,
+    start_date: date | None = Query(default=None, description="First night, by the day it ended (default: 28 nights)."),
+    end_date: date | None = Query(default=None, description="Last night (default: today, and never later)."),
+    timezone_name: str | None = Query(
+        default=None,
+        alias="timezone",
+        description="IANA zone the clock times are in (default: the athlete's zone, or UTC when none is set).",
+    ),
+):
+    """When the athlete slept: each night's start and end, time awake and
+    awakenings, and the usual clock times over those nights.
+
+    Worked out from the raw samples on each call, with the rule for
+    overlapping sources the daily totals use; app/sleep_timing.py has the
+    rest. A night without samples is absent, which includes every night of an
+    app build that only sent daily totals.
+    """
+    consent.require(RECOVERY)
+    tz = local_day.zone(timezone_name) if timezone_name else local_day.athlete_zone(user)
+    if tz is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=f"unknown IANA timezone: {timezone_name!r}"
+        )
+    now = local_day.now()
+    today = now.astimezone(tz).date()
+    end = min(end_date or today, today)
+    try:
+        start = start_date or end - timedelta(days=DEFAULT_NIGHTS - 1)
+        # A night more on each side, so a sleep across the edge is read whole
+        # and lands on the day it ended.
+        win_start = night_window(start - timedelta(days=1), tz)[0].astimezone(dt_timezone.utc)
+        win_end = night_window(end + timedelta(days=1), tz)[1].astimezone(dt_timezone.utc)
+    except OverflowError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="start_date or end_date is too far back"
+        ) from exc
+    if start > end:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="start_date must not be after end_date or today"
+        )
+    if (end - start).days >= MAX_NIGHTS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=f"The window may span at most {MAX_NIGHTS} nights"
+        )
+
+    rows = db.execute(
+        select(SleepSample.start_at, SleepSample.end_at, SleepSample.stage, SleepSample.source).where(
+            SleepSample.user_id == user.id, SleepSample.end_at > win_start, SleepSample.start_at < win_end
+        )
+    )
+    nights = sleep_timing.nights([Sample(*r) for r in rows], start, end, tz, now)
+    return {
+        "timezone": timezone_name or user.timezone or "UTC",
+        "timezone_is_athletes": bool(user.timezone) and timezone_name in (None, "", user.timezone),
+        "start_date": start,
+        "end_date": end,
+        "typical": sleep_timing.typical(nights),
+        "nights": nights,
+    }
 
 
 @router.post("/rederive", response_model=SleepRederiveResponse)

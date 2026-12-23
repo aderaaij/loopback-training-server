@@ -41,6 +41,7 @@ READS = {
     "get_recent_runs",
     "get_setbacks",
     "get_shoes",
+    "get_sleep_nights",
     "get_training_calendar",
     "get_training_load",
     "get_training_summary",
