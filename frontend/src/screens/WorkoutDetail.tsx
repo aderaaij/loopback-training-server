@@ -25,6 +25,7 @@ import {
 import { StepResults } from '../components/StepResults'
 import { ConfirmDialog, ErrorNote, Loading, SectionLabel, StatusPill } from '../components/ui'
 import { activityMeta, missedReasonLabel, sourceMeta, statusLabel } from '../lib/activity'
+import { climbUnit, fmtClimb, watchClimb } from '../lib/elevation'
 import {
   distanceUnit,
   distanceValue,
@@ -613,6 +614,8 @@ export function WorkoutDetail() {
 
   const pace = workout.activity_type === 'running' ? paceOf(workout.duration, workout.total_distance) : null
 
+  const climbed = watchClimb(workout.data?.metadata)
+
   const stats = [
     workout.total_distance != null && {
       label: t('Distance'),
@@ -622,6 +625,12 @@ export function WorkoutDetail() {
     },
     { label: t('Duration'), value: fmtDuration(workout.duration), unit: '', color: 'var(--text)' },
     pace != null && { label: t('Avg pace'), value: fmtPace(pace, units), unit: paceUnit(units), color: 'var(--accent)' },
+    climbed != null && {
+      label: t('Elevation gain'),
+      value: fmtClimb(climbed, units),
+      unit: climbUnit(units),
+      color: 'var(--text)',
+    },
     avgHr != null && { label: t('Avg HR'), value: String(avgHr), unit: 'bpm', color: 'var(--text)' },
     workout.total_energy_burned != null && {
       label: t('Energy'),
@@ -634,8 +643,9 @@ export function WorkoutDetail() {
   return (
     <div className="screen">
       {/* The column count goes to the stylesheet as a variable, not as
-          grid-template-columns: an inline value would beat the phone layout. */}
-      <div className="det-stats" style={{ ['--det-cols' as string]: Math.min(stats.length, 5) }}>
+          grid-template-columns: an inline value would beat the phone layout.
+          Six stats stand in two rows of three. */}
+      <div className="det-stats" style={{ ['--det-cols' as string]: stats.length > 5 ? 3 : stats.length }}>
         {stats.map((s) => (
           <div className="det-stat" key={s.label}>
             <div className="label">{s.label}</div>

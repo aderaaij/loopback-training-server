@@ -370,6 +370,7 @@ export const ptPT: Catalog = {
     'Loading workout…': 'A carregar o treino…',
     'Avg pace': 'Ritmo médio',
     'Avg HR': 'FC média',
+    'Elevation gain': 'Ganho de elevação',
     'Z1 · Recovery': 'Z1 · Recuperação',
     'Z2 · Aerobic': 'Z2 · Aeróbico',
     'Z3 · Tempo': 'Z3 · Tempo',

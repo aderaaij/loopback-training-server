@@ -12,9 +12,7 @@ The dashboard keeps the default full payload for its route map and charts.
 
 import re
 
-# ≈ typical GPS verticalAccuracy; altitude moves smaller than this are jitter
-# and would inflate a summed elevation gain several-fold over 2000 points.
-_ELEVATION_HYSTERESIS_M = 2.0
+from app.elevation import altitude_points, climbs, watch_climb, with_split_climbs
 
 
 def _numbers(values: list) -> list[float]:
@@ -98,20 +96,12 @@ def _fine_stats(samples: list) -> dict:
 
 def _route_summary(points: list) -> dict:
     out: dict = {"count": len(points)}
-    altitudes = _numbers([p.get("altitude") for p in points if isinstance(p, dict)])
-    if altitudes:
-        gain = loss = 0.0
-        reference = altitudes[0]
-        for altitude in altitudes[1:]:
-            delta = altitude - reference
-            if delta >= _ELEVATION_HYSTERESIS_M:
-                gain += delta
-                reference = altitude
-            elif delta <= -_ELEVATION_HYSTERESIS_M:
-                loss -= delta
-                reference = altitude
-        out["elevationGainM"] = round(gain, 1)
-        out["elevationLossM"] = round(loss, 1)
+    located = altitude_points(points)
+    if located:
+        moves = [delta for _, delta in climbs(located)]
+        altitudes = [p["altitude"] for p in located]
+        out["elevationGainM"] = round(sum((m for m in moves if m > 0), 0.0), 1)
+        out["elevationLossM"] = round(-sum((m for m in moves if m < 0), 0.0), 1)
         out["altitudeMinM"] = round(min(altitudes), 1)
         out["altitudeMaxM"] = round(max(altitudes), 1)
     return out
@@ -173,7 +163,9 @@ def strip_samples(data: dict) -> dict:
     consumers: the sample arrays removed with a `samplesSummary` key in their
     place (camelCase, matching the HealthKit-derived keys it sits alongside),
     redundant events pruned, the watch's humidity made a percentage, and
-    floats rounded to 2 decimals.
+    floats rounded to 2 decimals. The climb in each split is worked out again
+    from the route, and the watch's own climb is added as
+    `watchElevationGainM` where there is one (app/elevation.py).
 
     The arrays are the ones in `_SAMPLE_ARRAYS`, and any other top-level list
     of `{timestamp, value}` points: a series a newer phone app sends before
@@ -186,6 +178,8 @@ def strip_samples(data: dict) -> dict:
     array of copies of the top-level events matched by start date (often
     mis-scoped past the activity's end) — dropped wholesale."""
     out = dict(data)
+    if "splits" in out:
+        out["splits"] = with_split_climbs(out["splits"], out.get("route"))
     summary: dict = {}
     for key, name, summarize in _SAMPLE_ARRAYS:
         value = out.get(key)
@@ -201,6 +195,9 @@ def strip_samples(data: dict) -> dict:
     metadata = out.get("metadata")
     if isinstance(metadata, dict):
         out["metadata"] = _readable_humidity(metadata)
+    climbed = watch_climb(metadata)
+    if climbed is not None:
+        out["watchElevationGainM"] = round(climbed, 1)
 
     activities = out.get("activities")
     if isinstance(activities, list):

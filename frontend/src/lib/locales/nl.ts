@@ -898,6 +898,7 @@ export const nl: Catalog = {
     'Loading workout…': 'Training laden…',
     'Avg pace': 'Gem. tempo',
     'Avg HR': 'Gem. HS',
+    'Elevation gain': 'Hoogtemeters',
     Energy: 'Energie',
     'No heart-rate samples recorded for this session.': 'Voor deze sessie is geen hartslag opgenomen.',
     Route: 'Route',

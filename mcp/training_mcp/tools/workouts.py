@@ -189,6 +189,15 @@ async def get_workout_detail(workout_id: str) -> dict | list:
         get_workout_heartrate for the heart rate series and
         get_workout_splits for splits.
 
+        Climbing comes as two figures that can differ a lot.
+        data.watchElevationGainM (metres) is the watch's own for the whole
+        workout, there only when the watch saved one: quote it when it is
+        there. samplesSummary.route's elevationGainM and the splits' climb
+        are worked out from the route's altitudes without the moves under
+        2 m, so on rolling ground they can be far too low. Call them
+        approximate, and do not explain the difference to the athlete as
+        something that happened on the run.
+
         The running series are what the watch measures on a run besides
         heart rate: power (watts), speed (m/s), strideLength (metres),
         verticalOscillation (centimetres) and groundContactTime
@@ -419,6 +428,13 @@ async def get_workout_splits(workout_id: str) -> dict | list:
         paused time left out), pace (s/km), startDate, endDate, and where
         recorded averageHeartRate (bpm), averageCadence (steps/min),
         averagePower (W), elevationGain and elevationLoss (m).
+
+        elevationGain and elevationLoss are estimates from the route's
+        altitudes, with moves under 2 m left out as noise. They show where a
+        real hill was, not every undulation, so 0 means no hill was found and
+        not that the kilometre was flat; missing means the altitude is not
+        known. For the climb of the whole run use the watch's own figure in
+        get_workout_detail when it has one, not the sum of these.
 
         Splits are cut from the GPS route, always by kilometre whatever units
         the athlete uses. A workout without a route (treadmill, strength) has
