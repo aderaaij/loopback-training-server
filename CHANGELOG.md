@@ -10,6 +10,40 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [0.1.61] — 2026-12-23
+
+The server keeps more of what was true at the time: the session you ran, and
+the time zone you slept in. This release changes the database, which happens by
+itself at the first start. Going back to 0.1.60 afterwards takes the backup
+from before the upgrade.
+
+### Added
+
+- **A workout keeps the planned session as it was when you ran it.** Editing or
+  deleting the session later no longer leaves the run's steps without their
+  plan. The copy is only made when it is certain which version the watch had.
+- **Nights are shown in the time zone you slept in,** for nights synced soon
+  after they were slept, from now on. Earlier nights stay in your home time
+  zone.
+- **An illness or injury that comes back can be recorded as a relapse** of the
+  earlier one, by the coach. The healthy days in between are not counted as
+  ill, the plan can be moved again, and recovery is measured against the weeks
+  before the first episode. The phone app does not show this yet.
+
+### Changed
+
+- The coach follows the long-run distances of the goal, also where they are
+  more than 30% of the week. The plan check notes the share and no longer warns
+  about it.
+- Two libraries the server uses were updated (authlib, markdown-it-py).
+
+### Fixed
+
+- An access token with an extreme expiry date broke its owner's account page.
+  Such a date is now refused.
+- The list of workouts on the watch was refused when another account on the
+  server had reported the same id.
+
 ## [0.1.60] — 2026-12-23
 
 The libraries the server and the dashboard are built on, brought up to date.
