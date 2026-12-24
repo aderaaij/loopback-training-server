@@ -425,9 +425,14 @@ Everything is metric, whatever units you chose to read in.
 
   distances               metres (total_distance, start_distance, at_distance)
   durations               seconds (workouts, sleep, sleep stages); the stage
-                          "unspecified" is sleep of which no stage was recorded
+                          "unspecified" is sleep of which no stage was recorded.
+                          Garmin gives the time in each stage and not when it
+                          was, so the order of the samples whose source is
+                          com.garmin.connect.totals means nothing
   energy                  kilocalories
-  heart rate              beats per minute; hrv_sdnn in milliseconds
+  heart rate              beats per minute; hrv_sdnn in milliseconds. From
+                          Garmin it is the night's average as Garmin gives it,
+                          another measure than the SDNN of Apple Health
   effort scores           1 to 10; effort_score is yours, estimated_effort_score
                           the watch's
   weight, lean_body_mass  kilograms

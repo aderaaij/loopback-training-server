@@ -19,6 +19,8 @@ class DailyHealthMetrics(Base):
     sleep_duration: Mapped[float | None] = mapped_column(Float, nullable=True)
     sleep_stages: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     resting_heart_rate: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # SDNN from Apple Health. From Garmin another measure, never next to the
+    # first (app/garmin_health.py).
     hrv_sdnn: Mapped[float | None] = mapped_column(Float, nullable=True)
     weight: Mapped[float | None] = mapped_column(Float, nullable=True)
     vo2_max: Mapped[float | None] = mapped_column(Float, nullable=True)

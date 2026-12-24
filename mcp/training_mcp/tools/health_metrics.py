@@ -23,7 +23,7 @@ async def get_health_metrics(
     end_date: str | None = None,
     limit: Annotated[int, Field(ge=1, le=1000)] = 120,
 ) -> list | dict:
-    """Get daily health metrics synced from HealthKit.
+    """Get daily health metrics, from Apple Health or Garmin Connect.
 
     One row per day, newest first. Which metrics a row carries varies by athlete — sleep,
     resting HR, HRV, respiratory rate, SpO2, sleeping wrist temperature, weight, body composition, VO2Max,
@@ -43,6 +43,11 @@ async def get_health_metrics(
     own recent nights. A rise of about half a degree or more that lasts
     several nights often goes with illness (also with alcohol, a warm room,
     and the menstrual cycle), so read it alongside resting HR and HRV.
+
+    `hrv_sdnn` is SDNN from an Apple Watch, but from a Garmin it is Garmin's
+    average for the whole night, another measure that keeps this name. Only
+    compare it with the athlete's own values, and when they changed watches,
+    not with those from before the change.
 
     Where energy is present: `active_energy_burned` is movement + exercise (it
     already includes workout calories); `basal_energy_burned` is resting burn,
@@ -126,10 +131,12 @@ async def get_metrics_vs_usual() -> list | dict:
     rate, blood oxygen or wrist temperature. If the athlete is worried about a
     figure, that is a question for a doctor.
 
-    HRV (`hrv_sdnn`) comes from a few short readings the watch takes when it
-    chooses to, so a single day says very little. It is only good for change
-    within this one athlete over several days: never compare it with another
-    person, with a published norm, or with HRV from another device or app.
+    HRV (`hrv_sdnn`) comes from a few short readings an Apple Watch takes when
+    it chooses to, so a single day says very little. From a Garmin it is the
+    average of the night, and one night still says little. It is only good for
+    change within this one athlete over several days: never compare it with
+    another person, with a published norm, or with HRV from another device or
+    app.
     """
     try:
         return await client.get_metrics_vs_usual()

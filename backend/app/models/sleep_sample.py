@@ -21,6 +21,10 @@ class SleepSample(Base):
     it as deleted in Apple Health. The daily rollup in
     daily_health_metrics is *derived* from these rows (app/sleep_merge.py),
     never authored by clients once samples exist.
+
+    Those from Garmin Connect (source `TOTALS_ONLY`) are made from a night's
+    totals by app/garmin_health.py, which replaces them when Garmin revises
+    the night.
     """
 
     __tablename__ = "sleep_samples"

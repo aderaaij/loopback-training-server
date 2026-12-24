@@ -17,6 +17,12 @@ Semantics:
   night: measured on one athlete's 513 nights, an hour a night on average and
   more than two on 93 of them. Under `FOLLOWED` the watch may have run out, and
   the other source fills what it missed. The samples stay stored either way.
+- Garmin Connect says how long each stage lasted and not when
+  (app/garmin_health.py), so the order of the stages in its samples
+  (`TOTALS_ONLY`) means nothing. Cutting them up against samples whose times
+  are real gives totals that neither source reported. So in one night it is
+  either the one or the other: the others when they followed the night in
+  stages, and Garmin's when they did not.
 - `in_bed` is bed occupancy, not sleep — it never competes and never counts.
 - `unspecified`-won time is sleep of which no stage is known, and keeps that
   name in sleep_stages. Up to 0.1.57 it was added to `core`, so a night from a
@@ -47,6 +53,10 @@ _FOLLOWS = ("rem", "core", "deep")
 
 # This much sleep from sources with stages, and the night was followed.
 FOLLOWED = timedelta(hours=3)
+
+# The source of samples of which only the start and end of the sleep and the
+# time in each stage are known, not when each stage was.
+TOTALS_ONLY = "com.garmin.connect.totals"
 
 # The stages that count as being asleep.
 SLEEP = ("rem", "core", "deep", "unspecified")
@@ -126,13 +136,20 @@ def merge_window(samples: list[Sample], win_start: datetime, win_end: datetime) 
 
 def outvoted(samples: list[Sample], win_start: datetime, win_end: datetime) -> set[str]:
     """The sources that do not count in this night, because another one
-    followed it in stages and they did not."""
+    followed it in stages and they did not, or did not say when."""
     inside = [s for s in samples if s.start < win_end and s.end > win_start]
-    following = {s.source for s in inside if s.stage in _FOLLOWS}
-    totals = merge_window([s for s in inside if s.source in following], win_start, win_end)
-    if sum(totals.get(k, 0.0) for k in SLEEP) < FOLLOWED.total_seconds():
-        return set()
-    return {s.source for s in inside} - following
+    timed = [s for s in inside if s.source != TOTALS_ONLY]
+    following = {s.source for s in timed if s.stage in _FOLLOWS}
+    if _long_enough([s for s in timed if s.source in following], win_start, win_end):
+        return {s.source for s in inside} - following
+    if _long_enough([s for s in inside if s.source == TOTALS_ONLY], win_start, win_end):
+        return {s.source for s in timed}
+    return set()
+
+
+def _long_enough(samples: list[Sample], win_start: datetime, win_end: datetime) -> bool:
+    totals = merge_window(samples, win_start, win_end)
+    return sum(totals.get(k, 0.0) for k in SLEEP) >= FOLLOWED.total_seconds()
 
 
 def without_outvoted(samples: list[Sample], tz: tzinfo) -> list[Sample]:
