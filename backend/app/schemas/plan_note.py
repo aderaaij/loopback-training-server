@@ -86,3 +86,8 @@ class PlanContext(BaseModel):
     # reason units are, so the coach needs no route of its own for it.
     strength_app: str | None = None
     strength_hint: str = ""
+    # "garmin" when the athlete connected the Loopback app on a Garmin watch
+    # (app/garmin_watch.py), null otherwise, and what that means for tools
+    # that were written for an Apple Watch. The hint is empty when null.
+    watch: str | None = None
+    watch_hint: str = ""

@@ -8,6 +8,7 @@ from app import local_day, plan_summary
 from app.auth import CurrentUser
 from app.data_consent import RECOVERY, CurrentConsent
 from app.database import DbSession
+from app.garmin_watch import watch_hint
 from app.local_day import athlete_zone, day_in, today_for
 from app.models.plan import Plan
 from app.models.plan_note import PlanNote
@@ -166,6 +167,7 @@ def get_context(
     setbacks = context_setbacks(db, user) if consent.allows(RECOVERY) else []
     # A key the server no longer lists reads as no app.
     strength = strength_app(user.strength_app)
+    watch, about_watch = watch_hint(db, user)
 
     return PlanContext(
         plan=_with_computed(db, user, plan),
@@ -182,6 +184,8 @@ def get_context(
         review_hint=_review_hint(db, user, today_for(user)),
         strength_app=strength.key if strength is not None else None,
         strength_hint=strength_hint(user.strength_app),
+        watch=watch,
+        watch_hint=about_watch,
     )
 
 

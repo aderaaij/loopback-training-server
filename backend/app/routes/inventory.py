@@ -6,6 +6,7 @@ from sqlalchemy import delete, select
 
 from app.auth import CurrentUser
 from app.database import DbSession
+from app.garmin_watch import device_report, only_garmin
 from app.models.inventory import WorkoutInventory
 from app.models.queue import WorkoutQueue
 from app.schemas.inventory import InventoryItem, InventoryItemRead
@@ -67,7 +68,8 @@ def sync_inventory(items: list[InventoryItem], db: DbSession, user: CurrentUser)
 
 @router.get("", response_model=list[InventoryItemRead])
 def get_inventory(db: DbSession, user: CurrentUser):
-    """Return the current on-device workout inventory."""
+    """Return the current on-device workout inventory. For an athlete with a
+    Garmin watch and no phone to report one, it is worked out from the queue."""
     q = select(WorkoutInventory).where(WorkoutInventory.user_id == user.id).order_by(
         WorkoutInventory.year,
         WorkoutInventory.month,
@@ -76,6 +78,8 @@ def get_inventory(db: DbSession, user: CurrentUser):
         WorkoutInventory.minute,
     )
     items = db.scalars(q).all()
+    if not items and only_garmin(db, user):
+        return device_report(db, user)
     # The device only knows a run as complete when it was started from the
     # watch's schedule. A session the athlete linked a workout to afterwards
     # is completed on the queue item instead, and counts just the same.

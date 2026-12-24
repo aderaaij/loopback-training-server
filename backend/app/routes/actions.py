@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from app import session_as_run, session_dates
 from app.auth import CurrentUser
 from app.database import DbSession
+from app.garmin_watch import only_garmin
 from app.local_day import athlete_zone
 from app.models.action import WorkoutAction
 from app.models.inventory import WorkoutInventory
@@ -118,11 +119,8 @@ def get_pending_actions(db: DbSession, user: CurrentUser):
 
 @router.post("", response_model=ActionCreatedRead, status_code=status.HTTP_201_CREATED)
 def create_action(payload: ActionCreate, db: DbSession, user: CurrentUser):
-    action = _new_action(db, user, payload)
-    db.add(action)
-    db.commit()
-    db.refresh(action)
-    return _created(db, user, action)
+    [created] = _store(db, user, [_new_action(db, user, payload)])
+    return created
 
 
 @router.post("/batch", response_model=list[ActionCreatedRead], status_code=status.HTTP_201_CREATED)
@@ -134,12 +132,8 @@ def create_actions_batch(payload: list[ActionCreate], db: DbSession, user: Curre
     for n, item in enumerate(payload):
         action = _new_action(db, user, item)
         action.created_at = now + timedelta(microseconds=n)
-        db.add(action)
         actions.append(action)
-    db.commit()
-    for action in actions:
-        db.refresh(action)
-    return [_created(db, user, action) for action in actions]
+    return _store(db, user, actions)
 
 
 def _ran_before(db, user, item: WorkoutQueue, action: WorkoutAction) -> bool:
@@ -162,14 +156,9 @@ def _ran_before(db, user, item: WorkoutQueue, action: WorkoutAction) -> bool:
     return last_start is not None and last_start < action.created_at and surely_ran(item.workout_data, last_start)
 
 
-@router.delete("/{action_id}", status_code=status.HTTP_200_OK)
-def acknowledge_action(action_id: uuid.UUID, db: DbSession, user: CurrentUser):
-    # See app/session_as_run.py.
-    one_at_a_time(db, user)
-    action = get_owned(db, WorkoutAction, action_id, user)
-    if action.composition is not None:
-        # As the phone was handed it, which is what it applied.
-        action.composition = _readable_edit(db, user, action.workout_id, action.composition)
+def _apply(db, user, action: WorkoutAction) -> None:
+    """Make the change an action asks for on the queue item, and drop the
+    action. The caller holds the athlete (`one_at_a_time`) and commits."""
     # The app acks an action only after applying it on the watch — mirror the
     # confirmed change onto the queue item so validation, /context, and future
     # edits don't keep reading pre-action state.
@@ -227,5 +216,57 @@ def acknowledge_action(action_id: uuid.UUID, db: DbSession, user: CurrentUser):
             item.status = "skipped"
     db.delete(action)
     session_as_run.keep(db, item)
+
+
+def settle(db, user) -> None:
+    """Make every waiting change now, in the order the phone would have, for
+    an athlete without one (app/garmin_watch.py): no phone will ever come to
+    say that it did. The caller commits."""
+    one_at_a_time(db, user)
+    db.flush()
+    waiting = select(WorkoutAction).where(WorkoutAction.user_id == user.id)
+    for action in db.scalars(waiting.order_by(WorkoutAction.created_at, WorkoutAction.id)).all():
+        if action.composition is not None:
+            action.composition = _readable_edit(db, user, action.workout_id, action.composition)
+        _apply(db, user, action)
+        # The next one may be of the same session.
+        db.flush()
+
+
+def _store(db, user, actions: list[WorkoutAction]) -> list[ActionCreatedRead]:
+    """Store new actions and say what became of them."""
+    at_once = only_garmin(db, user)
+    if at_once:
+        one_at_a_time(db, user)
+    db.add_all(actions)
+    db.flush()
+    for action in actions:
+        db.refresh(action)
+    out = [_created(db, user, action) for action in actions]
+    if at_once:
+        for answer in out:
+            item = queue_item_for_session_id(db, user.id, answer.workout_id)
+            answer.applied = item is not None
+            if item is None:
+                answer.warning = "No queued workout has this id, so nothing was changed. Check it against the queue."
+            elif answer.action == "edit" and item.status in ("completed", "skipped"):
+                answer.warning = (
+                    f"This session is already {item.status}, so the watch does not show it and this change "
+                    "does not bring it back. Queue a new session if the athlete should do it."
+                )
+        settle(db, user)
+    db.commit()
+    return out
+
+
+@router.delete("/{action_id}", status_code=status.HTTP_200_OK)
+def acknowledge_action(action_id: uuid.UUID, db: DbSession, user: CurrentUser):
+    # See app/session_as_run.py.
+    one_at_a_time(db, user)
+    action = get_owned(db, WorkoutAction, action_id, user)
+    if action.composition is not None:
+        # As the phone was handed it, which is what it applied.
+        action.composition = _readable_edit(db, user, action.workout_id, action.composition)
+    _apply(db, user, action)
     db.commit()
     return {"ok": True}

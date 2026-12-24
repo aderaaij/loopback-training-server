@@ -33,6 +33,10 @@ def the_clock(monkeypatch):
 
 @pytest.fixture()
 def watch_a(client_a):
+    """Alice's watch. She has the phone app too, so that the coach's changes
+    wait for it; without one they are made at once (test_garmin_watch.py)."""
+    domains = ["training", "recovery", "body", "activity", "nutrition"]
+    assert client_a.put("/api/me/data-consent", json={"domains": domains}).status_code == 200
     return _bearer(_mint(client_a, name="Garmin watch", scope="watch")["token"])
 
 

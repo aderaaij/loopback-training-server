@@ -27,6 +27,8 @@ class ActionRead(BaseModel):
 
 class ActionCreatedRead(ActionRead):
     """The answer to a new action: the action, and a warning when nothing is
-    known about the workout it names."""
+    known about the workout it names. `applied` when the change was made at
+    once instead of waiting for the phone (app/garmin_watch.py)."""
 
     warning: str | None = None
+    applied: bool = False

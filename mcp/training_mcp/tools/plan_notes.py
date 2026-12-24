@@ -121,6 +121,10 @@ async def get_plan_context(
             session's exercises, sets and weights are, how to find a session
             there, and where routine ids come from. Follow it. Empty when no
             app is chosen.
+          - watch: "garmin" when the athlete connected the Loopback app on a
+            Garmin watch, or null.
+          - watch_hint: what that means for the tools that speak of an Apple
+            Watch or the iPhone app. Follow it. Empty when watch is null.
     """
     try:
         context = await client.get_plan_context(

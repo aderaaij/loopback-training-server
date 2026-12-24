@@ -22,13 +22,15 @@ from app.account_lock import hold_account, hold_session
 from app.auth import CurrentUser, security
 from app.auth_events import client_ip, record_auth_event
 from app.database import DbSession, _get_db
+from app.garmin_watch import only_garmin
 from app.hashing import check_encodable, hash_for_member, login_lane, verify_for_member
 from app.models.api_token import ApiToken
 from app.models.user import User
 from app.rate_limit import account_key, client_key, limiter, site_key
+from app.routes.actions import settle
 from app.schemas.bounds import AwareInstant
 from app.security import generate_token, hash_token, verify_password
-from app.token_scope import FULL
+from app.token_scope import FULL, WATCH
 
 router = APIRouter()
 
@@ -307,6 +309,10 @@ def mint_token(request: Request, body: MintTokenRequest, user: CurrentUser, db: 
         detail={"name": body.name, **({"scope": body.scope} if body.scope != FULL else {})},
     )
     db.flush()
+    if body.scope == WATCH and only_garmin(db, user):
+        # Edits and deletes from before the watch was connected waited for a
+        # phone that is not there.
+        settle(db, user)
     response = MintTokenResponse(token=raw, token_id=token.id)
     db.commit()
     return response
