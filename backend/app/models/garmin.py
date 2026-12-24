@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, func, text
+from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Integer, String, Text, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -28,7 +28,6 @@ class GarminLink(Base):
     # What the key was last traded for; good for a day.
     access_token: Mapped[str | None] = mapped_column(Text, nullable=True)
     access_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    workouts: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
     # Workouts from this day on are still to be looked at.
     read_from: Mapped[date] = mapped_column(Date, nullable=False)
     # Null while the sync is stopped, because Garmin refused the key.

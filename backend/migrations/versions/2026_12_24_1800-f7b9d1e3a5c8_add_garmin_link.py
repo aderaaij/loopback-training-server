@@ -32,7 +32,6 @@ def upgrade() -> None:
         sa.Column("api_key", sa.Text(), nullable=False),
         sa.Column("access_token", sa.Text(), nullable=True),
         sa.Column("access_expires_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("workouts", sa.Boolean(), server_default=sa.text("true"), nullable=False),
         sa.Column("read_from", sa.Date(), nullable=False),
         sa.Column("next_sync_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("last_synced_at", sa.DateTime(timezone=True), nullable=True),

@@ -182,7 +182,6 @@ class _Work:
     token: str | None
     expires_at: datetime | None
     read_from: date
-    workouts: bool
 
 
 def _take(session_factory, user_id: uuid.UUID | None = None) -> _Work | None:
@@ -202,7 +201,7 @@ def _take(session_factory, user_id: uuid.UUID | None = None) -> _Work | None:
             return None
         link.next_sync_at = now() + _LEASE
         work = _Work(
-            link.user_id, link.api_key, link.access_token, link.access_expires_at, link.read_from, link.workouts
+            link.user_id, link.api_key, link.access_token, link.access_expires_at, link.read_from
         )
         db.commit()
         return work
@@ -224,7 +223,7 @@ def _still_linked(session_factory, work: _Work) -> bool:
         return (
             db.scalar(
                 select(GarminLink.user_id).where(
-                    GarminLink.user_id == work.user_id, GarminLink.api_key == work.key, GarminLink.workouts
+                    GarminLink.user_id == work.user_id, GarminLink.api_key == work.key
                 )
             )
             is not None
@@ -335,7 +334,7 @@ def _sync(session_factory, connect, work: _Work, stopped: Callable[[], bool]) ->
     try:
         with connect(work.key, work.token, work.expires_at) as garmin:
             try:
-                finished = read_workouts(session_factory, work, garmin, today, stopped) if work.workouts else True
+                finished = read_workouts(session_factory, work, garmin, today, stopped)
             finally:
                 if garmin.token != work.token:
                     _write_back(
