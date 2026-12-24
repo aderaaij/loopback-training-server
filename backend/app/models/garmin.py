@@ -29,14 +29,8 @@ class GarminLink(Base):
     access_token: Mapped[str | None] = mapped_column(Text, nullable=True)
     access_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     workouts: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
-    # The daily figures and sleep. Off unless asked for: with the iPhone app
-    # they come from Apple Health already.
-    health: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     # Workouts from this day on are still to be looked at.
     read_from: Mapped[date] = mapped_column(Date, nullable=False)
-    # The day up to which health data is in.
-    health_through: Mapped[date | None] = mapped_column(Date, nullable=True)
-    health_from: Mapped[date | None] = mapped_column(Date, nullable=True)
     # Null while the sync is stopped, because Garmin refused the key.
     next_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

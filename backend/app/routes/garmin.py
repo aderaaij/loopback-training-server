@@ -112,7 +112,7 @@ def connect_garmin(request: Request, body: GarminConnect, db: DbSession, user: C
     link = db.get(GarminLink, user_id, with_for_update=True)
     if link is None:
         back = _FARTHEST if body.days is None else today - timedelta(days=min(max(body.days, 0), 36500))
-        link = GarminLink(user_id=user_id, read_from=max(back, _FARTHEST), workouts=True, health=False)
+        link = GarminLink(user_id=user_id, read_from=max(back, _FARTHEST))
         db.add(link)
     link.api_key, link.access_token, link.access_expires_at = key, token, expires_at
     link.next_sync_at, link.problem, link.failures = now(), None, 0
