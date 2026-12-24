@@ -508,17 +508,20 @@ export function useTrainingLoad(weeks = 12) {
   })
 }
 
+/** For when workouts came or went: the list, its totals, and what a workout
+ *  counts for elsewhere (a session on the calendar, a plan's progress, a week
+ *  of training). */
+export function refreshWorkouts(qc: QueryClient) {
+  for (const key of ['workouts', 'workouts-infinite', 'workout-summary', 'calendar', 'plans', 'plan', 'nutrition-summary']) {
+    qc.invalidateQueries({ queryKey: [key] })
+  }
+}
+
 export function useDeleteWorkout() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => api.delete(`/api/workouts/${id}`),
-    onSuccess: () => {
-      // The list, its totals, and what a workout counts for elsewhere: a
-      // session on the calendar, a plan's progress, a week of training.
-      for (const key of ['workouts', 'workouts-infinite', 'workout-summary', 'calendar', 'plans', 'plan', 'nutrition-summary']) {
-        qc.invalidateQueries({ queryKey: [key] })
-      }
-    },
+    onSuccess: () => refreshWorkouts(qc),
   })
 }
 

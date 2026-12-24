@@ -1,11 +1,12 @@
-import { Brain, PersonSimpleRun } from '@phosphor-icons/react'
+import { Brain, PersonSimpleRun, UploadSimple } from '@phosphor-icons/react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BestEffortsCard } from '../components/BestEfforts'
+import { ImportWorkoutsModal } from '../components/ImportWorkoutsModal'
 import { usePageHeader } from '../components/PageHeader'
 import { EmptyState, ErrorNote, Loading } from '../components/ui'
 import { ACTIVITY_FILTERS, activityMeta, effortColor, sourceMeta } from '../lib/activity'
-import { fmtDay, fmtDistance, fmtDuration, fmtKcal, fmtPaceWithUnit, todayKey } from '../lib/format'
+import { fmtDayPast, fmtDistance, fmtDuration, fmtKcal, fmtPaceWithUnit, todayKey } from '../lib/format'
 import { t, tn } from '../lib/language'
 import { useInfiniteWorkouts, useWorkoutSummary } from '../lib/queries'
 import { useUnits } from '../lib/units'
@@ -53,6 +54,7 @@ export function Workouts() {
   const units = useUnits()
   const navigate = useNavigate()
   const [typeFilter, setTypeFilter] = useState<string | undefined>(undefined)
+  const [importing, setImporting] = useState(false)
 
   const query = useInfiniteWorkouts(typeFilter)
   const workouts = useMemo(() => (query.data?.pages ?? []).flat(), [query.data])
@@ -86,7 +88,12 @@ export function Workouts() {
             </button>
           )
         })}
+        <button className="btn-ghost wo-import" onClick={() => setImporting(true)}>
+          <UploadSimple size={15} />
+          {t('Import workouts')}
+        </button>
       </div>
+      {importing && <ImportWorkoutsModal onClose={() => setImporting(false)} />}
 
       {query.error && <ErrorNote error={query.error} />}
       {query.isLoading && <Loading label={t('Loading workouts…')} />}
@@ -105,7 +112,8 @@ export function Workouts() {
             )}{' '}
             <button className="card-link" style={{ fontSize: 13 }} onClick={() => navigate('/welcome')}>
               {t('Set it up →')}
-            </button>
+            </button>{' '}
+            {t('No iPhone? Import FIT or GPX files with the button above.')}
           </EmptyState>
         </div>
       )}
@@ -141,7 +149,7 @@ export function Workouts() {
                     </span>
                   )}
                 </span>
-                <span className="wo-cell">{fmtDay(w.start_date)}</span>
+                <span className="wo-cell">{fmtDayPast(w.start_date)}</span>
                 <span className="wo-cell hide-sm">{fmtDuration(w.duration)}</span>
                 <span className="wo-cell hide-sm">{w.total_distance ? fmtDistance(w.total_distance, units) : '—'}</span>
                 <span className="wo-src hide-sm">

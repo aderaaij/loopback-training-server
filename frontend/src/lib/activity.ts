@@ -39,6 +39,10 @@ export function activityLabel(type: string): string {
       return t('Running')
     case 'walking':
       return t('Walking')
+    case 'hiking':
+      return t('Hiking')
+    case 'swimming':
+      return t('Swimming')
     case 'cycling':
       return t('Cycling')
     case 'traditionalStrength':
@@ -64,7 +68,7 @@ export function activityMeta(type: string | null | undefined): ActivityMeta {
   // strength sessions on the calendar arrive as kind:"strength"
   const known = type === 'strength' ? 'traditionalStrength' : type
   if (known && ACTIVITIES[known]) return { ...ACTIVITIES[known], label: activityLabel(known) }
-  return { icon: Pulse, color: 'var(--text-3)', label: type || t('Workout') }
+  return { icon: Pulse, color: 'var(--text-3)', label: type ? activityLabel(type) : t('Workout') }
 }
 
 export const ACTIVITY_FILTERS = Object.keys(ACTIVITIES)
@@ -81,6 +85,7 @@ const SOURCES: [prefix: string, name: string, color: string][] = [
 export function sourceMeta(source: string | null | undefined): { name: string; color: string } {
   if (!source) return { name: t('Unknown'), color: 'var(--text-3)' }
   const lower = source.toLowerCase()
+  if (lower.startsWith('loopback.import.')) return { name: t('Imported file'), color: 'var(--accent)' }
   for (const [prefix, name, color] of SOURCES) {
     if (lower.startsWith(prefix.toLowerCase())) return { name, color }
   }

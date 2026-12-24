@@ -11,7 +11,7 @@ It is the server half of **Loopback – Running Coach**, an open-source app for 
 
 Built with FastAPI, PostgreSQL, SQLAlchemy, and React. The MCP (Model Context Protocol) endpoint is part of the same container and needs no setup of its own.
 
-> **This is the server half of a two-part system — you also need the [Loopback iOS app](https://github.com/aderaaij/loopback-training-app).** The app is what feeds the server: it syncs Apple HealthKit workouts and daily health metrics to it, and installs queued workouts on Apple Watch. The server runs fine on its own (API, dashboard, MCP), but without the app nothing puts data in or gets workouts onto your watch. The app installs from the **[public TestFlight beta](https://testflight.apple.com/join/fV73tucs)** (iOS 26), or builds from source.
+> **This is the server half of a two-part system — you also need the [Loopback iOS app](https://github.com/aderaaij/loopback-training-app).** The app is what feeds the server: it syncs Apple HealthKit workouts and daily health metrics to it, and installs queued workouts on Apple Watch. The server runs fine on its own (API, dashboard, MCP), but without the app only what you import from files gets in, there is no daily health data, and nothing gets workouts onto your watch. The app installs from the **[public TestFlight beta](https://testflight.apple.com/join/fV73tucs)** (iOS 26), or builds from source.
 
 > **Naming note:** this is the companion server for the Loopback running app — no relation to the [LoopBack](https://loopback.io) Node.js framework or Rogue Amoeba's Loopback audio tool. The technical name used throughout the codebase (packages, containers, DB) is `training-api`.
 
@@ -28,6 +28,7 @@ Built with FastAPI, PostgreSQL, SQLAlchemy, and React. The MCP (Model Context Pr
 - **MCP server** — Built in at `/mcp`: let AI assistants query your training data, create workouts and plans, and correlate health metrics via natural language. Claude and ChatGPT connect by signing in with OAuth (paste the address once and approve in the dashboard; for Claude that covers the web, the phone and the desktop app); other tools, and Claude Desktop on a server that is not reachable from the internet, use a token
 - **Workouts onto Apple Watch** — Queue structured workouts (intervals, warm-up and cooldown, pace alerts); the Loopback iOS app schedules them on the watch through WorkoutKit
 - **Workout actions** — Edit or delete workouts already synced to Apple Watch via pending action queue
+- **Import from FIT and GPX files** — Add workouts from another watch or app (Garmin, Strava, Wahoo, Coros and others export them) on the dashboard's Workouts screen, as many files at once as you like. They get splits, charts, best efforts and training load like any other workout, and a workout that is already there is not added again
 - **Workout storage** — CRUD API for workouts with activity type, distance, duration, heart rate, splits, and arbitrary JSONB data
 - **Analytics** — Summary endpoints with aggregation by week, month, or year
 - **Best efforts** — Your fastest 1 km, 5 km, 10 km, half marathon and marathon, all-time and over the last 90 days, worked out from the kilometre splits of the runs the server already holds. Shown on the dashboard's Workouts screen and given to the coach, so paces are set from a performance that happened. Exact to the kilometre splits; runs without a GPS route are not counted
@@ -452,6 +453,7 @@ Signing in from an assistant (OAuth 2.1 with PKCE; see [MCP Server](#signing-in-
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `POST` | `/api/workouts` | Create or upsert a workout |
+| `POST` | `/api/workouts/import` | Add the workouts in a `.fit` or `.gpx` file, sent as the body as it is (`Content-Type: application/octet-stream`, 16 MB at most; also packed as `.gz` or `.zip`). Answers per workout whether it was `added`, `already_there`, `filled_in` (it was there without a route or splits and has the file's now) or `needs_activity` (the file does not say what it is: send it again with `?activity_type=`) |
 | `GET` | `/api/workouts` | List workouts (filters: `activity_type`, `start_after`, `start_before`, `plan_workout_id`, `limit`, `offset`) |
 | `GET` | `/api/workouts/summary` | Aggregated stats by period (`week`/`month`/`year`) and activity type |
 | `GET` | `/api/workouts/best-efforts` | The fastest 1 km, 5 km, 10 km, half marathon and marathon inside the athlete's runs, all-time and over a recent window (`days`, default 90, or `start_after` and `start_before`; `activity_type`, default `running`). Each with its time, pace, the run it came from and where in that run it started. Read from the runs' kilometre splits, timed on the clock |

@@ -953,6 +953,33 @@ export const nl: Catalog = {
     Source: 'Bron',
     'Loading…': 'Laden…',
 
+    // components/ImportWorkoutsModal.tsx, and the names of what it imports
+    Added: 'Toegevoegd',
+    'Already there': 'Staat er al',
+    'Already there, route and splits added': 'Stond er al, route en tussentijden toegevoegd',
+    'What kind of workout is this?': 'Wat voor training is dit?',
+    'This file is larger than 16 MB. Unpack it and choose the files in it.':
+      'Dit bestand is groter dan 16 MB. Pak het uit en kies de bestanden die erin zitten.',
+    'The file could not be sent. Try again.': 'Het bestand kon niet worden verstuurd. Probeer het opnieuw.',
+    'Import workouts': 'Trainingen importeren',
+    'From FIT or GPX files, which Garmin, Strava, Wahoo, Coros and most other apps can export. Choose as many as you like. A workout that is here already is not added again.':
+      'Uit FIT- of GPX-bestanden, die Garmin, Strava, Wahoo, Coros en de meeste andere apps kunnen exporteren. Kies er zoveel als je wilt. Een training die er al staat, wordt niet nog eens toegevoegd.',
+    'Choose files': 'Bestanden kiezen',
+    'Waiting…': 'Wachten…',
+    'Reading…': 'Lezen…',
+    'Importing {n} of {total}': '{n} van {total} importeren',
+    Finished: 'Klaar',
+    'Some files do not say what kind of workout they are. They are:':
+      'In sommige bestanden staat niet wat voor training het is. Het is:',
+    Import: 'Importeren',
+    Stop: 'Stoppen',
+    'Choose more files': 'Meer bestanden kiezen',
+    Hiking: 'Wandeltocht',
+    Swimming: 'Zwemmen',
+    'Imported file': 'Geïmporteerd bestand',
+    'No iPhone? Import FIT or GPX files with the button above.':
+      'Geen iPhone? Importeer FIT- of GPX-bestanden met de knop hierboven.',
+
     // components/ChunkBoundary.tsx
     'This part of the dashboard could not be loaded': 'Dit deel van het dashboard kon niet worden geladen',
     'The server may be out of reach for a moment.': 'Misschien is de server even niet bereikbaar.',

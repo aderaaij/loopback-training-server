@@ -345,6 +345,33 @@ export const ptPT: Catalog = {
     'Has an analysis from your coach': 'Tem uma análise do treinador',
     'Loading…': 'A carregar…',
 
+    // components/ImportWorkoutsModal.tsx, and the names of what it imports
+    Added: 'Adicionado',
+    'Already there': 'Já existia',
+    'Already there, route and splits added': 'Já existia, percurso e parciais adicionados',
+    'What kind of workout is this?': 'Que tipo de treino é este?',
+    'This file is larger than 16 MB. Unpack it and choose the files in it.':
+      'Este ficheiro tem mais de 16 MB. Descomprime-o e escolhe os ficheiros que contém.',
+    'The file could not be sent. Try again.': 'Não foi possível enviar o ficheiro. Tenta novamente.',
+    'Import workouts': 'Importar treinos',
+    'From FIT or GPX files, which Garmin, Strava, Wahoo, Coros and most other apps can export. Choose as many as you like. A workout that is here already is not added again.':
+      'A partir de ficheiros FIT ou GPX, que o Garmin, o Strava, a Wahoo, a Coros e a maioria das apps conseguem exportar. Escolhe os que quiseres. Um treino que já aqui está não é adicionado outra vez.',
+    'Choose files': 'Escolher ficheiros',
+    'Waiting…': 'A aguardar…',
+    'Reading…': 'A ler…',
+    'Importing {n} of {total}': 'A importar {n} de {total}',
+    Finished: 'Terminado',
+    'Some files do not say what kind of workout they are. They are:':
+      'Alguns ficheiros não indicam que tipo de treino são. São:',
+    Import: 'Importar',
+    Stop: 'Parar',
+    'Choose more files': 'Escolher mais ficheiros',
+    Hiking: 'Caminhada na natureza',
+    Swimming: 'Natação',
+    'Imported file': 'Ficheiro importado',
+    'No iPhone? Import FIT or GPX files with the button above.':
+      'Não tens iPhone? Importa ficheiros FIT ou GPX com o botão acima.',
+
     // components/ChunkBoundary.tsx
     'This part of the dashboard could not be loaded': 'Não foi possível carregar esta parte do painel',
     'The server may be out of reach for a moment.': 'O servidor pode estar indisponível de momento.',

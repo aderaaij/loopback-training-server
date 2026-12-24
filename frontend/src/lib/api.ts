@@ -78,15 +78,17 @@ async function request<T>(
   opts: {
     query?: Query
     body?: unknown
+    file?: Blob
     auth?: boolean
     blob?: boolean
     stream?: boolean
     signal?: AbortSignal
   } = {},
 ): Promise<T> {
-  const { query, body, auth = true, blob = false, stream = false, signal } = opts
+  const { query, body, file, auth = true, blob = false, stream = false, signal } = opts
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (file) headers['Content-Type'] = 'application/octet-stream'
   if (auth) {
     const token = authStorage.token
     if (token) headers['Authorization'] = `Bearer ${token}`
@@ -95,7 +97,7 @@ async function request<T>(
   const res = await fetch(buildUrl(path, query), {
     method,
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: file ?? (body !== undefined ? JSON.stringify(body) : undefined),
     signal,
   })
 
@@ -135,6 +137,9 @@ export const api = {
   stream: (path: string, signal: AbortSignal) => request<Response>('GET', path, { stream: true, signal }),
   post: <T>(path: string, body?: unknown, opts?: { auth?: boolean }) =>
     request<T>('POST', path, { body, auth: opts?.auth }),
+  /** A file as it is, for a route that reads it from the body. */
+  upload: <T>(path: string, file: Blob, query: Query, signal: AbortSignal) =>
+    request<T>('POST', path, { file, query, signal }),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, { body }),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, { body }),
   delete: <T = void>(path: string) => request<T>('DELETE', path),

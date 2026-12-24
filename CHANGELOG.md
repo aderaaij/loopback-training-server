@@ -10,6 +10,21 @@ tagged `X.Y.Z` and `X.Y` to GHCR (see README "Releases & upgrading").
 The running server reports its version at `/api/health` and on the admin
 System screen.
 
+## [Unreleased]
+
+### Added
+
+- **Import workouts from FIT and GPX files.** The Workouts screen has an
+  **Import workouts** button that takes files from Garmin, Strava, Wahoo, Coros
+  and other watches and apps, as many at once as you like, also zipped the way
+  Garmin Connect hands them out. An imported workout gets kilometre and mile
+  splits, charts, best efforts and training load like any other. A workout that
+  is already there is not added twice, and when the phone app later sends one
+  you imported, its version takes over and keeps your shoes, fuelling and plan
+  link and the coach's analysis. FIT support was tried with sample files from
+  several devices and not with a watch of our own, so tell us about a file that
+  does not come out right. There is no migration.
+
 ## [0.1.63] — 2026-12-23
 
 The coach runs on patched libraries. Nothing it says or can do should change,

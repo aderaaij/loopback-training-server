@@ -20,6 +20,9 @@ dependencies = [
     "tzdata>=2025.2",
     # The coach MCP, mounted in-process at /mcp (app/mcp_mount.py).
     "training-mcp",
+    # Reads .fit files (app/fit_file.py). MIT; Garmin's own package may not be
+    # passed on in an image.
+    "fitdecode>=0.11",
 ]
 
 [project.optional-dependencies]

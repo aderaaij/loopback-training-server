@@ -270,6 +270,16 @@ export interface WorkoutRead extends WorkoutListItem {
   data: Record<string, unknown>
 }
 
+/** What became of one workout in a file sent to POST /api/workouts/import. */
+export interface ImportedWorkout {
+  outcome: 'added' | 'already_there' | 'filled_in' | 'needs_activity'
+  workout_id: string | null // null only for needs_activity
+  activity_type: string | null
+  start_date: string
+  duration: number | null
+  total_distance: number | null
+}
+
 /** GET /api/workouts/{id}/steps: a structured session's steps, planned
  *  against run. Unmatched, the steps are the watch's records alone and
  *  everything about the plan is null. Meters, seconds, seconds per km. */

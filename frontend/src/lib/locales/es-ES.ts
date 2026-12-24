@@ -517,6 +517,33 @@ export const esES: Catalog = {
     Source: 'Origen',
     'Loading…': 'Cargando…',
 
+    // components/ImportWorkoutsModal.tsx, and the names of what it imports
+    Added: 'Añadido',
+    'Already there': 'Ya estaba',
+    'Already there, route and splits added': 'Ya estaba, se añadieron la ruta y los parciales',
+    'What kind of workout is this?': '¿Qué tipo de entrenamiento es?',
+    'This file is larger than 16 MB. Unpack it and choose the files in it.':
+      'Este archivo ocupa más de 16 MB. Descomprímelo y elige los archivos que contiene.',
+    'The file could not be sent. Try again.': 'No se pudo enviar el archivo. Inténtalo de nuevo.',
+    'Import workouts': 'Importar entrenamientos',
+    'From FIT or GPX files, which Garmin, Strava, Wahoo, Coros and most other apps can export. Choose as many as you like. A workout that is here already is not added again.':
+      'Desde archivos FIT o GPX, que Garmin, Strava, Wahoo, Coros y la mayoría de las apps pueden exportar. Elige todos los que quieras. Un entrenamiento que ya está aquí no se añade otra vez.',
+    'Choose files': 'Elegir archivos',
+    'Waiting…': 'En espera…',
+    'Reading…': 'Leyendo…',
+    'Importing {n} of {total}': 'Importando {n} de {total}',
+    Finished: 'Terminado',
+    'Some files do not say what kind of workout they are. They are:':
+      'Algunos archivos no indican qué tipo de entrenamiento son. Son:',
+    Import: 'Importar',
+    Stop: 'Parar',
+    'Choose more files': 'Elegir más archivos',
+    Hiking: 'Senderismo',
+    Swimming: 'Natación',
+    'Imported file': 'Archivo importado',
+    'No iPhone? Import FIT or GPX files with the button above.':
+      '¿No tienes iPhone? Importa archivos FIT o GPX con el botón de arriba.',
+
     // components/ChunkBoundary.tsx
     'This part of the dashboard could not be loaded': 'No se pudo cargar esta parte del panel',
     'The server may be out of reach for a moment.': 'Puede que el servidor no esté disponible en este momento.',

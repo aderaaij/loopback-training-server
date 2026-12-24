@@ -2,8 +2,7 @@ import uuid
 from datetime import date, datetime, time, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import and_, bindparam, case, delete, select, update
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import and_, case, delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import undefer
@@ -61,6 +60,7 @@ from app.training_load import (
     week_start,
 )
 from app.was_skipped import set_status, was_skipped
+from app.workout_import import find_twin, samples_to_store, take_over, was_imported
 from app.workout_summary import downsample_timed, round_floats, strip_samples
 
 router = APIRouter()
@@ -255,7 +255,7 @@ def _store_workout(payload: WorkoutCreate, db: DbSession, user) -> Workout:
         # every upload, changed or not. The phone sends a run twice and a
         # reinstall sends them all, so the database compares instead and
         # writes only samples that differ. `updated_at` moves with them.
-        new_data = bindparam("new_data", payload.data, type_=JSONB)
+        new_data = samples_to_store(payload.data)
         db.execute(
             update(Workout)
             .where(Workout.id == existing.id, Workout.data.is_distinct_from(new_data))
@@ -298,7 +298,13 @@ def _store_workout(payload: WorkoutCreate, db: DbSession, user) -> Workout:
         shoe_id=planned_shoe_id or _default_shoe_id(db, user, payload),
         shoe_confirmed=planned_shoe_id is not None,
     )
+    # The same outing may be here from a file already (app/workout_import.py).
+    imported = None
+    if not was_imported(payload.source):
+        imported = find_twin(db, user, payload.start_date, payload.end_date, imported_only=True)
     db.add(workout)
+    if imported is not None:
+        take_over(db, imported, workout)
     _keep_session(db, user, workout)
     db.commit()
     db.refresh(workout)
