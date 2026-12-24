@@ -28,7 +28,7 @@ from app.models.user import User
 from app.rate_limit import account_key, client_key, limiter, site_key
 from app.schemas.bounds import AwareInstant
 from app.security import generate_token, hash_token, verify_password
-from app.token_scope import COACH, FULL
+from app.token_scope import FULL
 
 router = APIRouter()
 
@@ -66,7 +66,7 @@ class TokenOut(_CamelModel):
     last_used_at: datetime | None
     last_user_agent: str | None
     expires_at: datetime | None
-    # "full" or "coach" (app/token_scope.py).
+    # "full", "coach" or "watch" (app/token_scope.py).
     scope: str
 
 
@@ -91,7 +91,8 @@ class MintTokenRequest(_CamelModel):
     # "coach" for a token that is going into an assistant: it can do what the
     # coach's tools do and nothing else (app/token_scope.py). The default is
     # what this endpoint has always made.
-    scope: Literal["full", "coach"] = FULL
+    # "watch" is for the Loopback app on a Garmin watch: its two reads only.
+    scope: Literal["full", "coach", "watch"] = FULL
 
     @field_validator("name")
     @classmethod
@@ -303,7 +304,7 @@ def mint_token(request: Request, body: MintTokenRequest, user: CurrentUser, db: 
     db.add(token)
     record_auth_event(
         db, "token_created", username=user.username, user_id=user.id, actor_user_id=user.id,
-        detail={"name": body.name, **({"scope": COACH} if body.scope == COACH else {})},
+        detail={"name": body.name, **({"scope": body.scope} if body.scope != FULL else {})},
     )
     db.flush()
     response = MintTokenResponse(token=raw, token_id=token.id)

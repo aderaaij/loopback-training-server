@@ -33,6 +33,13 @@ Targets
     for this field. If a watch shows half the cadence that was planned,
     `_ON_FOOT` is what to empty.
 
+Which file it is
+    A watch tells files apart by the type, manufacturer, product and serial
+    number together. So the serial number is made from what the file is about:
+    the session, its date, its name and its steps. The same version of a
+    session is the same file, byte for byte, and another version is another
+    file, also when the difference is only in the date.
+
 Sports
     Garmin's documentation lists the sports a watch takes a workout for:
     running and cycling, without a sub-sport, pool swimming, a few kinds of
@@ -47,12 +54,14 @@ Encoder
     test the reader, and a mistake shared by the two would test nothing.
 """
 
+import hashlib
+import json
 import math
 import struct
 import uuid
 from datetime import datetime, timezone
 
-from app.step_results import _blocks, _goal, _target
+from app.step_results import _blocks, _goal, _target, without_history
 
 MEDIA_TYPE = "application/fit"
 
@@ -123,10 +132,22 @@ def clipped(text: str, most: int) -> str:
     return " ".join(plain.split()).encode("utf-8", "ignore")[:most].decode("utf-8", "ignore").strip()
 
 
-def workout_file(composition, *, name: str, session_id: uuid.UUID, created: datetime) -> bytes:
-    """The session as the bytes of a .fit file. The same session gives the
-    same file, and an edited one the same identity, so that a watch can see it
-    as the workout it already has. Raises NotAGarminWorkout."""
+def _serial(composition: dict, name: str, session_id: uuid.UUID, when: datetime | None) -> int:
+    """A number for this version of the session, never 0, which is the
+    field's own "nothing"."""
+    said = json.dumps(
+        [str(session_id), when.astimezone(timezone.utc).isoformat() if when else None, name, without_history(composition)],
+        sort_keys=True,
+        default=str,
+    )
+    return int.from_bytes(hashlib.sha256(said.encode()).digest()[:4], "big") or 1
+
+
+def workout_file(
+    composition, *, name: str, session_id: uuid.UUID, when: datetime | None, created: datetime
+) -> bytes:
+    """The session planned for `when` as the bytes of a .fit file. Raises
+    NotAGarminWorkout."""
     composition = composition if isinstance(composition, dict) else {}
     activity = composition.get("activityType")
     if not isinstance(activity, str) or activity not in _SPORTS:
@@ -145,7 +166,7 @@ def workout_file(composition, *, name: str, session_id: uuid.UUID, created: date
                 "type": _FILE_IS_WORKOUT,
                 "manufacturer": _MANUFACTURER,
                 "product": 0,
-                "serial_number": (session_id.int & 0xFFFFFFFF) or 1,
+                "serial_number": _serial(composition, name, session_id, when),
                 "time_created": seconds if 0 <= seconds < 0xFFFFFFFF else None,
             },
         ),

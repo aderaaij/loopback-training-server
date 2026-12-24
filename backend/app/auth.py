@@ -17,7 +17,7 @@ from app.read_only import REFUSED as READ_ONLY_REFUSED
 from app.read_only import read_only_may
 from app.route_paths import route_path
 from app.security import hash_token
-from app.token_scope import FULL, coach_may
+from app.token_scope import FULL, may_call, refusal
 
 security = HTTPBearer()
 
@@ -132,16 +132,16 @@ def get_current_user(
     if user.read_only and not read_only_may(request.method):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=READ_ONLY_REFUSED)
 
-    # Anything that is not a full token is held to the coach's list, so a kind
-    # of token added later is closed everywhere until someone decides what it
-    # may do, and never open by default.
+    # Anything that is not a full token is held to the list of its kind, and a
+    # kind without a list may do nothing: one added later is closed everywhere
+    # until someone decides what it may do.
     if token.scope != FULL:
         # The matched route's path as it was registered (`/api/plans/{plan_id}`);
         # the caller has no say in it.
         route = route_path(request)
-        if not coach_may(request.method, route):
-            # A coach token asking for something no coach tool asks for is
-            # either a client of the athlete's own pointed at the wrong token
+        if not may_call(token.scope, request.method, route):
+            # A coach token asking for something no coach tool asks for (or a
+            # watch token for anything but its sessions) is either a client of the athlete's own pointed at the wrong token
             # or someone trying out a token that leaked. Worth one line in the
             # feed either way; the status is 403, since the token itself is
             # fine and a 401 would send an assistant off to sign in again.
@@ -150,12 +150,9 @@ def get_current_user(
                 username=user.username, user_id=user.id,
                 detail={"name": token.name, "method": request.method, "path": route or request.url.path[:200]},
             )
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="This token is for the coach only and cannot be used for this request.",
-            )
-    # For app/data_consent.py: a coach token is consent-scoped whatever
-    # headers the request carries.
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=refusal(token.scope))
+    # For app/data_consent.py: anything but a full token is consent-scoped
+    # whatever headers the request carries.
     request.state.token_scope = token.scope
     # For routes that treat the token asking differently from the account's
     # others (`GET /api/auth/me` on a read-only account).
@@ -174,8 +171,9 @@ def get_current_user(
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
-def token_is_live(raw_token: str) -> bool:
-    """Whether `get_current_user` would accept this token right now.
+def live_scope(raw_token: str) -> str | None:
+    """The kind of this token when `get_current_user` would accept it right
+    now, and None when it would not.
 
     For the coach endpoint's door (app/mcp_mount.py), which needs the answer
     before any route runs. It only looks: no last-used stamp and no audit
@@ -183,13 +181,20 @@ def token_is_live(raw_token: str) -> bool:
     """
     with SessionLocal() as db:
         row = db.execute(
-            select(ApiToken.expires_at, User.is_active)
+            select(ApiToken.expires_at, ApiToken.scope, User.is_active)
             .join(User, ApiToken.user_id == User.id)
             .where(ApiToken.token_hash == hash_token(raw_token))
         ).first()
     if row is None or not row.is_active:
-        return False
-    return row.expires_at is None or row.expires_at >= datetime.now(timezone.utc)
+        return None
+    if row.expires_at is not None and row.expires_at < datetime.now(timezone.utc):
+        return None
+    return row.scope
+
+
+def token_is_live(raw_token: str) -> bool:
+    """Whether `get_current_user` would accept this token right now."""
+    return live_scope(raw_token) is not None
 
 
 def get_current_admin(user: CurrentUser) -> User:

@@ -25,9 +25,10 @@ from mcp.server.auth.provider import AccessToken
 from starlette.concurrency import run_in_threadpool
 from training_mcp.main import HTTP_MIDDLEWARE, mcp
 
-from app.auth import token_is_live
+from app.auth import live_scope
 from app.oauth import MCP_PATH, bearer_challenge, public_origin
 from app.security import hash_token
+from app.token_scope import WATCH
 
 Scope = MutableMapping[str, Any]
 Receive = Callable[[], Awaitable[MutableMapping[str, Any]]]
@@ -55,6 +56,13 @@ _BAD_TOKEN = json.dumps(
     }
 ).encode()
 
+_WATCH_TOKEN = json.dumps(
+    {
+        "detail": "That token belongs to the Garmin watch app and does not open the coach. "
+        "Connect the assistant from the dashboard (Settings -> Connect)."
+    }
+).encode()
+
 
 class MCPDispatch:
     """Route /mcp to the MCP app; everything else to the API untouched."""
@@ -79,7 +87,24 @@ class MCPDispatch:
         headers = dict(scope.get("headers") or [])
         authorization = headers.get(b"authorization", b"").strip()
         token = authorization[7:].strip().decode("latin-1") if authorization.lower().startswith(b"bearer ") else ""
-        if not token or not await run_in_threadpool(token_is_live, token):
+        kind = await run_in_threadpool(live_scope, token) if token else None
+        if kind == WATCH:
+            # The API would refuse every call made with it, but a session and
+            # the list of tools are not for it either. 403, since the token is
+            # good and signing in again is not the answer.
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 403,
+                    "headers": [
+                        (b"content-type", b"application/json"),
+                        (b"content-length", str(len(_WATCH_TOKEN)).encode()),
+                    ],
+                }
+            )
+            await send({"type": "http.response.body", "body": _WATCH_TOKEN})
+            return
+        if kind is None:
             body = _BAD_TOKEN if token else _NO_TOKEN
             challenge = bearer_challenge(public_origin(scope), invalid_token=bool(token))
             await send(

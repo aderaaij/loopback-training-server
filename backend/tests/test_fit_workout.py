@@ -7,7 +7,7 @@ of the format sees, not the bytes this server meant to write.
 
 import io
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import fitdecode
 import pytest
@@ -35,8 +35,11 @@ def once(*steps):
     return {"iterations": 1, "steps": list(steps)}
 
 
-def write(composition, name="Session"):
-    return workout_file(composition, name=name, session_id=ID, created=CREATED)
+WHEN = datetime(2026, 12, 26, 7, tzinfo=timezone.utc)
+
+
+def write(composition, name="Session", session_id=ID, when=WHEN):
+    return workout_file(composition, name=name, session_id=session_id, when=when, created=CREATED)
 
 
 def read(data):
@@ -69,7 +72,7 @@ def test_the_file_as_a_reader_sees_it():
     file_id = only(data, "file_id")
     assert file_id["type"] == "workout"
     assert file_id["manufacturer"] == "development"
-    assert file_id["serial_number"] == 0x55555555
+    assert 0 < file_id["serial_number"] <= 0xFFFFFFFF
     assert file_id["time_created"] == CREATED
     assert only(data, "workout") == {"sport": "running", "num_valid_steps": 1, "wkt_name": "Easy 8 km"}
 
@@ -240,9 +243,21 @@ def test_names():
     assert clipped("run " + chr(0xD800), 60) == "run"
 
 
-def test_the_same_session_is_the_same_file():
+def test_the_same_version_is_the_same_file_and_another_one_has_another_number():
+    """A watch tells files apart by type, manufacturer, product and serial
+    number, so two versions of a session must not share the last."""
     composition = session(once(step(KM8)))
-    assert write(composition) == write(composition)
-    edited = write(session(once(step(goal("distance", 6, "kilometers")))))
-    assert edited != write(composition)
-    assert only(edited, "file_id") == only(write(composition), "file_id")
+    # The keys in another order, and what the server notes for itself, are no
+    # other version.
+    same = {**dict(reversed(list(composition.items()))), "stepsHistory": [{"steps": "x"}]}
+    assert write(composition) == write(composition) == write(same)
+
+    versions = [
+        write(composition),
+        write(session(once(step(goal("distance", 6, "kilometers"))))),
+        write(session(once(step(KM8, {"type": "heartRateZone", "zone": 2})))),
+        write(composition, name="Another name"),
+        write(composition, when=WHEN + timedelta(days=1)),
+        write(composition, session_id=uuid.uuid4()),
+    ]
+    assert len({only(v, "file_id")["serial_number"] for v in versions}) == len(versions)

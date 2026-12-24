@@ -1,7 +1,9 @@
-"""The two kinds of API token, and what the narrower one may call.
+"""The kinds of API token, and what the narrower ones may call.
 
 A `full` token is the athlete: the dashboard's session, the phone, a script
-of their own. A `coach` token is what an assistant holds, whether it signed
+of their own.
+
+A `coach` token is what an assistant holds, whether it signed
 in (app/oauth.py) or was pasted from the dashboard's Connect dialog. It lives
 on someone else's servers or in a config file, so it is held to what the
 coach does:
@@ -25,11 +27,21 @@ that calls something unlisted would work with a full token and answer 403
 for everyone who signed in, and an entry nothing uses is access for no
 reason. An entry is the request method and the route's path as it is
 registered, parameter names included.
+
+A `watch` token is what the Loopback app on a Garmin watch holds. It is typed
+into that app's settings in Garmin Connect, so it is kept outside this server
+and the athlete's own devices, and it is held to the two reads the watch app makes
+(`WATCH_ROUTES`): the coming sessions and the workout file of one. It opens
+nothing of the coach's, and a coach token opens nothing of the watch's. The
+coach's endpoint at /mcp turns it away as well (app/mcp_mount.py).
+
+A kind that is not in `_MAY` may call nothing.
 """
 
 FULL = "full"
 COACH = "coach"
-SCOPES: tuple[str, ...] = (FULL, COACH)
+WATCH = "watch"
+SCOPES: tuple[str, ...] = (FULL, COACH, WATCH)
 
 COACH_ROUTES: frozenset[tuple[str, str]] = frozenset(
     {
@@ -123,11 +135,31 @@ COACH_ROUTES: frozenset[tuple[str, str]] = frozenset(
 )
 
 
-def coach_may(method: str, route_path: str | None) -> bool:
-    """Whether a coach token may make this request.
+WATCH_ROUTES: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("GET", "/api/watch/workouts"),
+        ("GET", "/api/watch/workouts/{session_id}/fit"),
+    }
+)
+
+_MAY: dict[str, frozenset[tuple[str, str]]] = {COACH: COACH_ROUTES, WATCH: WATCH_ROUTES}
+
+_REFUSED = {
+    COACH: "This token is for the coach only and cannot be used for this request.",
+    WATCH: "This token is for the Garmin watch app only and cannot be used for this request.",
+}
+
+
+def refusal(scope: str) -> str:
+    """What a token is told about a request that is not for its kind."""
+    return _REFUSED.get(scope, "This token cannot be used for this request.")
+
+
+def may_call(scope: str, method: str, route_path: str | None) -> bool:
+    """Whether a token of this kind may make this request.
 
     `route_path` is the matched route's own path (`/api/plans/{plan_id}`), not
     the address that was asked for, so there is nothing in it a caller can
     shape. No matched route means no.
     """
-    return (method.upper(), route_path) in COACH_ROUTES
+    return scope == FULL or (method.upper(), route_path) in _MAY.get(scope, frozenset())

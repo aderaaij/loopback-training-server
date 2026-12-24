@@ -23,7 +23,7 @@ from app.mcp_mount import MCPDispatch, mcp_app
 from app.plan_start import start_plans_hourly
 from app.rate_limit import client_key, limiter
 from app.request_errors import request_invalid, unencodable, unstorable
-from app.routes import actions, admin, auth, coach, config, export, feedback, fuel, garmin, health, health_metrics, inventory, me, nutrition, oauth, plan_notes, plans, queue, schedule, setbacks, shoes, sleep, steps, workout_import, workouts
+from app.routes import actions, admin, auth, coach, config, export, feedback, fuel, garmin, health, health_metrics, inventory, me, nutrition, oauth, plan_notes, plans, queue, schedule, setbacks, shoes, sleep, steps, watch, workout_import, workouts
 from app.version import __version__
 
 
@@ -197,6 +197,7 @@ api_router.include_router(setbacks.router, prefix="/setbacks", tags=["setbacks"]
 api_router.include_router(fuel.router, prefix="/fuel", tags=["fuel"])
 api_router.include_router(fuel.workout_router, prefix="/workouts", tags=["fuel"])
 api_router.include_router(fuel.session_router, prefix="/workouts/queue", tags=["fuel"])
+api_router.include_router(watch.router, prefix="/watch", tags=["watch"])
 api_router.include_router(admin.router, prefix="/admin", tags=["admin"])
 api_router.include_router(oauth.api, prefix="/oauth", tags=["oauth"])
 app.include_router(api_router)
