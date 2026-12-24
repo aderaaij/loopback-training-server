@@ -17,7 +17,7 @@ from app.read_only import REFUSED as READ_ONLY_REFUSED
 from app.read_only import read_only_may
 from app.route_paths import route_path
 from app.security import hash_token
-from app.token_scope import FULL, may_call, refusal
+from app.token_scope import COACH, FULL, may_call, refusal
 
 security = HTTPBearer()
 
@@ -148,7 +148,11 @@ def get_current_user(
             _record_rejection(
                 db, request, reason="scope", key=f"scope:{token.id}",
                 username=user.username, user_id=user.id,
-                detail={"name": token.name, "method": request.method, "path": route or request.url.path[:200]},
+                detail={
+                    "name": token.name, "method": request.method, "path": route or request.url.path[:200],
+                    # Left out for a coach token, the usual kind.
+                    **({"scope": token.scope} if token.scope != COACH else {}),
+                },
             )
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=refusal(token.scope))
     # For app/data_consent.py: anything but a full token is consent-scoped

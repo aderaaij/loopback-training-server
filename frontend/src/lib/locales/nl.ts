@@ -1206,6 +1206,26 @@ export const nl: Catalog = {
     'Workouts in a week': 'Trainingen in een week',
     'Reached in week {week} · best {best}': 'Gehaald in week {week} · beste {best}',
     'Best {best}, in week {week}': 'Beste {best}, in week {week}',
+
+    // the Garmin watch: components/ConnectGarminWatchModal.tsx, lib/garminWatch.ts
+    'A Garmin watch only connects to an address that starts with https://. Enter one, or set up HTTPS for this server first.': "Een Garmin-horloge verbindt alleen met een adres dat met https:// begint. Vul zo'n adres in, of stel eerst HTTPS in voor deze server.",
+    'This address only works on your own network or VPN, so the phone has to be on it. Whether Garmin Connect then reaches the server has not been tested; a public address is the safer choice.': 'Dit adres werkt alleen in je eigen netwerk of VPN, dus de telefoon moet daarop zitten. Of Garmin Connect de server dan bereikt, is niet getest; een openbaar adres is de veiligere keuze.',
+    'The watch reaches the server through Garmin Connect on your phone, so the phone has to be able to open this address.': 'Het horloge bereikt de server via Garmin Connect op je telefoon, dus de telefoon moet dit adres kunnen openen.',
+    'Connect a Garmin watch': 'Een Garmin-horloge verbinden',
+    'The Loopback app on the watch shows your planned sessions from yesterday to a week ahead, and you open one there to train with it. It is a beta: it has not been tried on every watch.': 'De Loopback-app op het horloge toont je geplande sessies van gisteren tot een week vooruit, en je opent er daar een om mee te trainen. Het is een bèta: hij is niet op elk horloge geprobeerd.',
+    'Install the Loopback app on your watch.': 'Installeer de Loopback-app op je horloge.',
+    'Open the settings of that app in Garmin Connect on your phone.': 'Open de instellingen van die app in Garmin Connect op je telefoon.',
+    'Copy the server address and the watch token into them, and save.': 'Kopieer het serveradres en de horlogetoken daarheen en sla op.',
+    'Server address': 'Serveradres',
+    'Watch token': 'Horlogetoken',
+    'It is shown <b>only this once</b>. Revoke it under Devices & tokens to disconnect the watch.': 'Je ziet hem <b>alleen deze ene keer</b>. Trek hem in onder Apparaten en tokens om het horloge los te koppelen.',
+    'This creates a token for the watch. It can read your planned sessions and nothing else. You type it into Garmin Connect, so Garmin stores it with the settings of the app.': 'Dit maakt een token voor het horloge. Die kan je geplande sessies lezen en verder niets. Je vult hem in Garmin Connect in, dus Garmin bewaart hem bij de instellingen van de app.',
+    Beta: 'Bèta',
+    'optional · your planned sessions in the Loopback app on the watch': 'optioneel · je geplande sessies in de Loopback-app op het horloge',
+    'Garmin watch': 'Garmin-horloge',
+    'Can read your planned sessions and nothing else.': 'Kan je geplande sessies lezen en verder niets.',
+    'Watch only': 'Alleen horloge',
+    "{who}'s watch token “{name}” was refused outside the watch app ({what})": 'Horlogetoken “{name}” van {who} is buiten de horloge-app geweigerd ({what})',
   },
   contexts: {
     // A reason, on the queue's feedback and on a workout's page: "Anders".

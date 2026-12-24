@@ -6,7 +6,6 @@ watch is shown the sessions with those applied, as the phone would have.
 """
 
 import io
-import json
 import re
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -348,5 +347,7 @@ def test_the_trail_says_it_was_a_watch_token(client_a, client_admin, watch_a):
     assert watch_a.get("/api/workouts").status_code == 403
     assert {"name": "Garmin watch", "scope": "watch"} in [e["detail"] for e in _events(client_admin, "token_created")]
     [event_] = _events(client_admin, "token_rejected")
-    assert json.dumps(event_["detail"]).count("Garmin watch") == 1
+    assert event_["detail"] == {
+        "reason": "scope", "name": "Garmin watch", "method": "GET", "path": "/api/workouts", "scope": "watch",
+    }
     assert {t["name"]: t["scope"] for t in client_a.get("/api/auth/me").json()["tokens"]}["Garmin watch"] == "watch"

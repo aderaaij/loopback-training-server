@@ -41,12 +41,13 @@ export interface ApiTokenInfo {
   /**
    * 'coach' is a token for an AI assistant: the server lets it do what the
    * coach's tools do and nothing else. 'full' is the athlete (this dashboard,
-   * the phone, a script of their own).
+   * the phone, a script of their own). 'watch' is the app on a Garmin watch,
+   * which can read the coming sessions only.
    */
   scope: TokenScope
 }
 
-export type TokenScope = 'full' | 'coach'
+export type TokenScope = 'full' | 'coach' | 'watch'
 
 export interface MeResponse {
   user: AuthUser

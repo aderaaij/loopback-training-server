@@ -1196,6 +1196,26 @@ export const esES: Catalog = {
     'Workouts in a week': 'Entrenamientos en una semana',
     'Reached in week {week} · best {best}': 'Logrado en la semana {week} · máximo {best}',
     'Best {best}, in week {week}': 'Máximo {best}, en la semana {week}',
+
+    // the Garmin watch: components/ConnectGarminWatchModal.tsx, lib/garminWatch.ts
+    'A Garmin watch only connects to an address that starts with https://. Enter one, or set up HTTPS for this server first.': 'Un reloj Garmin solo se conecta a una dirección que empieza por https://. Escribe una, o configura antes HTTPS en este servidor.',
+    'This address only works on your own network or VPN, so the phone has to be on it. Whether Garmin Connect then reaches the server has not been tested; a public address is the safer choice.': 'Esta dirección solo funciona en tu propia red o VPN, así que el teléfono tiene que estar en ella. No se ha probado si Garmin Connect llega entonces al servidor; una dirección pública es la opción más segura.',
+    'The watch reaches the server through Garmin Connect on your phone, so the phone has to be able to open this address.': 'El reloj llega al servidor a través de Garmin Connect en tu teléfono, así que el teléfono tiene que poder abrir esta dirección.',
+    'Connect a Garmin watch': 'Conectar un reloj Garmin',
+    'The Loopback app on the watch shows your planned sessions from yesterday to a week ahead, and you open one there to train with it. It is a beta: it has not been tried on every watch.': 'La app Loopback del reloj muestra tus sesiones planificadas desde ayer hasta dentro de una semana, y abres una allí para entrenar con ella. Es una beta: no se ha probado en todos los relojes.',
+    'Install the Loopback app on your watch.': 'Instala la app Loopback en tu reloj.',
+    'Open the settings of that app in Garmin Connect on your phone.': 'Abre los ajustes de esa app en Garmin Connect en tu teléfono.',
+    'Copy the server address and the watch token into them, and save.': 'Copia en ellos la dirección del servidor y el token del reloj, y guarda.',
+    'Server address': 'Dirección del servidor',
+    'Watch token': 'Token del reloj',
+    'It is shown <b>only this once</b>. Revoke it under Devices & tokens to disconnect the watch.': 'Se muestra <b>solo esta vez</b>. Revócalo en Dispositivos y tokens para desconectar el reloj.',
+    'This creates a token for the watch. It can read your planned sessions and nothing else. You type it into Garmin Connect, so Garmin stores it with the settings of the app.': 'Esto crea un token para el reloj. Puede leer tus sesiones planificadas y nada más. Lo escribes en Garmin Connect, así que Garmin lo guarda con los ajustes de la app.',
+    Beta: 'Beta',
+    'optional · your planned sessions in the Loopback app on the watch': 'opcional · tus sesiones planificadas en la app Loopback del reloj',
+    'Garmin watch': 'Reloj Garmin',
+    'Can read your planned sessions and nothing else.': 'Puede leer tus sesiones planificadas y nada más.',
+    'Watch only': 'Solo reloj',
+    "{who}'s watch token “{name}” was refused outside the watch app ({what})": 'Se rechazó fuera de la app del reloj el token de reloj «{name}» de {who} ({what})',
   },
   contexts: {
     // Counted sessions are feminine: "sesiones omitidas".

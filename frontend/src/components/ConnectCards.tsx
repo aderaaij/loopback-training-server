@@ -1,10 +1,11 @@
-import { Brain, DeviceMobile } from '@phosphor-icons/react'
+import { Brain, DeviceMobile, Watch } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { t } from '../lib/language'
 import { onApplePhone } from '../lib/phonePairing'
 import { useCreatePairingCode } from '../lib/queries'
 import type { AuthUser } from '../lib/types'
 import { ConnectCoachModal } from './ConnectCoachModal'
+import { ConnectGarminWatchModal } from './ConnectGarminWatchModal'
 import { ConnectPhoneModal } from './ConnectPhoneModal'
 
 // The two things an athlete connects to their account, one card each with
@@ -56,6 +57,33 @@ export function PhoneAppCard({ user }: { user: AuthUser }) {
           }}
         />
       )}
+    </>
+  )
+}
+
+/** Only under Settings: most athletes have no Garmin watch, and it is a beta. */
+export function GarminWatchCard() {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <>
+      <div className="profile-card">
+        <span className="icon-tile" style={{ width: 36, height: 36, color: 'var(--accent)' }}>
+          <Watch size={19} />
+        </span>
+        <div style={{ flex: 1, minWidth: 160 }}>
+          <div className="display" style={{ fontSize: 16, fontWeight: 600 }}>
+            {t('Connect a Garmin watch')} <span className="t-coach">{t('Beta')}</span>
+          </div>
+          <div className="mono-meta" style={{ marginTop: 3 }}>
+            {t('optional · your planned sessions in the Loopback app on the watch')}
+          </div>
+        </div>
+        <button className="btn-accent" style={{ padding: '9px 16px', fontSize: 13 }} onClick={() => setOpen(true)}>
+          {t('Connect')}
+        </button>
+      </div>
+      {open && <ConnectGarminWatchModal onClose={() => setOpen(false)} />}
     </>
   )
 }

@@ -196,6 +196,7 @@ function UserTokensPanel({ user }: { user: AdminUserRow }) {
               <div className="t-name" style={{ fontSize: 13 }}>
                 {token.name || t('Unnamed token')}
                 {token.scope === 'coach' && <span className="t-coach">{t('Coach only')}</span>}
+                {token.scope === 'watch' && <span className="t-coach">{t('Watch only')}</span>}
               </div>
               <div className="t-meta" title={token.lastUserAgent ?? undefined}>
                 {[

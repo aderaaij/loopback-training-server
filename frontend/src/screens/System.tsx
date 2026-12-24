@@ -182,6 +182,14 @@ function eventView(e: AuthEventRow): { icon: Icon; text: string; tone: 'ok' | 'w
         // A coach token used for something no coach tool does: the athlete's
         // own client pointed at the wrong token, or a leaked one being tried.
         const what = [str(e.detail?.method), str(e.detail?.path)].filter(Boolean).join(' ')
+        if (str(e.detail?.scope) === 'watch') {
+          const text = t("{who}'s watch token “{name}” was refused outside the watch app ({what})", {
+            who,
+            name: tokenName ?? '',
+            what,
+          })
+          return { icon: ShieldWarning, text, tone: 'warn' }
+        }
         const text = tokenName
           ? what
             ? t("{who}'s coach token “{name}” was refused outside the coach ({what})", { who, name: tokenName, what })

@@ -1,8 +1,8 @@
-import { Brain, Desktop, DeviceMobile, Key, Plus, SignOut } from '@phosphor-icons/react'
+import { Brain, Desktop, DeviceMobile, Key, Plus, SignOut, Watch } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { AppearanceCard } from '../components/AppearanceCard'
-import { CoachCard, PhoneAppCard } from '../components/ConnectCards'
+import { CoachCard, GarminWatchCard, PhoneAppCard } from '../components/ConnectCards'
 import { CopyButton } from '../components/CopyButton'
 import { DataExportCard } from '../components/DataExportCard'
 import { GarminCard } from '../components/GarminCard'
@@ -99,6 +99,7 @@ function TimezoneCard() {
 function tokenIcon(name: string): Icon {
   const n = name.toLowerCase()
   if (n.includes('iphone') || n.includes('phone') || n.includes('ios')) return DeviceMobile
+  if (n.includes('garmin') || n.includes('watch')) return Watch
   if (n.includes('mcp') || n.includes('coach')) return Brain
   if (n.includes('web') || n.includes('dashboard') || n.includes('browser')) return Desktop
   return Key
@@ -454,6 +455,16 @@ export function Settings() {
         </>
       )}
 
+      {/* Refused for a read-only account: it cannot make a token. */}
+      {isAthlete && me && !me.readOnly && (
+        <>
+          <div style={{ marginBottom: 12 }}>
+            <SectionLabel>{t('Garmin watch')}</SectionLabel>
+          </div>
+          <GarminWatchCard />
+        </>
+      )}
+
       {canConnectCoach && (
         <>
           <div style={{ marginBottom: 12 }}>
@@ -512,6 +523,11 @@ export function Settings() {
                         title={t('Works for the coach only: it cannot manage your account, your tokens or what you share.')}
                       >
                         {t('Coach only')}
+                      </span>
+                    )}
+                    {token.scope === 'watch' && (
+                      <span className="t-coach" title={t('Can read your planned sessions and nothing else.')}>
+                        {t('Watch only')}
                       </span>
                     )}
                   </div>
