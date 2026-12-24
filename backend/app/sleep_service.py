@@ -39,6 +39,42 @@ def _load_samples(db: Session, user_id: uuid.UUID, first: date, last: date, tz: 
     return [Sample(start=r.start_at, end=r.end_at, stage=r.stage, source=r.source) for r in rows]
 
 
+def store_samples(
+    db: Session, user_id: uuid.UUID, samples: list[Sample], deleted: list[Sample], tz: tzinfo
+) -> tuple[int, int, list[date]]:
+    """Store samples, remove deleted ones, and work out the nights either of
+    them touches, with noon in `tz`. A sample that is in both lists stays.
+    Returns how many were new, how many went, and the dates written.
+
+    Both ways in use this: the phone's upload and the Garmin sync. The caller
+    holds `one_at_a_time` and commits."""
+    rows = [
+        {
+            "user_id": user_id,
+            "start_at": s.start,
+            "end_at": s.end,
+            "stage": s.stage,
+            "source": s.source,
+            "time_zone": s.zone,
+        }
+        for s in samples
+    ]
+    # Chunked so a large backfill stays under Postgres's 65535-parameter cap.
+    stored = 0
+    for i in range(0, len(rows), 5000):
+        stored += len(
+            db.execute(
+                insert(SleepSample)
+                .values(rows[i : i + 5000])
+                .on_conflict_do_nothing(constraint="uq_sleep_samples_identity")
+                .returning(SleepSample.id)
+            ).all()
+        )
+    removed = remove_samples(db, user_id, list(set(deleted) - set(samples)))
+    days_updated = rederive_sleep(db, user_id, nights_touched(samples + deleted, tz), tz, removed)
+    return stored, len(removed), days_updated
+
+
 def remove_samples(db: Session, user_id: uuid.UUID, samples: list[Sample]) -> list[Sample]:
     """Delete the stored samples that are exactly these: same start, end, stage
     and source. Returns the ones that were there. Does not commit."""

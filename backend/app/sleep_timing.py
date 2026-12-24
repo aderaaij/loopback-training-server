@@ -82,7 +82,7 @@ class Sleep:
         return max((self.end - self.start).total_seconds() - self.asleep - self.awake, 0.0)
 
 
-def _recordings(samples: Iterable[Sample]) -> list[list[Sample]]:
+def recordings(samples: Iterable[Sample]) -> list[list[Sample]]:
     """The samples in groups with more than `MAX_HOLE` of nothing between them."""
     groups: list[list[Sample]] = []
     reach: datetime | None = None
@@ -123,7 +123,7 @@ def _sleep_of(recording: list[Sample]) -> Sleep | None:
 
 def sleeps_in(samples: Iterable[Sample]) -> list[Sleep]:
     """Every sleep in the samples, in order."""
-    return [s for r in _recordings(samples) if (s := _sleep_of(r)) is not None]
+    return [s for r in recordings(samples) if (s := _sleep_of(r)) is not None]
 
 
 def usual_clock_time(minutes: list[float]) -> tuple[float, float]:

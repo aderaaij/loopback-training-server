@@ -2,7 +2,6 @@ from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert
 
 from app import local_day, sleep_timing
 from app.auth import CurrentUser
@@ -14,15 +13,14 @@ from app.models.sleep_sample import SleepSample
 from app.schemas.sleep import (
     SleepRederiveRequest,
     SleepRederiveResponse,
-    SleepSampleIn,
     SleepSampleRead,
     SleepSamplesBulkCreate,
     SleepSamplesBulkResponse,
     parse_timezone,
 )
 from app.schemas.sleep_timing import SleepNightsRead
-from app.sleep_merge import Sample, night_window, nights_touched
-from app.sleep_service import rederive_sleep, remove_samples
+from app.sleep_merge import Sample, night_window
+from app.sleep_service import rederive_sleep, store_samples
 
 router = APIRouter()
 
@@ -47,39 +45,16 @@ def upload_samples(payload: SleepSamplesBulkCreate, db: DbSession, user: Current
     one_at_a_time(db, user.id)
 
     since = _slept_here_since(db, user, payload.timezone, tz)
-    rows = [
-        {
-            "user_id": user.id,
-            "start_at": s.start,
-            "end_at": s.end,
-            "stage": s.stage,
-            "source": s.source,
-            "time_zone": payload.timezone if s.end >= since else None,
-        }
+    sent = [
+        Sample(s.start, s.end, s.stage, s.source, zone=payload.timezone if s.end >= since else None)
         for s in payload.samples
     ]
-    # Chunked so a large backfill stays under Postgres's 65535-parameter cap.
-    stored = 0
-    for i in range(0, len(rows), 5000):
-        stored += len(
-            db.execute(
-                insert(SleepSample)
-                .values(rows[i : i + 5000])
-                .on_conflict_do_nothing(constraint="uq_sleep_samples_identity")
-                .returning(SleepSample.id)
-            ).all()
-        )
-
-    sent = _as_samples(payload.samples)
-    deleted = _as_samples(payload.deleted or [])
-    removed = remove_samples(db, user.id, list(set(deleted) - set(sent)))
-
-    days = nights_touched(sent + deleted, tz)
-    days_updated = rederive_sleep(db, user.id, days, tz, removed)
+    deleted = [Sample(s.start, s.end, s.stage, s.source) for s in payload.deleted or []]
+    stored, removed, days_updated = store_samples(db, user.id, sent, deleted, tz)
     db.commit()
 
     return SleepSamplesBulkResponse(
-        received=len(payload.samples), stored=stored, deleted=len(removed), days_updated=days_updated
+        received=len(payload.samples), stored=stored, deleted=removed, days_updated=days_updated
     )
 
 
@@ -100,10 +75,6 @@ def _slept_here_since(db, user, name: str, tz) -> datetime:
         return now - SLEPT_HERE
     apart = abs(now.astimezone(tz).utcoffset() - now.astimezone(before).utcoffset())
     return now - (min(apart + TRAVEL, SLEPT_HERE) if apart else SLEPT_HERE)
-
-
-def _as_samples(samples: list[SleepSampleIn]) -> list[Sample]:
-    return [Sample(start=s.start, end=s.end, stage=s.stage, source=s.source) for s in samples]
 
 
 @router.get("/samples", response_model=list[SleepSampleRead])
