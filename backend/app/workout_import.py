@@ -101,6 +101,12 @@ def take_over(db: Session, imported: Workout, workout: Workout) -> None:
         workout.plan_link_manual = True
         workout.plan_deviation = imported.plan_deviation
         workout.session_as_run = imported.session_as_run
+    elif workout.plan_workout_id is None and imported.plan_workout_id is not None:
+        # The phone names no session, so the one found for the import stands.
+        # As if made by hand, or the phone's next upload would take it off.
+        workout.plan_workout_id = imported.plan_workout_id
+        workout.plan_link_manual = True
+        workout.session_as_run = imported.session_as_run
     if imported.shoe_confirmed:
         workout.shoe_id = imported.shoe_id
         workout.shoe_confirmed = True

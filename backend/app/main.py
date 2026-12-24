@@ -18,11 +18,12 @@ from app.backup import run_scheduler
 from app.body_limit import BodyLimit
 from app.compression import CompressJSON, static_file
 from app.database import SessionLocal
+from app.garmin_sync import sync_garmin_continually
 from app.mcp_mount import MCPDispatch, mcp_app
 from app.plan_start import start_plans_hourly
 from app.rate_limit import client_key, limiter
 from app.request_errors import request_invalid, unencodable, unstorable
-from app.routes import actions, admin, auth, coach, config, export, feedback, fuel, health, health_metrics, inventory, me, nutrition, oauth, plan_notes, plans, queue, schedule, setbacks, shoes, sleep, steps, workout_import, workouts
+from app.routes import actions, admin, auth, coach, config, export, feedback, fuel, garmin, health, health_metrics, inventory, me, nutrition, oauth, plan_notes, plans, queue, schedule, setbacks, shoes, sleep, steps, workout_import, workouts
 from app.version import __version__
 
 
@@ -33,13 +34,15 @@ async def lifespan(_app: FastAPI):
     backup_task = asyncio.create_task(run_scheduler())
     # Starts each block on its start date (see app/plan_start.py).
     plan_start_task = asyncio.create_task(start_plans_hourly())
+    # Fetches from Garmin Connect for whoever connected it (app/garmin_sync.py).
+    garmin_task = asyncio.create_task(sync_garmin_continually())
     async with AsyncExitStack() as stack:
         if mcp_app is not None:
             # The MCP's session manager only runs inside its own lifespan;
             # without this every /mcp request fails.
             await stack.enter_async_context(mcp_app.lifespan(mcp_app))
         yield
-    for task in (backup_task, plan_start_task):
+    for task in (backup_task, plan_start_task, garmin_task):
         task.cancel()
         with suppress(asyncio.CancelledError):
             await task
@@ -182,6 +185,7 @@ api_router.include_router(config.router, prefix="/config", tags=["config"])
 api_router.include_router(coach.router, prefix="/coach", tags=["coach"])
 api_router.include_router(me.router, prefix="/me", tags=["me"])
 api_router.include_router(export.router, prefix="/me", tags=["me"])
+api_router.include_router(garmin.router, prefix="/me", tags=["me"])
 api_router.include_router(health_metrics.router, prefix="/health/metrics", tags=["health-metrics"])
 api_router.include_router(sleep.router, prefix="/health/sleep", tags=["sleep"])
 api_router.include_router(nutrition.router, prefix="/nutrition", tags=["nutrition"])

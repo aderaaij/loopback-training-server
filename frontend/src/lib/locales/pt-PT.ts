@@ -372,6 +372,37 @@ export const ptPT: Catalog = {
     'No iPhone? Import FIT or GPX files with the button above.':
       'Não tens iPhone? Importa ficheiros FIT ou GPX com o botão acima.',
 
+    // components/GarminCard.tsx
+    'Other watches': 'Outros relógios',
+    'The last 30 days': 'Os últimos 30 dias',
+    'The last year': 'O último ano',
+    Everything: 'Tudo',
+    'Connect Garmin Connect': 'Ligar o Garmin Connect',
+    'Open Personal API Token in Garmin Connect': 'Abre Personal API Token no Garmin Connect',
+    'Make a key there and copy it. Choose how long it works; after that you need a new one.':
+      'Cria lá uma chave e copia-a. Escolhe durante quanto tempo funciona; depois precisas de outra.',
+    'Paste it here.': 'Cola-a aqui.',
+    'Garmin key': 'Chave da Garmin',
+    'Workouts to bring in': 'Treinos a trazer',
+    'Garmin gives this key to you alone, for your own use. This server keeps it to fetch your data from Garmin, and whoever runs the server can read it.':
+      'A Garmin dá-te esta chave só a ti, para uso próprio. Este servidor guarda-a para ir buscar os teus dados à Garmin, e quem gere o servidor pode lê-la.',
+    'Checking…': 'A verificar…',
+    'Garmin no longer accepts the key. Make a new one to go on.':
+      'A Garmin já não aceita a chave. Cria uma nova para continuar.',
+    'Garmin could not be reached. Trying again later.':
+      'Não foi possível contactar a Garmin. Nova tentativa mais tarde.',
+    'Fetching workouts… {added}': 'A obter treinos… {added}',
+    'Last checked {when} · {added}': 'Última verificação: {when} · {added}',
+    Beta: 'Beta',
+    'for a Garmin watch: your workouts come in by themselves':
+      'para um relógio Garmin: os teus treinos chegam sozinhos',
+    'Enter a new key': 'Introduzir nova chave',
+    'Check now': 'Verificar agora',
+    Disconnect: 'Desligar',
+    'Disconnect Garmin Connect?': 'Desligar o Garmin Connect?',
+    'The server forgets your key and stops fetching. Workouts that are here stay. You can also delete the key in Garmin Connect.':
+      'O servidor esquece a tua chave e deixa de ir buscar dados. Os treinos que já cá estão ficam. Também podes eliminar a chave no Garmin Connect.',
+
     // components/ChunkBoundary.tsx
     'This part of the dashboard could not be loaded': 'Não foi possível carregar esta parte do painel',
     'The server may be out of reach for a moment.': 'O servidor pode estar indisponível de momento.',
@@ -1190,6 +1221,9 @@ export const ptPT: Catalog = {
     progress: { Start: 'Início', Best: 'Melhor', End: 'Fim' },
   },
   plurals: {
+    // components/GarminCard.tsx
+    '{n} workout so far': { one: '{n} treino até agora', other: '{n} treinos até agora' },
+    // screens/Settings.tsx
     '{n} active token': { one: '{n} token ativo', other: '{n} tokens ativos' },
     '{n} other session was signed out. This device stays logged in.': {
       one: 'Foi terminada {n} outra sessão. Este dispositivo mantém a sessão iniciada.',

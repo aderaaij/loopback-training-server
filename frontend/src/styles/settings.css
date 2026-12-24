@@ -29,6 +29,23 @@
   color: var(--accent);
 }
 
+.garmin-steps {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-3);
+}
+.garmin-steps a {
+  color: var(--accent);
+}
+.garmin-note {
+  margin: 14px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
 /* ═══ appearance: the themes to choose from ═══ */
 
 .theme-choices {

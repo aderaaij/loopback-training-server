@@ -57,12 +57,13 @@ always; Recovery, Body, Daily activity and Nutrition each a switch).
 ## What your data leaves the server for
 
 The server talks to its own database, and the coach inside it talks to the server's own
-API. It makes one connection to the outside: when an assistant signs in, it fetches the
-small public document in which that assistant describes itself, from the https address
+API. It makes two kinds of connection to the outside. One is off until an athlete
+switches it on: Garmin Connect, below. The other is made when an assistant signs in: the
+server fetches the small public document in which that assistant describes itself, from the https address
 the assistant gives. The request carries nothing of yours, though whoever runs that
 address sees your server's. Only public addresses are fetched, never one on your own
 network. Anyone who can reach the sign-in can name an address this way. If you block the
-server's way out, assistants can no longer sign in; the phone app, the dashboard and an
+server's way out, assistants can no longer sign in and Garmin Connect stops; the phone app, the dashboard and an
 assistant that was given a token go on working. There is no telemetry, no update check
 and no licence check.
 
@@ -71,7 +72,7 @@ server, is the exception to that last sentence: the library it is built on asks 
 the start whether there is a newer version of itself. `FASTMCP_CHECK_FOR_UPDATES=off`
 in its environment stops that.
 
-Data leaves in four ways, each of your choosing:
+Data leaves in five ways, each of your choosing:
 
 - **To your AI assistant.** Whatever the coach reads to answer you goes to the company
   that runs the assistant, under your account with them. That is the point of
@@ -84,6 +85,10 @@ Data leaves in four ways, each of your choosing:
   tiles that your browser fetches, by default from CARTO. CARTO sees your browser's
   address and which tiles it asked for, which shows roughly where the route is. Set
   `MAP_TILE_URL` to use another provider, or one you host.
+- **To Garmin, when an athlete connects Garmin Connect.** This one brings data in: the
+  server asks Garmin, at one fixed address, for the athlete's workouts. It sends
+  the athlete's Garmin key and the dates it asks about, and nothing that is stored here.
+  Garmin sees your server's address and when it asks.
 - **To whatever stands in front of the server.** With the built-in HTTPS or Tailscale
   setups, traffic is decrypted only on your machine. A proxy that ends the HTTPS
   connection for you, such as a Cloudflare Tunnel, can read what passes through it.
@@ -100,7 +105,12 @@ Data leaves in four ways, each of your choosing:
   and tells the browser to run only scripts that come from the server itself.
 - **Nothing is encrypted at rest by the server.** The database and the nightly backups
   (plain `pg_dump` files, gzipped) are as safe as the disk they are on. Keep backups
-  somewhere only you can read.
+  somewhere only you can read. That includes the one credential for another service the
+  server keeps, an athlete's Garmin key: it has to be sent, so it cannot be stored as a
+  hash. Whoever reads it can read that athlete's Garmin Connect until the key runs out or
+  is deleted there. No answer of the API, log line or data export holds it. Garmin gives
+  such a key to one person for their own use, so on a server shared with others each
+  athlete decides whether to trust whoever runs it with theirs.
 - **Behind a proxy the rate limit needs one setting.** Unless `FORWARDED_ALLOW_IPS`
   names the proxy, every client shares one sign-in limit and the audit trail shows the
   proxy's address. The built-in HTTPS and Tailscale setups set it for you.

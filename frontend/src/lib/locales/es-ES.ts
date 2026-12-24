@@ -544,6 +544,36 @@ export const esES: Catalog = {
     'No iPhone? Import FIT or GPX files with the button above.':
       '¿No tienes iPhone? Importa archivos FIT o GPX con el botón de arriba.',
 
+    // components/GarminCard.tsx
+    'Other watches': 'Otros relojes',
+    'The last 30 days': 'Los últimos 30 días',
+    'The last year': 'El último año',
+    Everything: 'Todo',
+    'Connect Garmin Connect': 'Conectar Garmin Connect',
+    'Open Personal API Token in Garmin Connect': 'Abre Personal API Token en Garmin Connect',
+    'Make a key there and copy it. Choose how long it works; after that you need a new one.':
+      'Crea ahí una clave y cópiala. Elige cuánto tiempo funciona; después necesitarás otra.',
+    'Paste it here.': 'Pégala aquí.',
+    'Garmin key': 'Clave de Garmin',
+    'Workouts to bring in': 'Entrenamientos que traer',
+    'Garmin gives this key to you alone, for your own use. This server keeps it to fetch your data from Garmin, and whoever runs the server can read it.':
+      'Garmin te da esta clave solo a ti, para tu propio uso. Este servidor la guarda para obtener tus datos de Garmin, y quien administra el servidor puede leerla.',
+    'Checking…': 'Comprobando…',
+    'Garmin no longer accepts the key. Make a new one to go on.':
+      'Garmin ya no acepta la clave. Crea otra para continuar.',
+    'Garmin could not be reached. Trying again later.': 'No se pudo contactar con Garmin. Se intentará más tarde.',
+    'Fetching workouts… {added}': 'Obteniendo entrenamientos… {added}',
+    'Last checked {when} · {added}': 'Última comprobación: {when} · {added}',
+    Beta: 'Beta',
+    'for a Garmin watch: your workouts come in by themselves':
+      'para un reloj Garmin: tus entrenamientos llegan solos',
+    'Enter a new key': 'Introducir otra clave',
+    'Check now': 'Comprobar ahora',
+    Disconnect: 'Desconectar',
+    'Disconnect Garmin Connect?': '¿Desconectar Garmin Connect?',
+    'The server forgets your key and stops fetching. Workouts that are here stay. You can also delete the key in Garmin Connect.':
+      'El servidor olvida tu clave y deja de obtener datos. Los entrenamientos que ya están aquí se quedan. También puedes eliminar la clave en Garmin Connect.',
+
     // components/ChunkBoundary.tsx
     'This part of the dashboard could not be loaded': 'No se pudo cargar esta parte del panel',
     'The server may be out of reach for a moment.': 'Puede que el servidor no esté disponible en este momento.',
@@ -1237,6 +1267,9 @@ export const esES: Catalog = {
     },
     // screens/Settings.tsx
     '{n} other session was signed out. This device stays logged in.': { one: 'Se cerró {n} otra sesión. Este dispositivo sigue con la sesión iniciada.', other: 'Se cerraron {n} otras sesiones. Este dispositivo sigue con la sesión iniciada.' },
+    // components/GarminCard.tsx
+    '{n} workout so far': { one: '{n} entrenamiento hasta ahora', other: '{n} entrenamientos hasta ahora' },
+    // screens/Settings.tsx
     '{n} active token': { one: '{n} token activo', other: '{n} tokens activos' },
     // components/NutritionCards.tsx
     'Daily macronutrient grams for the last {n} logged day': {

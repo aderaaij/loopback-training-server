@@ -22,6 +22,7 @@ dependencies = [
     "training-mcp",
     # Reads .fit files (app/fit_file.py). MIT; Garmin's own package may not be
     # passed on in an image.
+    "httpx>=0.28",
     "fitdecode>=0.11",
 ]
 

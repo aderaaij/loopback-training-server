@@ -29,6 +29,7 @@ Built with FastAPI, PostgreSQL, SQLAlchemy, and React. The MCP (Model Context Pr
 - **Workouts onto Apple Watch** — Queue structured workouts (intervals, warm-up and cooldown, pace alerts); the Loopback iOS app schedules them on the watch through WorkoutKit
 - **Workout actions** — Edit or delete workouts already synced to Apple Watch via pending action queue
 - **Import from FIT and GPX files** — Add workouts from another watch or app (Garmin, Strava, Wahoo, Coros and others export them) on the dashboard's Workouts screen, as many files at once as you like. They get splits, charts, best efforts and training load like any other workout, and a workout that is already there is not added again
+- **Garmin Connect (beta)** — With a Garmin watch, connect Garmin Connect under Settings and your workouts come in by themselves, no iPhone needed ([how](#garmin-connect))
 - **Workout storage** — CRUD API for workouts with activity type, distance, duration, heart rate, splits, and arbitrary JSONB data
 - **Analytics** — Summary endpoints with aggregation by week, month, or year
 - **Best efforts** — Your fastest 1 km, 5 km, 10 km, half marathon and marathon, all-time and over the last 90 days, worked out from the kilometre splits of the runs the server already holds. Shown on the dashboard's Workouts screen and given to the coach, so paces are set from a performance that happened. Exact to the kilometre splits; runs without a GPS route are not counted
@@ -392,6 +393,17 @@ npx tsc -b         # typecheck
 npm run build      # production build (also run inside the Docker build)
 ```
 
+### Garmin Connect
+
+Beta: it was built from Garmin's documentation and tried against a stand-in, not yet with a real account.
+
+1. In Garmin Connect on the web, open **Settings → Personal API Token** and make a key. Garmin lets you choose how long it works, up to a year.
+2. In the dashboard, open **Settings → Garmin Connect → Connect**, paste the key and choose how far back to fetch.
+
+The server then looks for new workouts every 20 minutes. A run on the day of a planned run counts for it. When the key runs out, Settings says so and asks for a new one.
+
+Garmin gives the key to you, for your own use, and asks you not to share it. The server has to keep it to use it ([what that means](SECURITY.md)). The key can only read: planned workouts do not go to a Garmin watch this way.
+
 ## API
 
 All `/api` endpoints except `/api/health`, `/api/auth/login`, `/api/auth/pairing/redeem` and the two under `/api/auth/invite/` require a `Bearer` token in the `Authorization` header. Tokens are issued per device by `POST /api/auth/login` (username + password, rate-limited 5/min/IP), by trading in the code from the dashboard's QR code, or by accepting an invitation; `/api/admin/*` additionally requires the `admin` role. A token is either *full* (everything its owner can do) or a *coach token*, which gets a 403 on every endpoint the coach's tools do not call ([what that covers](#what-an-assistant-can-do-with-its-token)).
@@ -415,6 +427,10 @@ All `/api` endpoints except `/api/health`, `/api/auth/login`, `/api/auth/pairing
 | `POST` | `/api/auth/invite/check` | Whether the code of an invitation link is still good, and who it is from: `{displayName, invitedBy, expiresAt}` (`{code}` in the body; unauthenticated, 10/min/IP; 404 for a code that is used, withdrawn, expired or unknown) |
 | `POST` | `/api/auth/invite/accept` | Make the account an invitation is for and sign in to it (`{code, username, password, displayName?}`; unauthenticated, 10/min/IP; answers like a login). The username is 1 to 32 lower-case letters, digits, dots, hyphens or underscores; the password at least 8 characters. 404 for a code that is no longer good, 409 for a taken username, 400 for a username or password that cannot be used; after a 409 or 400 the invitation is still good |
 | `GET` | `/api/coach/claude-desktop.mcpb` | The Claude Desktop extension for the coach, as a file (optional `serverUrl` fills in the server address; never contains a token) |
+| `GET` | `/api/me/garmin` | Whether Garmin Connect is connected, when it was last checked and what went wrong, if anything. The key is in no answer |
+| `PUT` | `/api/me/garmin` | Connect it (`{"apiKey": …, "days": 30}`; `days` is how far back to fetch the first time, `null` for everything), or go on with a new key |
+| `POST` | `/api/me/garmin/sync` | Look for new workouts now |
+| `DELETE` | `/api/me/garmin` | Forget the key. Workouts that came in stay |
 | `GET` | `/api/me/export` | Everything stored for you, as a zip ([what is in it](#downloading-your-own-data)). Five per ten minutes for an account; 403 for a coach token and for a read-only account |
 | `GET` | `/api/me/strength-app` | The app you log strength training in: `{strengthApp, updatedAt}`, `strengthApp` being `hevy` or null (none of the listed apps). `updatedAt` null means never chosen. The coach reads it in the plan context instead (403 for a coach token) |
 | `PUT` | `/api/me/strength-app` | Choose it (`{"strengthApp": "hevy"}`) or say you use none (`{"strengthApp": null}`); anything else is a 422 |

@@ -5,6 +5,7 @@ import { AppearanceCard } from '../components/AppearanceCard'
 import { CoachCard, PhoneAppCard } from '../components/ConnectCards'
 import { CopyButton } from '../components/CopyButton'
 import { DataExportCard } from '../components/DataExportCard'
+import { GarminCard } from '../components/GarminCard'
 import { usePageHeader } from '../components/PageHeader'
 import { DataCoverageCard } from '../components/DataCoverageCard'
 import { PreferenceToggle } from '../components/PreferenceToggle'
@@ -438,6 +439,14 @@ export function Settings() {
             <SectionLabel>{t('Phone app')}</SectionLabel>
           </div>
           <PhoneAppCard user={me} />
+          {!me.readOnly && (
+            <>
+              <div style={{ marginBottom: 12 }}>
+                <SectionLabel>{t('Other watches')}</SectionLabel>
+              </div>
+              <GarminCard />
+            </>
+          )}
           <div style={{ marginBottom: 12 }}>
             <SectionLabel>{t('Data received')}</SectionLabel>
           </div>

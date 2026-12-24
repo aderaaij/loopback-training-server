@@ -85,6 +85,7 @@ const SOURCES: [prefix: string, name: string, color: string][] = [
 export function sourceMeta(source: string | null | undefined): { name: string; color: string } {
   if (!source) return { name: t('Unknown'), color: 'var(--text-3)' }
   const lower = source.toLowerCase()
+  if (lower === 'loopback.import.garmin') return { name: 'Garmin', color: 'var(--teal)' }
   if (lower.startsWith('loopback.import.')) return { name: t('Imported file'), color: 'var(--accent)' }
   for (const [prefix, name, color] of SOURCES) {
     if (lower.startsWith(prefix.toLowerCase())) return { name, color }

@@ -113,6 +113,8 @@ LEFT_OUT: dict[str, str] = {
     "auth_events": "the server's audit trail, kept for whoever runs it",
     "oauth_authorizations": "an assistant's sign-in while it is going on, gone within minutes",
     "pairing_codes": "codes for connecting a phone, good for minutes",
+    "garmin_link": "the key of your Garmin Connect, a credential for another service",
+    "garmin_activity": "which Garmin activities the sync has looked at; the workouts themselves are in",
     "invites": "invitations an admin handed out, about somebody else's account",
 }
 
@@ -460,6 +462,7 @@ What is not in it
 -----------------
 
 Your password and the tokens of your devices (the server keeps only a
-scrambled form of them, of no use outside it), the server's sign-in log, and
-anything of other people on the same server.
+scrambled form of them, of no use outside it), the key of your Garmin Connect
+when you connected it, the server's sign-in log, and anything of other people
+on the same server.
 """

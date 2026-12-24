@@ -12,6 +12,7 @@ import type {
   CreatedInvite,
   DataCoverage,
   FeedbackItem,
+  GarminState,
   HealthMetricsDay,
   Invite,
   InviteCheck,
@@ -73,6 +74,44 @@ export function useSetTimezone() {
     // The server works out every day from this, so anything already fetched
     // (calendar, plan progress, summaries) may now sit on other days.
     onSuccess: () => qc.invalidateQueries(),
+  })
+}
+
+export function useGarmin() {
+  const qc = useQueryClient()
+  return useQuery({
+    queryKey: ['garmin'],
+    queryFn: async () => {
+      const before = qc.getQueryData<GarminState>(['garmin'])
+      const state = await api.get<GarminState>('/api/me/garmin')
+      if (before && state.workoutsAdded !== before.workoutsAdded) refreshWorkouts(qc)
+      return state
+    },
+    refetchInterval: (query) => (query.state.data?.syncing ? 5000 : false),
+  })
+}
+
+export function useConnectGarmin() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { apiKey: string; days: number | null }) => api.put<GarminState>('/api/me/garmin', body),
+    onSuccess: (state) => qc.setQueryData(['garmin'], state),
+  })
+}
+
+export function useSyncGarmin() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.post<GarminState>('/api/me/garmin/sync'),
+    onSuccess: (state) => qc.setQueryData(['garmin'], state),
+  })
+}
+
+export function useDisconnectGarmin() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.delete('/api/me/garmin'),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['garmin'] }),
   })
 }
 

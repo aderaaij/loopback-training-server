@@ -980,6 +980,36 @@ export const nl: Catalog = {
     'No iPhone? Import FIT or GPX files with the button above.':
       'Geen iPhone? Importeer FIT- of GPX-bestanden met de knop hierboven.',
 
+    // components/GarminCard.tsx
+    'Other watches': 'Andere horloges',
+    'The last 30 days': 'De laatste 30 dagen',
+    'The last year': 'Het laatste jaar',
+    Everything: 'Alles',
+    'Connect Garmin Connect': 'Garmin Connect koppelen',
+    'Open Personal API Token in Garmin Connect': 'Open Personal API Token in Garmin Connect',
+    'Make a key there and copy it. Choose how long it works; after that you need a new one.':
+      'Maak daar een sleutel en kopieer hem. Kies hoelang hij werkt; daarna heb je een nieuwe nodig.',
+    'Paste it here.': 'Plak hem hier.',
+    'Garmin key': 'Garmin-sleutel',
+    'Workouts to bring in': 'Trainingen om op te halen',
+    'Garmin gives this key to you alone, for your own use. This server keeps it to fetch your data from Garmin, and whoever runs the server can read it.':
+      'Garmin geeft deze sleutel alleen aan jou, voor eigen gebruik. Deze server bewaart hem om je gegevens bij Garmin op te halen, en wie de server beheert kan hem lezen.',
+    'Checking…': 'Controleren…',
+    'Garmin no longer accepts the key. Make a new one to go on.':
+      'Garmin accepteert de sleutel niet meer. Maak een nieuwe om verder te gaan.',
+    'Garmin could not be reached. Trying again later.': 'Garmin was niet bereikbaar. Later nog een poging.',
+    'Fetching workouts… {added}': 'Trainingen ophalen… {added}',
+    'Last checked {when} · {added}': 'Laatst gekeken {when} · {added}',
+    Beta: 'Bèta',
+    'for a Garmin watch: your workouts come in by themselves':
+      'voor een Garmin-horloge: je trainingen komen vanzelf binnen',
+    'Enter a new key': 'Nieuwe sleutel invoeren',
+    'Check now': 'Nu kijken',
+    Disconnect: 'Ontkoppelen',
+    'Disconnect Garmin Connect?': 'Garmin Connect ontkoppelen?',
+    'The server forgets your key and stops fetching. Workouts that are here stay. You can also delete the key in Garmin Connect.':
+      'De server vergeet je sleutel en haalt niets meer op. Trainingen die er al staan, blijven. Je kunt de sleutel ook in Garmin Connect verwijderen.',
+
     // components/ChunkBoundary.tsx
     'This part of the dashboard could not be loaded': 'Dit deel van het dashboard kon niet worden geladen',
     'The server may be out of reach for a moment.': 'Misschien is de server even niet bereikbaar.',
@@ -1205,6 +1235,9 @@ export const nl: Catalog = {
       one: 'Er is {n} andere sessie uitgelogd. Dit apparaat blijft ingelogd.',
       other: 'Er zijn {n} andere sessies uitgelogd. Dit apparaat blijft ingelogd.',
     },
+    // components/GarminCard.tsx
+    '{n} workout so far': { one: '{n} training tot nu toe', other: '{n} trainingen tot nu toe' },
+    // screens/Settings.tsx
     '{n} active token': { one: '{n} actieve token', other: '{n} actieve tokens' },
     // screens/WorkoutDetail.tsx
     'Harder than the watch estimated ({n} point).': {

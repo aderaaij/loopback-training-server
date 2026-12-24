@@ -62,6 +62,9 @@ engine = use_utc(
         max_overflow=REQUESTS_AT_ONCE + _SPARE_CONNECTIONS - _POOL_SIZE,
         pool_recycle=3600,
         pool_pre_ping=True,
+        # The text of a failed statement goes to the log, and with it would go
+        # what was being stored: an athlete's Garmin key, for one.
+        hide_parameters=True,
     )
 )
 SessionLocal = sessionmaker(bind=engine)

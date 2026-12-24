@@ -17,5 +17,6 @@ from app.models.fuel import FuelEntry, FuelProduct
 from app.models.oauth import OAuthAuthorization
 from app.models.pairing import PairingCode
 from app.models.invite import Invite
+from app.models.garmin import GarminActivity, GarminLink
 
-__all__ = ["Workout", "WorkoutAnalysis", "WorkoutQueue", "WorkoutAction", "WorkoutFeedback", "DailyHealthMetrics", "WorkoutInventory", "DailyNutrition", "Plan", "PlanReview", "PlanNote", "User", "ApiToken", "AuthEvent", "SleepSample", "Shoe", "Setback", "SetbackCheckin", "FuelProduct", "FuelEntry", "OAuthAuthorization", "PairingCode", "Invite"]
+__all__ = ["Workout", "WorkoutAnalysis", "WorkoutQueue", "WorkoutAction", "WorkoutFeedback", "DailyHealthMetrics", "WorkoutInventory", "DailyNutrition", "Plan", "PlanReview", "PlanNote", "User", "ApiToken", "AuthEvent", "SleepSample", "Shoe", "Setback", "SetbackCheckin", "FuelProduct", "FuelEntry", "OAuthAuthorization", "PairingCode", "Invite", "GarminLink", "GarminActivity"]

@@ -62,6 +62,17 @@ export interface TimezoneSetting {
   today: string
 }
 
+/** `/api/me/garmin` (camelCase). The key itself is in no answer. */
+export interface GarminState {
+  connected: boolean
+  /** Still bringing in the past, or about to look. */
+  syncing: boolean
+  /** key_refused stops the sync until there is a new key; the others pass. */
+  problem: 'key_refused' | 'busy' | 'unreachable' | 'unexpected' | null
+  lastSyncedAt: string | null
+  workoutsAdded: number
+}
+
 export type DataKind =
   | 'workouts'
   | 'sleep'
