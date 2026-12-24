@@ -23,7 +23,7 @@ export function ConnectGarminWatchModal({ onClose }: { onClose: () => void }) {
       </div>
       <div style={{ fontSize: 12.5, color: 'var(--muted)', margin: '5px 0 18px', lineHeight: 1.5 }}>
         {t(
-          'The Loopback app on the watch shows your planned sessions from yesterday to a week ahead, and you open one there to train with it. It is a beta: it has not been tried on every watch.',
+          'The Loopback app on the watch shows your planned sessions from yesterday to a week ahead, and you open one there to train with it. It is a beta and has not been tried on a real watch yet.',
         )}
       </div>
 

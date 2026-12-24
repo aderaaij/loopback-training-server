@@ -141,8 +141,8 @@ def get_current_user(
         route = route_path(request)
         if not may_call(token.scope, request.method, route):
             # A coach token asking for something no coach tool asks for (or a
-            # watch token for anything but its sessions) is either a client of the athlete's own pointed at the wrong token
-            # or someone trying out a token that leaked. Worth one line in the
+            # watch token for anything but its sessions) is either a client of
+            # the athlete's own pointed at the wrong token or someone trying out a token that leaked. Worth one line in the
             # feed either way; the status is 403, since the token itself is
             # fine and a 401 would send an assistant off to sign in again.
             _record_rejection(

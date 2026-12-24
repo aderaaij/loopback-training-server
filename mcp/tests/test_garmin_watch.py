@@ -15,6 +15,9 @@ pytestmark = pytest.mark.anyio
 
 # Where Garmin is a value a field can take, or a fact about a workout.
 _MAY_NAME_GARMIN = {
+    # Its HRV is another measure.
+    "get_health_metrics",
+    "get_metrics_vs_usual",
     "get_plan_context", "edit_scheduled_workout", "delete_scheduled_workout", "get_recent_runs",
 }
 

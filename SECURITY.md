@@ -54,6 +54,10 @@ phone. Within that, it can do what the coach does, which includes rewriting a pl
 deleting a workout. What it can *read* follows what you share in the app (Training
 always; Recovery, Body, Daily activity and Nutrition each a switch).
 
+**A Garmin watch you connect.** It gets a *watch* token, which can read the coming
+planned workouts and nothing else. You enter it in Garmin Connect, so treat it as known to
+Garmin. The workouts pass through Garmin Connect on your phone on their way to the watch.
+
 ## What your data leaves the server for
 
 The server talks to its own database, and the coach inside it talks to the server's own

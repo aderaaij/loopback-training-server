@@ -37,7 +37,6 @@ from app.models.queue import WorkoutQueue
 from app.models.user import User
 from app.models.workout import Workout
 from app.schemas.inventory import InventoryItemRead
-from app.session_match import WITHIN, Done, Planned, session_of
 from app.token_scope import WATCH
 from app.watch_sessions import DAYS_AHEAD
 
@@ -83,8 +82,8 @@ def only_garmin(db: Session, user: User) -> bool:
 def device_report(db: Session, user: User) -> list[InventoryItemRead]:
     """What the phone would have reported for an athlete without one: the
     sessions of the last four weeks and those the watch app shows, and which
-    of them were done. Done is a session marked so, one a workout was linked
-    to, and one a workout can only have been (app/session_match.py)."""
+    of them were done. A workout that comes in from Garmin is linked to the
+    session of its day (app/import_store.py), so nothing is matched here."""
     today, tz = today_for(user), athlete_zone(user)
     first, last = today - timedelta(days=_REPORT_DAYS_BACK), today + timedelta(days=DAYS_AHEAD)
     lo, hi = instants_around(first, last)
@@ -97,15 +96,14 @@ def device_report(db: Session, user: User) -> list[InventoryItemRead]:
         )
         .order_by(WorkoutQueue.scheduled_date, WorkoutQueue.id)
     ).all()
-    planned = [Planned(i.id, i.activity_type, i.scheduled_date) for i in items]
     done: set[uuid.UUID | None] = {i.id for i in items if i.status == "completed"}
-    for linked, by_hand, activity, start in db.execute(
-        select(Workout.plan_workout_id, Workout.plan_link_manual, Workout.activity_type, Workout.start_date).where(
-            Workout.user_id == user.id, Workout.start_date.between(lo - WITHIN, hi + WITHIN)
+    done.update(
+        db.scalars(
+            select(Workout.plan_workout_id).where(
+                Workout.user_id == user.id, Workout.plan_workout_id.in_([i.id for i in items])
+            )
         )
-    ):
-        # A link the athlete made or took off by hand is the last word.
-        done.add(linked if linked or by_hand else session_of(Done(activity, start), planned))
+    )
     # When the watch last asked, which is as new as this can be.
     seen = db.scalar(
         select(func.max(func.coalesce(ApiToken.last_used_at, ApiToken.created_at))).where(

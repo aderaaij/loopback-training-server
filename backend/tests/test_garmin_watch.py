@@ -14,7 +14,6 @@ from test_token_scope import _bearer, _mint
 from test_watch import LIST, NOW, act, at, composition, queue, step, the_clock  # noqa: F401 (the_clock: a fixture)
 
 from app.models.queue import WorkoutQueue
-from app.session_match import Done, Planned, session_of
 
 ACTIONS = "/api/workouts/actions"
 INVENTORY = "/api/workouts/inventory"
@@ -145,8 +144,9 @@ def test_the_report_comes_from_the_queue(client_a, watch_a):
     ids = {name: queue(client_a, name, at(days)) for name, days in
            [("long ago", -40), ("missed", -3), ("done", -2), ("linked", -5), ("skipped", -4), ("ahead", 3), ("far", 12)]}
     client_a.patch(f"/api/queue/{ids['skipped']}/status", json={"status": "skipped"})
-    run(client_a, at(-2, hour=9))
-    # At another time of day, so only the link says it.
+    run(client_a, at(-2, hour=9), planWorkoutId=ids["done"])
+    # A workout without a link counts for nothing.
+    run(client_a, at(-3, hour=9))
     run(client_a, at(-5, hour=20), planWorkoutId=ids["linked"])
 
     rows = client_a.get(INVENTORY).json()
@@ -158,8 +158,7 @@ def test_the_report_comes_from_the_queue(client_a, watch_a):
 
 
 def test_a_workout_that_was_unlinked_by_hand_does_not_count(client_a, watch_a):
-    queue(client_a, "x", at(-1))
-    workout = run(client_a, at(-1))
+    workout = run(client_a, at(-1), planWorkoutId=queue(client_a, "x", at(-1)))
     assert client_a.get(INVENTORY).json()[0]["complete"] is True
     assert client_a.put(f"/api/workouts/{workout}/plan-link", json={"planWorkoutId": None}).status_code == 200
     assert client_a.get(INVENTORY).json()[0]["complete"] is False
@@ -167,22 +166,9 @@ def test_a_workout_that_was_unlinked_by_hand_does_not_count(client_a, watch_a):
 
 def test_reading_it_changes_no_session(client_a, watch_a, session_factory):
     queue(client_a, "x", at(-1))
-    run(client_a, at(-1))
     client_a.get(INVENTORY)
     with session_factory() as db:
         assert db.scalars(select(WorkoutQueue.status)).all() == ["pending"]
-
-
-def test_which_session_a_workout_was():
-    a, b = (Planned(uuid.uuid4(), "running", NOW + timedelta(hours=h)) for h in (0, 8))
-    ride = Planned(uuid.uuid4(), "cycling", NOW)
-    done = lambda hours: Done("running", NOW + timedelta(hours=hours))  # noqa: E731
-    assert session_of(done(-1), [a, b, ride]) == a.id
-    assert session_of(done(6), [a]) == a.id
-    assert session_of(done(6.1), [a]) is None
-    # Between the two it can have been either.
-    assert session_of(done(4), [a, b]) is None
-    assert session_of(done(0), []) is None
 
 
 # ── what the coach is told ──

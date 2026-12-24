@@ -25,6 +25,12 @@ System screen.
   begin with: sleep, resting heart rate, HRV, steps, energy, weight, VO2 max and
   the food logged there, a year back. For an athlete without the iPhone app;
   with it, leave the switch off. The migration adds four columns.
+- **Planned workouts for a Garmin watch (beta).** The server writes them as
+  Garmin workout files, and Settings makes a token for the Loopback app on the
+  watch that can read those and nothing else. For an athlete without the iPhone
+  app, the coach's edits and deletes now apply at once instead of waiting for
+  it. The watch app itself is not in Garmin's store yet, and nothing has been on
+  a real watch. The migration lets tokens be of this kind.
 - **An imported workout counts for the planned session of its day**, when there
   is exactly one of that kind.
 - **Import workouts from FIT and GPX files.** The Workouts screen has an

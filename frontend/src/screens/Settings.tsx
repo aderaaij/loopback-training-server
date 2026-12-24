@@ -446,22 +446,13 @@ export function Settings() {
                 <SectionLabel>{t('Other watches')}</SectionLabel>
               </div>
               <GarminCard />
+              <GarminWatchCard />
             </>
           )}
           <div style={{ marginBottom: 12 }}>
             <SectionLabel>{t('Data received')}</SectionLabel>
           </div>
           <DataCoverageCard />
-        </>
-      )}
-
-      {/* Refused for a read-only account: it cannot make a token. */}
-      {isAthlete && me && !me.readOnly && (
-        <>
-          <div style={{ marginBottom: 12 }}>
-            <SectionLabel>{t('Garmin watch')}</SectionLabel>
-          </div>
-          <GarminWatchCard />
         </>
       )}
 

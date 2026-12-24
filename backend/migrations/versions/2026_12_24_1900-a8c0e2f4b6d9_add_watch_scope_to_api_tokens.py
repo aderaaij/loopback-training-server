@@ -5,8 +5,8 @@ else (app/token_scope.py). Only the check constraint knows the kinds, so only
 that changes.
 
 Revision ID: a8c0e2f4b6d9
-Revises: e6a8c0d2f4b7
-Create Date: 2026-12-24 17:00:00.000000
+Revises: b9d1f3a5c7e0
+Create Date: 2026-12-24 19:00:00.000000
 
 """
 from typing import Sequence, Union
@@ -16,7 +16,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = 'a8c0e2f4b6d9'
-down_revision: Union[str, None] = 'e6a8c0d2f4b7'
+down_revision: Union[str, None] = 'b9d1f3a5c7e0'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

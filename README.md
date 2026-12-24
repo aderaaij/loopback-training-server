@@ -11,7 +11,7 @@ It is the server half of **Loopback – Running Coach**, an open-source app for 
 
 Built with FastAPI, PostgreSQL, SQLAlchemy, and React. The MCP (Model Context Protocol) endpoint is part of the same container and needs no setup of its own.
 
-> **This is the server half of a two-part system — you also need the [Loopback iOS app](https://github.com/aderaaij/loopback-training-app).** The app is what feeds the server: it syncs Apple HealthKit workouts and daily health metrics to it, and installs queued workouts on Apple Watch. The server runs fine on its own (API, dashboard, MCP), but without the app only what you import from files gets in, there is no daily health data, and nothing gets workouts onto your watch. The app installs from the **[public TestFlight beta](https://testflight.apple.com/join/fV73tucs)** (iOS 26), or builds from source.
+> **This is the server half of a two-part system — you also need the [Loopback iOS app](https://github.com/aderaaij/loopback-training-app).** The app is what feeds the server: it syncs Apple HealthKit workouts and daily health metrics to it, and installs queued workouts on Apple Watch. The server runs fine on its own (API, dashboard, MCP), but without the app only what you import from files gets in, there is no daily health data, and nothing gets workouts onto your watch. For a Garmin watch there is a [beta](#garmin-connect) that does without the app. The app installs from the **[public TestFlight beta](https://testflight.apple.com/join/fV73tucs)** (iOS 26), or builds from source.
 
 > **Naming note:** this is the companion server for the Loopback running app — no relation to the [LoopBack](https://loopback.io) Node.js framework or Rogue Amoeba's Loopback audio tool. The technical name used throughout the codebase (packages, containers, DB) is `training-api`.
 
@@ -27,6 +27,7 @@ Built with FastAPI, PostgreSQL, SQLAlchemy, and React. The MCP (Model Context Pr
 
 - **MCP server** — Built in at `/mcp`: let AI assistants query your training data, create workouts and plans, and correlate health metrics via natural language. Claude and ChatGPT connect by signing in with OAuth (paste the address once and approve in the dashboard; for Claude that covers the web, the phone and the desktop app); other tools, and Claude Desktop on a server that is not reachable from the internet, use a token
 - **Workouts onto Apple Watch** — Queue structured workouts (intervals, warm-up and cooldown, pace alerts); the Loopback iOS app schedules them on the watch through WorkoutKit
+- **Workouts onto a Garmin watch (beta)** — The same planned workouts in a small Loopback app on the watch, no iPhone needed ([how](#planned-workouts-on-a-garmin-watch))
 - **Workout actions** — Edit or delete workouts already synced to Apple Watch via pending action queue
 - **Import from FIT and GPX files** — Add workouts from another watch or app (Garmin, Strava, Wahoo, Coros and others export them) on the dashboard's Workouts screen, as many files at once as you like. They get splits, charts, best efforts and training load like any other workout, and a workout that is already there is not added again
 - **Garmin Connect (beta)** — With a Garmin watch, connect Garmin Connect under Settings and your workouts come in by themselves, and your sleep and daily health data if you want, no iPhone needed ([how](#garmin-connect))
@@ -406,7 +407,18 @@ The server then looks for new workouts every 20 minutes. A run on the day of a p
 
 When the key runs out, Settings says so and asks for a new one.
 
-Garmin gives the key to you, for your own use, and asks you not to share it. The server has to keep it to use it ([what that means](SECURITY.md)). The key can only read: planned workouts do not go to a Garmin watch this way.
+Garmin gives the key to you, for your own use, and asks you not to share it. The server has to keep it to use it ([what that means](SECURITY.md)). The key can only read, so planned workouts reach the watch another way.
+
+### Planned workouts on a Garmin watch
+
+Beta, and not yet tried on a real watch. It needs the Loopback app for Garmin watches, which is not in Garmin's store yet.
+
+1. In the dashboard, open **Settings → Connect a Garmin watch** and create a watch token.
+2. Copy the token and your server's address into the settings of the Loopback app in Garmin Connect on your phone.
+
+The app lists the planned workouts from yesterday to a week ahead, ten at most. Choose one and it opens as an ordinary workout on the watch. The watch asks through your phone, so the address has to start with `https://` and be reachable from there. An address on your own network or a VPN such as Tailscale may not work. Pool swims cannot be sent.
+
+Without the iPhone app, the coach's changes to a planned workout count at once. A workout that is already on the watch stays as it was until you download it again.
 
 ## API
 
@@ -436,6 +448,8 @@ All `/api` endpoints except `/api/health`, `/api/auth/login`, `/api/auth/pairing
 | `PATCH` | `/api/me/garmin` | Bring in health data too (`{"health": true}`), or stop. What is in stays |
 | `POST` | `/api/me/garmin/sync` | Look for new workouts now |
 | `DELETE` | `/api/me/garmin` | Forget the key. What came in stays |
+| `GET` | `/api/watch/workouts` | The planned workouts as the Garmin watch app lists them. With `/api/watch/workouts/{id}/fit`, all a watch token may call |
+| `GET` | `/api/watch/workouts/{id}/fit` | One of them as a FIT workout file |
 | `GET` | `/api/me/export` | Everything stored for you, as a zip ([what is in it](#downloading-your-own-data)). Five per ten minutes for an account; 403 for a coach token and for a read-only account |
 | `GET` | `/api/me/strength-app` | The app you log strength training in: `{strengthApp, updatedAt}`, `strengthApp` being `hevy` or null (none of the listed apps). `updatedAt` null means never chosen. The coach reads it in the plan context instead (403 for a coach token) |
 | `PUT` | `/api/me/strength-app` | Choose it (`{"strengthApp": "hevy"}`) or say you use none (`{"strengthApp": null}`); anything else is a 422 |
@@ -774,6 +788,8 @@ A token an assistant gets by signing in, and one the **Connect** dialog makes, i
 - **cannot read what you chose not to share**, also not by calling the API directly. For a coach token the sharing setting in the app is enforced by the server on every request.
 
 It does not expire. If one leaks, or you stop using an assistant, revoke it under **Settings → Devices & tokens**, where coach tokens are marked **Coach only**.
+
+A Garmin watch gets a **watch token**, which can read the coming planned workouts and nothing else.
 
 Every other token is a **full** token, which can do everything you can: the ones the dashboard and the phone get when you log in, and the ones you make with **New token** for a script of your own. Tokens from before 0.1.33 are full tokens too, including those an assistant was given; nothing was taken away from them in the upgrade. To swap one for a coach token, revoke it and connect that assistant again.
 
