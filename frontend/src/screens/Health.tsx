@@ -506,7 +506,7 @@ export function Health() {
         <div className="card">
           <EmptyState icon={Heartbeat} title={t('No health data in this range')}>
             {t(
-              'Daily metrics (sleep, resting HR, HRV, weight, steps) sync from HealthKit via the iOS app. Widen the range or check the app is logged in.',
+              'Daily metrics (sleep, resting HR, HRV, weight, steps) come from the iOS app, or from Garmin Connect if you switched that on in Settings. Widen the range, or check that the app is logged in.',
             )}
           </EmptyState>
         </div>

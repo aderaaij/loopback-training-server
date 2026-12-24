@@ -85,6 +85,11 @@ export function useGarmin() {
       const before = qc.getQueryData<GarminState>(['garmin'])
       const state = await api.get<GarminState>('/api/me/garmin')
       if (before && state.workoutsAdded !== before.workoutsAdded) refreshWorkouts(qc)
+      if (state.health && before?.syncing && !state.syncing) {
+        for (const key of ['health-metrics', 'nutrition', 'nutrition-summary', 'data-coverage']) {
+          void qc.invalidateQueries({ queryKey: [key] })
+        }
+      }
       return state
     },
     refetchInterval: (query) => (query.state.data?.syncing ? 5000 : false),
@@ -103,6 +108,14 @@ export function useSyncGarmin() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => api.post<GarminState>('/api/me/garmin/sync'),
+    onSuccess: (state) => qc.setQueryData(['garmin'], state),
+  })
+}
+
+export function useGarminHealth() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (health: boolean) => api.patch<GarminState>('/api/me/garmin', { health }),
     onSuccess: (state) => qc.setQueryData(['garmin'], state),
   })
 }

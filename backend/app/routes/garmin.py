@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from app.auth import CurrentUser
 from app.database import DbSession, done_with
 from app.garmin_client import KEY_REFUSED, Garmin, GarminError
-from app.garmin_sync import OVERLAP
+from app.garmin_sync import BETWEEN_HEALTH, OVERLAP
 from app.local_day import now, today_for
 from app.models.garmin import GarminActivity, GarminLink
 from app.rate_limit import account_key, limiter
@@ -31,6 +31,9 @@ NO_LINK = "Garmin Connect is not connected."
 # Without a choice, and with the longest one.
 _USUAL_DAYS = 30
 _FARTHEST = date(2000, 1, 1)
+# How far back health data goes: what the coach and the charts look at. Each
+# month costs Garmin a handful of requests, and each day with food one more.
+_HEALTH_DAYS = 365
 
 
 class _CamelModel(BaseModel):
@@ -44,8 +47,14 @@ class GarminConnect(_CamelModel):
     days: int | None = _USUAL_DAYS
 
 
+class GarminUpdate(_CamelModel):
+    health: bool
+
+
 class GarminOut(_CamelModel):
     connected: bool
+    # Whether health data comes from Garmin too, and not only workouts.
+    health: bool = False
     # Whether it is reading the past still.
     syncing: bool = False
     # key_refused stops the sync; busy, unreachable and unexpected pass.
@@ -64,11 +73,13 @@ def _state(db, user) -> GarminOut:
     )
     return GarminOut(
         connected=True,
+        health=link.health,
         syncing=link.problem is None
         and (
             link.last_synced_at is None
             or link.next_sync_at <= now()
             or link.read_from < today_for(user) - OVERLAP - timedelta(days=2)
+            or (link.health and (link.health_reached is None or link.health_reached > link.health_from))
         ),
         problem=link.problem,
         last_synced_at=link.last_synced_at,
@@ -121,6 +132,24 @@ def connect_garmin(request: Request, body: GarminConnect, db: DbSession, user: C
     return _state(db, user)
 
 
+@router.patch("/garmin", response_model=GarminOut)
+def change_garmin(body: GarminUpdate, db: DbSession, user: CurrentUser):
+    """Take health data from Garmin too, or stop doing so. What is in stays."""
+    link = db.get(GarminLink, user.id, with_for_update=True)
+    if link is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=NO_LINK)
+    if body.health != link.health:
+        link.health = body.health
+        # Switched on again, it starts anew: days were missed meanwhile.
+        link.health_from = today_for(user) - timedelta(days=_HEALTH_DAYS) if body.health else None
+        link.health_reached = link.health_synced_at = None
+        if body.health and link.problem is None:
+            link.next_sync_at = now()
+        link.updated_at = now()
+        db.commit()
+    return _state(db, user)
+
+
 @router.post("/garmin/sync", response_model=GarminOut, status_code=status.HTTP_202_ACCEPTED)
 @limiter.limit("6/minute", key_func=account_key)
 def sync_garmin(request: Request, db: DbSession, user: CurrentUser):
@@ -131,6 +160,10 @@ def sync_garmin(request: Request, db: DbSession, user: CurrentUser):
     # Not after a refused key, and not while Garmin asked for a pause.
     if link.problem is None:
         link.next_sync_at = min(link.next_sync_at or now(), now())
+        # Health data has a slower turn of its own. A minute is kept, so that
+        # pressing the button again does not read a week again.
+        if link.health_synced_at is not None and now() - link.health_synced_at > timedelta(minutes=1):
+            link.health_synced_at = now() - BETWEEN_HEALTH
         db.commit()
     return _state(db, user)
 

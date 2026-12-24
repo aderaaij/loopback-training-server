@@ -86,7 +86,8 @@ Data leaves in five ways, each of your choosing:
   address and which tiles it asked for, which shows roughly where the route is. Set
   `MAP_TILE_URL` to use another provider, or one you host.
 - **To Garmin, when an athlete connects Garmin Connect.** This one brings data in: the
-  server asks Garmin, at one fixed address, for the athlete's workouts. It sends
+  server asks Garmin, at one fixed address, for the athlete's workouts, and for their
+  health data when they switch that on as well. It sends
   the athlete's Garmin key and the dates it asks about, and nothing that is stored here.
   Garmin sees your server's address and when it asks.
 - **To whatever stands in front of the server.** With the built-in HTTPS or Tailscale

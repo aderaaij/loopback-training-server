@@ -29,7 +29,7 @@ Built with FastAPI, PostgreSQL, SQLAlchemy, and React. The MCP (Model Context Pr
 - **Workouts onto Apple Watch** — Queue structured workouts (intervals, warm-up and cooldown, pace alerts); the Loopback iOS app schedules them on the watch through WorkoutKit
 - **Workout actions** — Edit or delete workouts already synced to Apple Watch via pending action queue
 - **Import from FIT and GPX files** — Add workouts from another watch or app (Garmin, Strava, Wahoo, Coros and others export them) on the dashboard's Workouts screen, as many files at once as you like. They get splits, charts, best efforts and training load like any other workout, and a workout that is already there is not added again
-- **Garmin Connect (beta)** — With a Garmin watch, connect Garmin Connect under Settings and your workouts come in by themselves, no iPhone needed ([how](#garmin-connect))
+- **Garmin Connect (beta)** — With a Garmin watch, connect Garmin Connect under Settings and your workouts come in by themselves, and your sleep and daily health data if you want, no iPhone needed ([how](#garmin-connect))
 - **Workout storage** — CRUD API for workouts with activity type, distance, duration, heart rate, splits, and arbitrary JSONB data
 - **Analytics** — Summary endpoints with aggregation by week, month, or year
 - **Best efforts** — Your fastest 1 km, 5 km, 10 km, half marathon and marathon, all-time and over the last 90 days, worked out from the kilometre splits of the runs the server already holds. Shown on the dashboard's Workouts screen and given to the coach, so paces are set from a performance that happened. Exact to the kilometre splits; runs without a GPS route are not counted
@@ -400,7 +400,11 @@ Beta: it was built from Garmin's documentation and tried against a stand-in, not
 1. In Garmin Connect on the web, open **Settings → Personal API Token** and make a key. Garmin lets you choose how long it works, up to a year.
 2. In the dashboard, open **Settings → Garmin Connect → Connect**, paste the key and choose how far back to fetch.
 
-The server then looks for new workouts every 20 minutes. A run on the day of a planned run counts for it. When the key runs out, Settings says so and asks for a new one.
+The server then looks for new workouts every 20 minutes. A run on the day of a planned run counts for it.
+
+**Health data** has a switch of its own, off to begin with. It brings in a year of steps, energy, resting heart rate, HRV, breathing rate, blood oxygen, VO2 max, weight, sleep, and the food and water you log in Garmin Connect, and looks again every two hours. Menstrual cycle data is not read. Leave the switch off when the iPhone app sends your health data: with both, the last one to write a day wins. Garmin measures HRV in another way than an Apple Watch, so after changing watches Garmin's HRV starts counting after five weeks. Garmin says how long each sleep stage lasted and not when.
+
+When the key runs out, Settings says so and asks for a new one.
 
 Garmin gives the key to you, for your own use, and asks you not to share it. The server has to keep it to use it ([what that means](SECURITY.md)). The key can only read: planned workouts do not go to a Garmin watch this way.
 
@@ -429,8 +433,9 @@ All `/api` endpoints except `/api/health`, `/api/auth/login`, `/api/auth/pairing
 | `GET` | `/api/coach/claude-desktop.mcpb` | The Claude Desktop extension for the coach, as a file (optional `serverUrl` fills in the server address; never contains a token) |
 | `GET` | `/api/me/garmin` | Whether Garmin Connect is connected, when it was last checked and what went wrong, if anything. The key is in no answer |
 | `PUT` | `/api/me/garmin` | Connect it (`{"apiKey": …, "days": 30}`; `days` is how far back to fetch the first time, `null` for everything), or go on with a new key |
+| `PATCH` | `/api/me/garmin` | Bring in health data too (`{"health": true}`), or stop. What is in stays |
 | `POST` | `/api/me/garmin/sync` | Look for new workouts now |
-| `DELETE` | `/api/me/garmin` | Forget the key. Workouts that came in stay |
+| `DELETE` | `/api/me/garmin` | Forget the key. What came in stays |
 | `GET` | `/api/me/export` | Everything stored for you, as a zip ([what is in it](#downloading-your-own-data)). Five per ten minutes for an account; 403 for a coach token and for a read-only account |
 | `GET` | `/api/me/strength-app` | The app you log strength training in: `{strengthApp, updatedAt}`, `strengthApp` being `hevy` or null (none of the listed apps). `updatedAt` null means never chosen. The coach reads it in the plan context instead (403 for a coach token) |
 | `PUT` | `/api/me/strength-app` | Choose it (`{"strengthApp": "hevy"}`) or say you use none (`{"strengthApp": null}`); anything else is a 422 |

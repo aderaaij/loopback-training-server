@@ -5,7 +5,7 @@ import base64
 import json
 import logging
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import httpx
 import pytest
@@ -34,6 +34,7 @@ class FakeGarmin:
         self.activities: list[dict] = []
         self.files: dict[int, bytes | int] = {}
         self.asked: list[str] = []
+        self.days_asked: list[tuple[str, str]] = []
         self.refuse_key = False
         self.fail: httpx.Response | None = None
         self.tokens = 0
@@ -79,6 +80,18 @@ class FakeGarmin:
             )
             start = int(q["start"])
             return httpx.Response(200, json=listed[start : start + int(q["limit"])])
+        if path == "/usersummary-service/v2/dailysummaries":
+            q = request.url.params
+            self.days_asked.append((q["startDate"], q["endDate"]))
+            row = {
+                "calendarDate": q["endDate"],
+                "includesWellnessData": True,
+                "movement": {"steps": {"value": 9000}},
+                "heartRate": {"restingValue": 48, "minValue": 44},
+            }
+            return httpx.Response(200, json={"data": [row]})
+        if "/files/activity/" not in path:
+            return httpx.Response(200)
         found = self.files.get(int(path.rsplit("/", 1)[1]), 404)
         return httpx.Response(found) if isinstance(found, int) else httpx.Response(200, content=found)
 
@@ -87,6 +100,9 @@ class FakeGarmin:
 
     def downloads(self) -> int:
         return sum("/files/activity/" in p for p in self.asked)
+
+
+METRICS = "/api/health/metrics?start_date=2000-01-01"
 
 
 @pytest.fixture()
@@ -121,7 +137,7 @@ def link(session_factory) -> GarminLink:
 def test_a_run_on_the_watch_becomes_a_workout(client_a, garmin, sync):
     garmin.add(11, YESTERDAY, zipped(**{"11_ACTIVITY.fit": run_fit(start=YESTERDAY)}))
     assert connect(client_a).json() == {
-        "connected": True, "syncing": True, "problem": None, "lastSyncedAt": None, "workoutsAdded": 0,
+        "connected": True, "health": False, "syncing": True, "problem": None, "lastSyncedAt": None, "workoutsAdded": 0,
     }
     assert sync() == 1
     (run,) = workouts(client_a)
@@ -347,6 +363,85 @@ def test_a_redirect_is_not_followed():
 
     with Garmin(KEY, transport=httpx.MockTransport(elsewhere)) as garmin, pytest.raises(garmin_client.GarminError):
         garmin.sign_in()
+
+
+# ── health data ──
+
+
+def test_health_data_comes_only_when_asked_for(client_a, garmin, sync):
+    connect(client_a)
+    sync()
+    assert garmin.days_asked == [] and client_a.get(METRICS).json() == []
+
+
+def test_health_data_comes_newest_first_and_then_the_past(client_a, garmin, sync, session_factory):
+    connect(client_a)
+    assert client_a.patch("/api/me/garmin", json={"health": True}).json()["health"] is True
+    sync()
+    today = datetime.now(timezone.utc).date()
+    assert garmin.days_asked[0] == (str(today - timedelta(days=7)), str(today))
+    assert client_a.get("/api/me/garmin").json()["syncing"] is True
+    for _ in range(8):
+        sync(again=True)
+    assert client_a.get("/api/me/garmin").json()["syncing"] is False
+    assert min(first for first, _ in garmin.days_asked) == str(today - timedelta(days=365))
+    newest = client_a.get(METRICS).json()[0]
+    assert (newest["date"], newest["steps"], newest["resting_heart_rate"]) == (str(today), 9000, 48)
+    # Every day once, and none left out.
+    asked = [
+        date.fromisoformat(first) + timedelta(days=n)
+        for first, last in garmin.days_asked
+        for n in range((date.fromisoformat(last) - date.fromisoformat(first)).days + 1)
+    ]
+    assert len(asked) == len(set(asked)) == 366
+
+
+def test_health_data_has_a_slower_turn(client_a, garmin, sync, session_factory):
+    connect(client_a)
+    client_a.patch("/api/me/garmin", json={"health": True})
+    for _ in range(9):
+        sync(again=True)
+    asked = len(garmin.days_asked)
+    sync(again=True)
+    assert len(garmin.days_asked) == asked
+    with session_factory() as db:
+        db.execute(update(GarminLink).values(health_synced_at=datetime.now(timezone.utc) - timedelta(days=20)))
+        db.commit()
+    sync(again=True)
+    today = datetime.now(timezone.utc).date()
+    # The days the server was off are read as well.
+    assert garmin.days_asked[asked:] == [(str(today - timedelta(days=27)), str(today))]
+
+
+def test_check_now_reads_health_data_too(client_a, garmin, sync, session_factory):
+    connect(client_a)
+    client_a.patch("/api/me/garmin", json={"health": True})
+    for _ in range(9):
+        sync(again=True)
+    asked = len(garmin.days_asked)
+    client_a.post("/api/me/garmin/sync")
+    sync()
+    assert len(garmin.days_asked) == asked, "read a moment ago"
+    with session_factory() as db:
+        db.execute(update(GarminLink).values(health_synced_at=datetime.now(timezone.utc) - timedelta(minutes=5)))
+        db.commit()
+    client_a.post("/api/me/garmin/sync")
+    sync()
+    assert len(garmin.days_asked) == asked + 1
+
+
+def test_switching_health_off_keeps_what_is_in(client_a, garmin, sync):
+    connect(client_a)
+    client_a.patch("/api/me/garmin", json={"health": True})
+    sync()
+    asked = len(garmin.days_asked)
+    client_a.patch("/api/me/garmin", json={"health": False})
+    sync(again=True)
+    assert len(garmin.days_asked) == asked and client_a.get(METRICS).json()
+
+
+def test_health_needs_a_connection(client_a):
+    assert client_a.patch("/api/me/garmin", json={"health": True}).status_code == 409
 
 
 # ── whose it is ──

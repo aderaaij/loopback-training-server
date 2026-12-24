@@ -65,6 +65,8 @@ export interface TimezoneSetting {
 /** `/api/me/garmin` (camelCase). The key itself is in no answer. */
 export interface GarminState {
   connected: boolean
+  /** Whether health data comes from Garmin too, and not only workouts. */
+  health: boolean
   /** Still bringing in the past, or about to look. */
   syncing: boolean
   /** key_refused stops the sync until there is a new key; the others pass. */

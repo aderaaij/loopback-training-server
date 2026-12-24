@@ -21,6 +21,10 @@ System screen.
   new outgoing connection: see SECURITY.md. It was built from Garmin's
   documentation and has not met a real Garmin account yet. The migration adds
   two empty tables.
+- **Health data from Garmin Connect**, with a switch of its own that is off to
+  begin with: sleep, resting heart rate, HRV, steps, energy, weight, VO2 max and
+  the food logged there, a year back. For an athlete without the iPhone app;
+  with it, leave the switch off. The migration adds four columns.
 - **An imported workout counts for the planned session of its day**, when there
   is exactly one of that kind.
 - **Import workouts from FIT and GPX files.** The Workouts screen has an

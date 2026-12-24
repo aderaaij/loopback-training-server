@@ -1,4 +1,5 @@
-"""An athlete's workouts from Garmin Connect, without anyone lifting a finger.
+"""An athlete's workouts, and if they want it their health data, from Garmin
+Connect, without anyone lifting a finger.
 
 A loop in this process looks for links whose time has come (`next_sync_at`).
 For each it asks Garmin for the activities since the last look, fetches the
@@ -18,6 +19,11 @@ Garmin allows is not published; it says so with a 429, and then we wait.
 **Without a recording.** An activity typed in by hand has no file, and an old
 one can be in a format that is not read here. It becomes a workout from
 Garmin's summary, without splits or a route.
+
+**Health data** (app/garmin_health.py) is read after the workouts, every
+`BETWEEN_HEALTH`: the last week each time, because a day is not complete until
+the watch has synced and nothing says when it has. The past follows
+`HEALTH_AT_ONCE` days at a time, back to `health_from`.
 
 **When it goes wrong.** No answer or a busy one is tried again, later each time
 (`PAUSES`). A refused key stops the sync until the athlete enters another,
@@ -44,6 +50,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.database import SessionLocal
 from app.garmin_client import KEY_REFUSED, UNEXPECTED, Garmin, GarminError
+from app.garmin_health import sync_health
 from app.import_store import store_recording
 from app.local_day import now, today_for
 from app.models.garmin import GarminActivity, GarminLink
@@ -59,6 +66,8 @@ BETWEEN_SYNCS = timedelta(minutes=20)
 PAUSES = tuple(timedelta(minutes=m) for m in (5, 15, 60, 180, 360))
 _LEASE = timedelta(minutes=15)
 OVERLAP = timedelta(days=7)
+BETWEEN_HEALTH = timedelta(hours=2)
+HEALTH_AT_ONCE = 60
 AT_ONCE = 25
 _PAGE = 50
 # Long before this a link would be reading the same page over and over.
@@ -182,6 +191,10 @@ class _Work:
     token: str | None
     expires_at: datetime | None
     read_from: date
+    health: bool
+    health_from: date | None
+    health_reached: date | None
+    health_synced_at: datetime | None
 
 
 def _take(session_factory, user_id: uuid.UUID | None = None) -> _Work | None:
@@ -201,7 +214,15 @@ def _take(session_factory, user_id: uuid.UUID | None = None) -> _Work | None:
             return None
         link.next_sync_at = now() + _LEASE
         work = _Work(
-            link.user_id, link.api_key, link.access_token, link.access_expires_at, link.read_from
+            link.user_id,
+            link.api_key,
+            link.access_token,
+            link.access_expires_at,
+            link.read_from,
+            link.health,
+            link.health_from,
+            link.health_reached,
+            link.health_synced_at,
         )
         db.commit()
         return work
@@ -311,6 +332,36 @@ def read_workouts(session_factory, work: _Work, garmin: Garmin, today: date, sto
     return True
 
 
+def read_health(session_factory, work: _Work, garmin: Garmin, today: date) -> bool:
+    """Whether everything that was asked for is in."""
+    if not work.health or work.health_from is None:
+        return True
+
+    def days(first: date, last: date) -> None:
+        with session_factory() as db:
+            user = db.get(User, work.user_id)
+            if user is not None:
+                result = sync_health(db, user, garmin.get, first, last)
+                if result.failed:
+                    logger.warning("Garmin did not give some health data: %s", ", ".join(result.failed))
+
+    recent = max(work.health_from, today - OVERLAP)
+    if work.health_reached is None or work.health_synced_at is None or now() - work.health_synced_at >= BETWEEN_HEALTH:
+        # From where it was left, after a server that was off for a while.
+        if work.health_synced_at is not None:
+            recent = max(work.health_from, min(recent, work.health_synced_at.date() - OVERLAP))
+        days(recent, today)
+        work.health_reached = min(work.health_reached or recent, recent)
+        _write_back(session_factory, work, health_reached=work.health_reached, health_synced_at=now())
+    if work.health_reached > work.health_from:
+        last = work.health_reached - timedelta(days=1)
+        first = max(work.health_from, last - timedelta(days=HEALTH_AT_ONCE - 1))
+        days(first, last)
+        work.health_reached = first
+        _write_back(session_factory, work, health_reached=first)
+    return work.health_reached <= work.health_from
+
+
 def sync_due(
     session_factory=SessionLocal,
     connect: Callable[..., Garmin] = Garmin,
@@ -335,6 +386,8 @@ def _sync(session_factory, connect, work: _Work, stopped: Callable[[], bool]) ->
         with connect(work.key, work.token, work.expires_at) as garmin:
             try:
                 finished = read_workouts(session_factory, work, garmin, today, stopped)
+                if not stopped():
+                    finished = read_health(session_factory, work, garmin, today) and finished
             finally:
                 if garmin.token != work.token:
                     _write_back(

@@ -554,6 +554,10 @@ export const esES: Catalog = {
     'Make a key there and copy it. Choose how long it works; after that you need a new one.':
       'Crea ahí una clave y cópiala. Elige cuánto tiempo funciona; después necesitarás otra.',
     'Paste it here.': 'Pégala aquí.',
+    'Fetching your data… {added}': 'Obteniendo tus datos… {added}',
+    'Health data from Garmin': 'Datos de salud de Garmin',
+    'sleep, heart rate, steps, weight and food · leave this off if the iPhone app sends them': 'sueño, frecuencia cardíaca, pasos, peso y comida · déjalo desactivado si los envía la app del iPhone',
+    On: 'Activo',
     'Garmin key': 'Clave de Garmin',
     'Workouts to bring in': 'Entrenamientos que traer',
     'Garmin gives this key to you alone, for your own use. This server keeps it to fetch your data from Garmin, and whoever runs the server can read it.':
@@ -571,8 +575,8 @@ export const esES: Catalog = {
     'Check now': 'Comprobar ahora',
     Disconnect: 'Desconectar',
     'Disconnect Garmin Connect?': '¿Desconectar Garmin Connect?',
-    'The server forgets your key and stops fetching. Workouts that are here stay. You can also delete the key in Garmin Connect.':
-      'El servidor olvida tu clave y deja de obtener datos. Los entrenamientos que ya están aquí se quedan. También puedes eliminar la clave en Garmin Connect.',
+    'The server forgets your key and stops fetching. What is here stays. You can also delete the key in Garmin Connect.':
+      'El servidor olvida tu clave y deja de obtener datos. Lo que ya está aquí se queda. También puedes eliminar la clave en Garmin Connect.',
 
     // components/ChunkBoundary.tsx
     'This part of the dashboard could not be loaded': 'No se pudo cargar esta parte del panel',
@@ -698,8 +702,8 @@ export const esES: Catalog = {
     'Health trends': 'Tendencias de salud',
     'Loading metrics…': 'Cargando las métricas…',
     'No health data in this range': 'No hay datos de salud en este periodo',
-    'Daily metrics (sleep, resting HR, HRV, weight, steps) sync from HealthKit via the iOS app. Widen the range or check the app is logged in.':
-      'Las métricas diarias (sueño, FC en reposo, VFC, peso, pasos) se sincronizan desde HealthKit a través de la app de iOS. Amplía el periodo o comprueba que la app tiene la sesión iniciada.',
+    'Daily metrics (sleep, resting HR, HRV, weight, steps) come from the iOS app, or from Garmin Connect if you switched that on in Settings. Widen the range, or check that the app is logged in.':
+      'Las métricas diarias (sueño, FC en reposo, VFC, peso, pasos) llegan desde la app de iOS, o desde Garmin Connect si lo has activado en Ajustes. Amplía el periodo o comprueba que la app tiene la sesión iniciada.',
     'week of {date}': 'semana del {date}',
 
     // components/SleepTimesChart.tsx

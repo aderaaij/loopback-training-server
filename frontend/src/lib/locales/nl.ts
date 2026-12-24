@@ -194,8 +194,8 @@ export const nl: Catalog = {
     'Health trends': 'Gezondheidstrends',
     'Loading metrics…': 'Metingen laden…',
     'No health data in this range': 'Geen gezondheidsgegevens in deze periode',
-    'Daily metrics (sleep, resting HR, HRV, weight, steps) sync from HealthKit via the iOS app. Widen the range or check the app is logged in.':
-      'Dagelijkse metingen (slaap, rusthartslag, HRV, gewicht, stappen) komen via de iOS-app uit HealthKit. Kies een langere periode of controleer of de app is ingelogd.',
+    'Daily metrics (sleep, resting HR, HRV, weight, steps) come from the iOS app, or from Garmin Connect if you switched that on in Settings. Widen the range, or check that the app is logged in.':
+      'Dagelijkse metingen (slaap, rusthartslag, HRV, gewicht, stappen) komen uit de iOS-app, of uit Garmin Connect als je dat bij Instellingen hebt aangezet. Kies een langere periode of controleer of de app is ingelogd.',
     'week of {date}': 'week van {date}',
 
     // components/SleepTimesChart.tsx
@@ -990,6 +990,10 @@ export const nl: Catalog = {
     'Make a key there and copy it. Choose how long it works; after that you need a new one.':
       'Maak daar een sleutel en kopieer hem. Kies hoelang hij werkt; daarna heb je een nieuwe nodig.',
     'Paste it here.': 'Plak hem hier.',
+    'Fetching your data… {added}': 'Je gegevens ophalen… {added}',
+    'Health data from Garmin': 'Gezondheidsgegevens van Garmin',
+    'sleep, heart rate, steps, weight and food · leave this off if the iPhone app sends them': 'slaap, hartslag, stappen, gewicht en voeding · laat dit uit als de iPhone-app ze stuurt',
+    On: 'Actief',
     'Garmin key': 'Garmin-sleutel',
     'Workouts to bring in': 'Trainingen om op te halen',
     'Garmin gives this key to you alone, for your own use. This server keeps it to fetch your data from Garmin, and whoever runs the server can read it.':
@@ -1007,8 +1011,8 @@ export const nl: Catalog = {
     'Check now': 'Nu kijken',
     Disconnect: 'Ontkoppelen',
     'Disconnect Garmin Connect?': 'Garmin Connect ontkoppelen?',
-    'The server forgets your key and stops fetching. Workouts that are here stay. You can also delete the key in Garmin Connect.':
-      'De server vergeet je sleutel en haalt niets meer op. Trainingen die er al staan, blijven. Je kunt de sleutel ook in Garmin Connect verwijderen.',
+    'The server forgets your key and stops fetching. What is here stays. You can also delete the key in Garmin Connect.':
+      'De server vergeet je sleutel en haalt niets meer op. Wat er al staat, blijft. Je kunt de sleutel ook in Garmin Connect verwijderen.',
 
     // components/ChunkBoundary.tsx
     'This part of the dashboard could not be loaded': 'Dit deel van het dashboard kon niet worden geladen',

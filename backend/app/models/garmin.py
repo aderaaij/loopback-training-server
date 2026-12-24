@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Integer, String, Text, func, text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -30,6 +30,15 @@ class GarminLink(Base):
     access_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Workouts from this day on are still to be looked at.
     read_from: Mapped[date] = mapped_column(Date, nullable=False)
+    # The daily figures, sleep and food (app/garmin_health.py). Off unless asked
+    # for: with the iPhone app they come from Apple Health already, and with
+    # both the last one to write a day wins.
+    health: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    # How far back to go, and how far back it has come.
+    health_from: Mapped[date | None] = mapped_column(Date, nullable=True)
+    health_reached: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # When the latest days were last read.
+    health_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Null while the sync is stopped, because Garmin refused the key.
     next_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
