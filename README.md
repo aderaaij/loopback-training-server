@@ -9,6 +9,10 @@ It is the server half of **Loopback – Running Coach**, an open-source app for 
 
 **Website: [loopback.ardenlab.dev](https://loopback.ardenlab.dev/)**
 
+[![Twelve seconds of the loop on a running track: the coach writes the plan, Loopback Server keeps it, the iPhone sends it to the Apple Watch, you run, and the run goes back](.github/assets/loop.webp)](https://loopback.ardenlab.dev/#loop-title)
+
+[Watch the film](https://loopback.ardenlab.dev/#loop-title) (70 seconds, with sound), or [the one for people who host their own services](https://loopback.ardenlab.dev/video/self-hosted.mp4) (52 seconds, with sound): the quick start, the parts, the MCP endpoint and what you choose to share.
+
 Built with FastAPI, PostgreSQL, SQLAlchemy, and React. The MCP (Model Context Protocol) endpoint is part of the same container and needs no setup of its own.
 
 > **This is the server half of a two-part system — you also need the [Loopback iOS app](https://github.com/aderaaij/loopback-training-app).** The app is what feeds the server: it syncs Apple HealthKit workouts and daily health metrics to it, and installs queued workouts on Apple Watch. The server runs fine on its own (API, dashboard, MCP), but without the app only what you import from files gets in, there is no daily health data, and nothing gets workouts onto your watch. The app installs from the **[public TestFlight beta](https://testflight.apple.com/join/fV73tucs)** (iOS 26), or builds from source.
