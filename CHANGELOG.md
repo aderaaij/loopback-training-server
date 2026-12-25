@@ -12,6 +12,11 @@ System screen.
 
 ## [Unreleased]
 
+## [0.1.64] — 2026-12-25
+
+Workouts from a file, so runs recorded without an iPhone can be in Loopback
+too. There is no migration.
+
 ### Added
 
 - **Import workouts from FIT and GPX files.** The Workouts screen has an
@@ -23,7 +28,13 @@ System screen.
   you imported, its version takes over and keeps your shoes, fuelling and plan
   link and the coach's analysis. FIT support was tried with sample files from
   several devices and not with a watch of our own, so tell us about a file that
-  does not come out right. There is no migration.
+  does not come out right.
+
+### Changed
+
+- The workout list shows the year on dates from other years.
+- Hikes and swims are called that on the dashboard. They showed as the raw
+  type.
 
 ## [0.1.63] — 2026-12-23
 
