@@ -240,6 +240,12 @@ export function fmtDayYear(iso: string | null | undefined): string {
   return `${d.getDate()} ${shortName(d, 'month')} ${d.getFullYear()}`
 }
 
+/** "30 JUN", and "30 JUN 2019" when that was another year: for a list that goes back further than one. */
+export function fmtDayPast(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  return parseDate(iso).getFullYear() === new Date().getFullYear() ? fmtDay(iso) : fmtDayYear(iso)
+}
+
 /** "THU 2 JUL · 07:00" style. */
 export function fmtDowDayTime(iso: string | null | undefined): string {
   if (!iso) return '—'

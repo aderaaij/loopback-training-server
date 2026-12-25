@@ -305,3 +305,11 @@ test('every day of two years is in a week that starts on the chosen weekday, at 
     assert.deepEqual(wrong, [], `weeks starting on ${weekStart}`)
   }
 })
+
+test('a day of another year says which', async () => {
+  const { fmtDayPast } = await import('../src/lib/format.ts')
+  const year = new Date().getFullYear()
+  assert.equal(fmtDayPast(`${year}-02-17`), '17 FEB')
+  assert.equal(fmtDayPast('2019-02-17'), '17 FEB 2019')
+  assert.equal(fmtDayPast(null), '—')
+})
