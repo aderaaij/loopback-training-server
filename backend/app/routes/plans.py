@@ -50,9 +50,15 @@ def _progress_by_plan(db: DbSession, user: User, plans: list[Plan]) -> dict[uuid
     sessions — completed when a strength workout landed on the session's date
     (the same date-matching the calendar's `completed` flag uses), skipped
     when the date passed unmatched, remaining otherwise. A workout's date is
-    its own day and "passed" is by the athlete's today (app/local_day.py)."""
+    its own day and "passed" is by the athlete's today (app/local_day.py).
+
+    A run the athlete may leave out (`optional`) that is still open after its
+    day counts as skipped too: it was let go, and a plan that ends on one is
+    not kept waiting for it."""
     if not plans:
         return {}
+    tz = athlete_zone(user)
+    today = today_for(user)
     rows = db.execute(
         select(WorkoutQueue.plan_id, WorkoutQueue.status, func.count())
         .where(WorkoutQueue.user_id == user.id, WorkoutQueue.plan_id.in_([p.id for p in plans]))
@@ -69,11 +75,23 @@ def _progress_by_plan(db: DbSession, user: User, plans: list[Plan]) -> dict[uuid
         else:
             p.runs_remaining += count
 
+    for plan_id, when in db.execute(
+        select(WorkoutQueue.plan_id, WorkoutQueue.scheduled_date).where(
+            WorkoutQueue.user_id == user.id,
+            WorkoutQueue.plan_id.in_([p.id for p in plans]),
+            WorkoutQueue.optional.is_(True),
+            WorkoutQueue.status.notin_(("completed", "skipped")),
+            WorkoutQueue.scheduled_date.is_not(None),
+        )
+    ):
+        if day_in(when, tz) < today:
+            out[plan_id].runs_remaining -= 1
+            out[plan_id].runs_skipped += 1
+
     sessions_by_plan = {p.id: resolve_sessions((p.metadata_ or {}).get("schedule")) for p in plans}
     dates = [s["date"] for sessions in sessions_by_plan.values() for s in sessions]
     if dates:
         lo, hi = instants_around(min(dates), max(dates))
-        tz = athlete_zone(user)
         done_dates = {
             workout_day(start, recorded_in, tz)
             for start, recorded_in in db.execute(
@@ -85,7 +103,6 @@ def _progress_by_plan(db: DbSession, user: User, plans: list[Plan]) -> dict[uuid
                 )
             )
         }
-        today = today_for(user)
         for plan_id, sessions in sessions_by_plan.items():
             for s in sessions:
                 p = out.setdefault(plan_id, PlanProgress())

@@ -439,6 +439,7 @@ export function PlanDetail() {
                 </div>
                 <div className="row-meta">{q.scheduled_date ? fmtDowDayTime(q.scheduled_date) : t('unscheduled')}</div>
               </div>
+              {q.optional && <StatusPill status="optional" />}
               <StatusPill status={q.status} />
             </div>
           ))}

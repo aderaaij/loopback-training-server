@@ -23,12 +23,14 @@ function eventStyle(e: CalendarEntry): { bg: string; col: string } {
  * How each status is marked on a calendar chip, in one place. Typed by
  * `EntryStatus`, so adding a status fails to compile until it's listed here.
  * Skipped has no icon (its strikethrough says it) but screen readers still
- * hear the label.
+ * hear the label. The same goes for an optional run that was left out, which
+ * is only dimmed.
  */
 const STATUS_MARK: Record<EntryStatus, { icon: Icon | null; srOnly: boolean }> = {
   completed: { icon: Check, srOnly: false },
   missed: { icon: X, srOnly: false },
   skipped: { icon: null, srOnly: true },
+  optional: { icon: null, srOnly: true },
   upcoming: { icon: null, srOnly: false },
 }
 
@@ -41,6 +43,8 @@ function markLabel(status: EntryStatus): string {
       return t('Missed')
     case 'skipped':
       return t('Skipped')
+    case 'optional':
+      return t('Optional')
     case 'upcoming':
       return t('Upcoming')
   }
@@ -193,7 +197,12 @@ export function Calendar() {
                       const attrs = {
                         className: `cal-event ${status}`,
                         style: { background: st.bg, color: st.col },
-                        title: status === 'upcoming' ? e.title : `${e.title} · ${markLabel(status)}`,
+                        title:
+                          status !== 'upcoming'
+                            ? `${e.title} · ${markLabel(status)}`
+                            : e.optional
+                              ? `${e.title} · ${t('Optional')}`
+                              : e.title,
                       }
                       const label = (
                         <>
@@ -287,6 +296,7 @@ export function Calendar() {
                     </div>
                   </div>
                   {e.conflict && <ConflictPill />}
+                  {e.optional && status === 'upcoming' && <StatusPill status="optional" />}
                   <StatusPill status={status === 'upcoming' ? (e.status ?? 'planned') : status} />
                 </>
               )

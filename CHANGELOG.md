@@ -12,6 +12,21 @@ System screen.
 
 ## [Unreleased]
 
+This changes the database, which happens by itself at the first start.
+
+### Added
+
+- **Optional sessions.** The coach can plan a session as one you may leave out,
+  such as an extra easy run for a week that goes well. It is on the watch like
+  any other and counts when you do it. When its day passes without it, it is
+  not a missed session: the coach does not find it among the missed workouts,
+  the calendar shows it as optional, and the plan counts it with the sessions
+  you let go, so a plan is not kept open by one. Ask the coach to make a run
+  optional; it can do that for one that is already on the watch. The schedule
+  check still counts an optional session, so a week is sound when you do run
+  it. The phone app goes by it from its next version; an older one still asks
+  why the run was missed.
+
 ## [0.1.64] — 2026-12-25
 
 Workouts from a file, so runs recorded without an iPhone can be in Loopback

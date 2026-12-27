@@ -322,6 +322,7 @@ class TrainingClient:
         description: str | None = None,
         workout_data: dict | None = None,
         plan_id: str | None = None,
+        optional: bool = False,
     ) -> list | dict:
         """Create a new queue item. Sends camelCase keys as required by the API."""
         body: dict[str, Any] = {
@@ -334,6 +335,8 @@ class TrainingClient:
             body["workoutData"] = workout_data
         if plan_id is not None:
             body["planId"] = plan_id
+        if optional:
+            body["optional"] = True
         return await self._request("POST", "/api/queue", json=body)
 
     async def update_queue_item(self, item_id: str, **fields: Any) -> list | dict:
@@ -345,6 +348,7 @@ class TrainingClient:
             "description": "description",
             "workout_data": "workoutData",
             "plan_id": "planId",
+            "optional": "optional",
         }
         for key, value in fields.items():
             if value is not None and key in key_map:
@@ -432,6 +436,10 @@ class TrainingClient:
         if isinstance(inventory, list):
             for item in inventory:
                 if item.get("complete"):
+                    continue
+                # A session the athlete may leave out is not missed by being
+                # left out.
+                if item.get("optional"):
                     continue
                 y, m, d = item.get("year"), item.get("month"), item.get("day")
                 if not all(v is not None for v in (y, m, d)):

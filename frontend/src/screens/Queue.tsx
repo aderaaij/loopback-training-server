@@ -156,6 +156,7 @@ export function Queue() {
                       <div className="q-title">{q.title}</div>
                       <div className="q-meta">{metaParts.join(' · ')}</div>
                     </div>
+                    {q.optional && <StatusPill status="optional" />}
                     <StatusPill status={q.status} />
                     <button className="q-del" title={t('Delete queue item')} onClick={() => setDeleting(q)}>
                       <Trash size={16} />

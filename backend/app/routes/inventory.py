@@ -79,16 +79,20 @@ def get_inventory(db: DbSession, user: CurrentUser):
     # The device only knows a run as complete when it was started from the
     # watch's schedule. A session the athlete linked a workout to afterwards
     # is completed on the queue item instead, and counts just the same.
-    completed_ids = set(
-        db.scalars(
-            select(WorkoutQueue.id).where(
+    # Whether the athlete may leave a session out is known to the queue item
+    # alone, and whoever looks here for missed runs has to know it.
+    queued = {
+        item_id: (queue_status, optional)
+        for item_id, queue_status, optional in db.execute(
+            select(WorkoutQueue.id, WorkoutQueue.status, WorkoutQueue.optional).where(
                 WorkoutQueue.user_id == user.id,
-                WorkoutQueue.status == "completed",
                 WorkoutQueue.id.in_([i.id for i in items]),
             )
         )
-    )
+    }
     out = [InventoryItemRead.model_validate(i) for i in items]
     for row in out:
-        row.complete = row.complete or row.id in completed_ids
+        queue_status, optional = queued.get(row.id, (None, False))
+        row.complete = row.complete or queue_status == "completed"
+        row.optional = optional
     return out

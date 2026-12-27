@@ -24,6 +24,8 @@ class QueueItemCreate(BaseModel):
     # Optional explicit override; when omitted the route derives it from
     # workout_data.scheduledDate so existing callers keep working unchanged.
     scheduled_date: Instant | None = Field(default=None, alias="scheduledDate")
+    # The athlete may leave it out (models/queue.py).
+    optional: bool = False
 
 
 class QueueItemRead(BaseModel):
@@ -40,6 +42,9 @@ class QueueItemRead(BaseModel):
     # The pair of shoes picked for this session ahead of the run, null when
     # none is (PUT /api/workouts/queue/{id}/shoe sets it).
     planned_shoe_id: uuid.UUID | None = None
+    # The athlete may leave it out: undone after its day it is not a missed
+    # session (models/queue.py).
+    optional: bool = False
     created_at: datetime
     fetched_at: datetime | None
     completed_at: datetime | None
@@ -91,6 +96,8 @@ class QueueItemUpdate(BaseModel):
     workout_data: Composition | None = Field(default=None, alias="workoutData")
     plan_id: uuid.UUID | None = Field(default=None, alias="planId")
     scheduled_date: Instant | None = Field(default=None, alias="scheduledDate")
+    # Left out, it stays as it is; false makes the session an ordinary one.
+    optional: bool | None = None
 
 
 class QueueStatusUpdate(BaseModel):

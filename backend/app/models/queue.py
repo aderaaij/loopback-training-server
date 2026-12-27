@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, func, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -30,6 +30,14 @@ class WorkoutQueue(Base):
     planned_shoe_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("shoe.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # The athlete may leave this session out. It goes on the watch like any
+    # other and counts like any other when it is done; left undone, it is not
+    # a missed one once its day has passed: nobody asks about it, and the
+    # plan's progress has it with the sessions let go (`_progress_by_plan` in
+    # routes/plans.py). The status says nothing of this and stays what it was:
+    # whoever reads a session's state looks at this beside it. A column for
+    # the reason planned_shoe_id is one.
+    optional: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

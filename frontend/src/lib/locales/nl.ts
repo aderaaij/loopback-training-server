@@ -702,6 +702,7 @@ export const nl: Catalog = {
     completed: 'voltooid',
     skipped: 'overgeslagen',
     missed: 'gemist',
+    optional: 'optioneel',
     planned: 'gepland',
     active: 'actief',
     archived: 'gearchiveerd',
@@ -769,6 +770,7 @@ export const nl: Catalog = {
     Completed: 'Voltooid',
     Missed: 'Gemist',
     Skipped: 'Overgeslagen',
+    Optional: 'Optioneel',
     Upcoming: 'Komend',
     'runs from the watch queue · strength from plan schedules':
       "runs uit de wachtrij voor het horloge · kracht uit de schema's",

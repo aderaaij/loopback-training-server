@@ -293,6 +293,13 @@ class BatchWorkoutItem(BaseModel):
     title: str = Field(description="Display name for the queue item.")
     description: str | None = None
     planId: str | None = Field(default=None, description="UUID of the training plan this workout belongs to.")
+    optional: bool = Field(
+        default=False,
+        description=(
+            "True for a session the athlete may leave out: not done, it does not count as missed. "
+            "See create_workout."
+        ),
+    )
     workoutData: WorkoutComposition
 
 

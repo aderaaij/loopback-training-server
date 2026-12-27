@@ -135,6 +135,8 @@ export function statusLabel(status: string): string {
       return t('skipped')
     case 'missed':
       return t('missed')
+    case 'optional':
+      return t('optional')
     case 'planned':
       return t('planned')
     case 'active':

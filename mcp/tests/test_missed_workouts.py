@@ -58,6 +58,17 @@ async def test_run_without_feedback_is_missed(backend):
     assert missed[0]["daysMissed"] == 1
 
 
+async def test_a_run_the_athlete_may_leave_out_is_not_missed(backend):
+    backend([{**_inventory_item(_day(-1)), "optional": True}], [])
+    assert await client.get_missed_workouts() == []
+
+
+async def test_a_server_that_names_no_optional_runs_reads_as_before(backend):
+    # An inventory row without the key, as a backend before the flag sent it.
+    backend([_inventory_item(_day(-3))], [])
+    assert [m["daysMissed"] for m in await client.get_missed_workouts()] == [3]
+
+
 async def test_skipped_run_is_settled(backend):
     backend([_inventory_item(_day(-2))], [_feedback("skip", _day(-2))])
     assert await client.get_missed_workouts() == []

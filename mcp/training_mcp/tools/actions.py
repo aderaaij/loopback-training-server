@@ -34,7 +34,9 @@ async def get_device_workouts() -> dict | list:
 
     Returns:
         List of on-device workouts, each with: id, display_name, year, month, day,
-        hour, minute, complete (whether the workout has been done), synced_at.
+        hour, minute, complete (whether the workout has been done), optional
+        (the athlete may leave it out: past its day and not complete, it is not
+        a missed one), synced_at.
     """
     try:
         return await client.get_inventory()

@@ -36,10 +36,11 @@ async def get_pending_workouts() -> dict | list:
 
     Returns:
         List of pending queue items, each with: id, activity_type, title,
-        description, workout_data, status, planned_shoe_id, created_at,
-        fetched_at, completed_at. `planned_shoe_id` is the pair of shoes
-        picked for the session ahead of the run (an id from get_shoes), null
-        when none is; plan_shoe sets it.
+        description, workout_data, status, planned_shoe_id, optional,
+        created_at, fetched_at, completed_at. `planned_shoe_id` is the pair of
+        shoes picked for the session ahead of the run (an id from get_shoes),
+        null when none is; plan_shoe sets it. `optional` is true for a session the athlete may leave out (see
+        create_workout): not done, it is not a missed one.
     """
     try:
         return await client.get_pending_queue()
@@ -70,9 +71,11 @@ async def list_queued_workouts(
     Returns:
         List of queue items sorted by creation date (newest first), each with:
         id, activity_type, title, description, workout_data, status,
-        planned_shoe_id, created_at, fetched_at, completed_at.
+        planned_shoe_id, optional, created_at, fetched_at, completed_at.
         `planned_shoe_id` is the pair of shoes picked for the session ahead of
         the run (an id from get_shoes), null when none is; plan_shoe sets it.
+        `optional` is true for a session the athlete may leave out (see
+        create_workout): not done, it is not a missed one.
 
         When `limit` cut the list short the answer is an object instead:
         `truncated` says what is missing and how to get it, `items` is the list.
@@ -103,6 +106,7 @@ async def create_workout(
     cooldown: JsonTolerant[WorkoutStep | None] = None,
     description: str | None = None,
     plan_id: str | None = None,
+    optional: bool = False,
 ) -> dict | list:
     """
     Create a structured workout and queue it for the user's Apple Watch.
@@ -129,6 +133,16 @@ async def create_workout(
         cooldown: Optional cooldown step (goal + optional alert).
         description: Optional text description of the workout.
         plan_id: Optional UUID of the training plan this workout belongs to.
+        optional: True for a session the athlete may leave out, such as an
+            extra easy run for a week that goes well. It goes on the watch
+            like any other and counts like any other when it is done. When
+            its day passes without it, it is not a missed session: the app
+            does not ask the athlete why, get_missed_workouts leaves it out,
+            and the plan's progress has it with the sessions let go. Use it
+            when the athlete says a run is optional or you plan one as a
+            bonus, and build the week so that it works without it. The
+            schedule check still counts its distance, so the week is sound
+            when the athlete does run it.
 
     Returns:
         The created queue item object, plus a `validation` list of
@@ -200,6 +214,7 @@ async def create_workout(
             description=description,
             workout_data=workout_data,
             plan_id=plan_id,
+            optional=optional,
         )
     except Exception as e:
         logger.exception(f"Error in create_workout: {e}")
@@ -221,6 +236,7 @@ async def update_queued_workout(
     clear_cooldown: bool = False,
     description: str | None = None,
     plan_id: str | None = None,
+    optional: bool | None = None,
 ) -> dict | list:
     """
     Update an existing queued workout. Only provided fields are changed.
@@ -232,7 +248,8 @@ async def update_queued_workout(
 
     It changes the queue, which the phone reads once. A session the phone
     already has (status "fetched" or "synced") stays as it was on the watch:
-    use edit_scheduled_workout for that one.
+    use edit_scheduled_workout for that one. `optional` is the exception: it
+    is not on the watch, so it is changed here for a session in any status.
 
     Args:
         item_id: UUID of the queue item (from get_pending_workouts).
@@ -248,6 +265,9 @@ async def update_queued_workout(
         clear_cooldown: Set true to remove the existing cooldown.
         description: New text description.
         plan_id: UUID of the training plan to assign this workout to.
+        optional: True makes it a session the athlete may leave out, false an
+            ordinary one again (see create_workout). Omit to leave it as it
+            is.
 
     Returns:
         The updated queue item object. `watch_note` is added when the phone
@@ -309,6 +329,7 @@ async def update_queued_workout(
             description=description,
             workout_data=existing_data if updated else None,
             plan_id=plan_id,
+            optional=optional,
         )
         if updated and isinstance(result, dict) and result.get("status") in ("fetched", "synced"):
             result["watch_note"] = (
@@ -362,7 +383,9 @@ async def batch_create_workouts(workouts: list[BatchWorkoutItem]) -> dict | list
     Args:
         workouts: Workouts to queue — see the input schema for the full
             structure. Omit workoutData.id to have a UUID generated per
-            workout. Set planId to link a workout to a training plan.
+            workout. Set planId to link a workout to a training plan, and
+            optional to true for a session the athlete may leave out (see
+            create_workout).
 
     Example:
         workouts: [
@@ -406,6 +429,8 @@ async def batch_create_workouts(workouts: list[BatchWorkoutItem]) -> dict | list
                 body["description"] = w.description
             if w.planId is not None:
                 body["planId"] = w.planId
+            if w.optional:
+                body["optional"] = True
             items.append(body)
         return await client.create_queue_items_batch(items)
     except Exception as e:
