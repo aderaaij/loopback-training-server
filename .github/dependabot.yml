@@ -69,9 +69,9 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
 
-  # Most actions are used by their major version (actions/checkout@v4), which
-  # follows its own minor releases. What this moves is an action pinned to a
-  # commit.
+  # Every action is pinned to a commit, with its version in a comment behind it,
+  # because a tag can be moved to other code. This raises both. An action added
+  # later is pinned the same way.
   - package-ecosystem: github-actions
     directory: /
     schedule:
