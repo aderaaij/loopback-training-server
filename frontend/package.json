@@ -16,7 +16,7 @@
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/space-grotesk": "^5.3.1",
     "@phosphor-icons/react": "^2.1.10",
-    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-query": "^5.108.9",
     "leaflet": "^1.9.4",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
@@ -24,7 +24,7 @@
     "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
-    "@babel/core": "^8.1.8",
+    "@babel/core": "^8.1.9",
     "@rolldown/plugin-babel": "^0.3.2",
     "@types/babel__core": "^7.20.5",
     "@types/leaflet": "^1.9.23",
@@ -35,6 +35,6 @@
     "babel-plugin-react-compiler": "^1.0.0",
     "oxlint": "^1.98.0",
     "typescript": "~6.0.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.5"
   }
 }
