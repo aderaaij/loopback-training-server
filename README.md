@@ -2,10 +2,13 @@
 
 [![CI](https://github.com/aderaaij/loopback-training-server/actions/workflows/ci.yml/badge.svg)](https://github.com/aderaaij/loopback-training-server/actions/workflows/ci.yml)
 [![Docker image](https://github.com/aderaaij/loopback-training-server/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/aderaaij/loopback-training-server/actions/workflows/docker-publish.yml)
+[![Star this repository on GitHub](https://img.shields.io/github/stars/aderaaij/loopback-training-server?style=social)](https://github.com/aderaaij/loopback-training-server)
 
 **A self-hosted running coach for Claude, ChatGPT or another AI assistant.** The assistant you already use connects to the built-in MCP endpoint and does more than read your data: the training plan it writes becomes structured workouts on your Apple Watch, and each finished run comes back linked to the workout it was planned as. Loopback Server keeps your runs, sleep and recovery data from Apple Health next to your plans, and a web dashboard shows the same data to athletes and admins.
 
 It is the server half of **Loopback – Running Coach**, an open-source app for iPhone and Apple Watch.
+
+<a href="https://apps.apple.com/app/loopback-running-coach/id6833410252"><img src=".github/assets/download-on-the-app-store.svg" alt="Download Loopback – Running Coach on the App Store" height="40"></a>
 
 **Website: [loopback.ardenlab.dev](https://loopback.ardenlab.dev/)**
 
