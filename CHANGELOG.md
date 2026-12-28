@@ -12,6 +12,9 @@ System screen.
 
 ## [Unreleased]
 
+## [0.1.65] — 2026-12-28
+
+A session the coach plans as optional is not a missed one when you leave it.
 This changes the database, which happens by itself at the first start.
 
 ### Added
