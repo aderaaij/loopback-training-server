@@ -540,6 +540,8 @@ export interface QueueItem {
   plan_id: string | null
   status: string // pending | fetched | synced | completed
   scheduled_date: string | null
+  /** The athlete may leave it out: not done, it is not a missed session. */
+  optional: boolean
   created_at: string
   fetched_at: string | null
   completed_at: string | null
@@ -1056,6 +1058,8 @@ export interface CalendarEntry {
   /** The recorded workout, once there is one. */
   workoutId: string | null
   completed: boolean
+  /** A run the athlete may leave out; never true for a strength session. */
+  optional: boolean
   conflict: boolean
 }
 

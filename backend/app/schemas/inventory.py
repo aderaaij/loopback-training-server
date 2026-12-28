@@ -32,4 +32,7 @@ class InventoryItemRead(BaseModel):
     hour: int | None
     minute: int | None
     complete: bool
+    # The session behind it is one the athlete may leave out (the queue
+    # item's `optional`): past its day and not complete, it is not missed.
+    optional: bool = False
     synced_at: datetime

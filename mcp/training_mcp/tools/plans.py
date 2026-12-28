@@ -292,12 +292,15 @@ async def get_plan_workouts(plan_id: str) -> dict | list:
         created (oldest first). That need not be the order they are scheduled
         in: sort by scheduled_date to read them as a calendar. Each has: id,
         activity_type, title, description, workout_data (the full
-        composition), plan_id, status, scheduled_date, created_at,
+        composition), plan_id, status, scheduled_date, optional, created_at,
         fetched_at, completed_at.
 
         status is "pending" (waiting for the phone), "fetched" (the phone has
         it), "synced" (on the watch), "completed" or "skipped"; completed and
-        skipped sessions stay in the list. An empty list means the plan has
+        skipped sessions stay in the list. `optional` is true for a session
+        the athlete may leave out (see create_workout): one that is past its
+        day and neither completed nor skipped was left out, not missed, and
+        keeps the status it had. An empty list means the plan has
         nothing queued. An id that is not one of the athlete's plans returns
         {"error": ...}.
     """
@@ -586,7 +589,9 @@ async def get_training_calendar(
         through validate_plan instead. A run also has queueId, the session's
         id in the queue, and plannedShoeId, the pair of shoes picked for it
         ahead of the run (an id from get_shoes; null when none, see
-        plan_shoe).
+        plan_shoe). `optional` is true for a run the athlete may leave out
+        (see create_workout): past its day and not completed, it was left
+        out, not missed.
     """
     try:
         return await client.get_training_calendar(date_from=date_from, date_to=date_to)

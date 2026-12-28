@@ -68,6 +68,7 @@ def _new_item(user, payload: QueueItemCreate, created_at: datetime | None = None
         workout_data=dated_composition(without_history(payload.workout_data), payload.scheduled_date),
         plan_id=payload.plan_id,
         scheduled_date=payload.scheduled_date or _scheduled_date_from_data(payload.workout_data),
+        optional=payload.optional,
         # Left out, the database fills it in.
         **({"created_at": created_at} if created_at is not None else {}),
     )
@@ -244,6 +245,9 @@ def update_queue_item(item_id: uuid.UUID, payload: QueueItemUpdate, db: DbSessio
     if payload.plan_id is not None:
         _own_plan(db, user, payload.plan_id)
         item.plan_id = payload.plan_id
+    if payload.optional is not None:
+        # Nothing of this is on the watch, so there is nothing to send there.
+        item.optional = payload.optional
 
     db.commit()
     db.refresh(item)

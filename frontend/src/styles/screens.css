@@ -300,6 +300,9 @@ a.cal-event:hover {
   opacity: 0.55;
   text-decoration: line-through;
 }
+.cal-event.optional {
+  opacity: 0.55;
+}
 .cal-sr {
   position: absolute;
   width: 1px;

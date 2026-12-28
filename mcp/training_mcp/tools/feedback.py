@@ -70,6 +70,8 @@ async def get_missed_workouts() -> dict | list:
     This is a convenience tool that cross-references the on-device workout inventory
     with existing feedback to find workouts that are overdue and haven't been addressed.
     A run that was moved and then also went past its new day counts as missed again.
+    A session the athlete may leave out (`optional`, see create_workout) is never
+    in this list: left out, it was not missed.
 
     Returns:
         List of missed workouts, each with: workoutId, displayName, scheduledDate, daysMissed.

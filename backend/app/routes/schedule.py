@@ -134,6 +134,9 @@ def build_calendar(
             "plannedShoeId": str(r.planned_shoe_id) if r.planned_shoe_id else None,
             "workoutId": str(workout_for_run[r.id]) if r.id in workout_for_run else None,
             "completed": r.status == "completed",
+            # The athlete may leave it out: past its day and not done, it is
+            # not a missed run (models/queue.py).
+            "optional": r.optional,
             "conflict": False,
         })
 
@@ -161,6 +164,7 @@ def build_calendar(
                 "plannedShoeId": None,
                 "workoutId": str(done_by_date[d]) if d in done_by_date else None,
                 "completed": d in done_by_date,
+                "optional": False,
                 "conflict": False,
             })
 

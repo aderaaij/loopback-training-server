@@ -320,6 +320,7 @@ def _move_sessions(db: Session, user, plan: Plan, shift: Shift, resume: date) ->
             workout_data=None if again is None else {**again, "id": str(new_id)},
             scheduled_date=later,
             planned_shoe_id=item.planned_shoe_id,
+            optional=item.optional,
         ))
         db.flush()
         _copy_fuel_plan(db, item.id, new_id)

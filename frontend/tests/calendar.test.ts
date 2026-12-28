@@ -11,6 +11,8 @@ const TODAY = '2026-12-10'
 
 // A run carries its queue status; a strength session carries none.
 const run = (date: string, status: string | null, completed = false) => ({ date, status, completed })
+// One the athlete may leave out.
+const extra = (date: string, status: string | null, completed = false) => ({ ...run(date, status, completed), optional: true })
 const strength = (date: string, completed = false) => ({ date, status: null, completed })
 
 test('a session in the past that was not done is missed', () => {
@@ -40,6 +42,20 @@ test('a completed session is completed, whenever it was', () => {
 test('a skipped run is skipped, not missed', () => {
   assert.equal(entryStatus(run('2026-12-01', 'skipped'), TODAY), 'skipped')
   assert.equal(entryStatus(run('2026-12-20', 'skipped'), TODAY), 'skipped')
+})
+
+test('an optional run that was left out is not missed', () => {
+  assert.equal(entryStatus(extra('2026-12-09', 'synced'), TODAY), 'optional')
+  assert.equal(entryStatus(extra('2026-12-01', 'pending'), TODAY), 'optional')
+  // An ordinary run of the same day is.
+  assert.equal(entryStatus({ ...run('2026-12-09', 'synced'), optional: false }, TODAY), 'missed')
+})
+
+test('an optional run is like any other until its day has passed, and when it was done or skipped', () => {
+  assert.equal(entryStatus(extra(TODAY, 'synced'), TODAY), 'upcoming')
+  assert.equal(entryStatus(extra('2026-12-13', 'pending'), TODAY), 'upcoming')
+  assert.equal(entryStatus(extra('2026-12-06', 'completed', true), TODAY), 'completed')
+  assert.equal(entryStatus(extra('2026-12-06', 'skipped'), TODAY), 'skipped')
 })
 
 test('a workout recorded for a skipped run counts', () => {

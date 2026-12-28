@@ -165,6 +165,7 @@ function NextUp() {
               </div>
             </div>
             {e.conflict && <ConflictPill />}
+            {e.optional && <StatusPill status="optional" />}
             <StatusPill status={e.status ?? (e.kind === 'strength' ? 'planned' : null)} />
           </button>
         )

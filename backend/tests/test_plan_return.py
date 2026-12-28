@@ -230,6 +230,17 @@ def test_continuing_moves_the_plan_and_its_sessions(client_a):
     assert actions[0]["composition"]["scheduledDate"] == f"{day(29).isoformat()}T07:00:00Z"
 
 
+def test_a_session_planned_again_is_still_one_the_athlete_may_leave_out(client_a):
+    plan = make_plan(client_a)
+    queue(client_a, plan, -20, "Week 2 easy", "completed")
+    lost = queue(client_a, plan, -13, "Week 3 bonus", "synced")
+    assert client_a.patch(f"/api/queue/{lost['id']}", json={"optional": True}).status_code == 200
+    tempo = queue(client_a, plan, -12, "Week 3 tempo", "synced")
+    assert choose(client_a, ill(client_a), "continue").status_code == 200
+    again = {i["title"]: i for i in sessions(client_a).values() if i["id"] not in (lost["id"], tempo["id"])}
+    assert (again["Week 3 bonus"]["optional"], again["Week 3 tempo"]["optional"]) == (True, False)
+
+
 def test_stepping_back_repeats_the_week_that_was_run(client_a):
     plan = make_plan(client_a)
     done = queue(client_a, plan, -20, "Week 2 easy", "completed")

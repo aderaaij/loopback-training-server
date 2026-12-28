@@ -189,6 +189,12 @@ _HEAD = """\
        and optional alerts (pace, heart rate zone, cadence, power).
     3. Use get_pending_workouts to review what's queued and waiting to sync.
     4. Always pass plan_id when creating workouts that belong to a plan.
+    5. A session the athlete may leave out is created with optional=true (create_workout,
+       batch_create_workouts): an extra easy run for a good week, or one the athlete says they
+       often don't get to. It is on the watch like any other and counts when it is done. Left
+       undone it is not a missed session: the app does not ask about it and get_missed_workouts
+       leaves it out. Build the week so that it works without the optional session.
+       update_queued_workout changes it later, also for a session already on the watch.
 
     Feedback tools (missed workout feedback and plan changes from iOS app):
     - get_workout_feedback: Retrieve feedback entries for missed workouts and runs moved or skipped
@@ -207,6 +213,8 @@ _HEAD = """\
       with reason "tired" → suggest reducing volume).
     - dismissed=true means the user closed the prompt without responding — treat like skip with less signal.
     - Use get_missed_workouts to find workouts that are overdue and haven't been addressed yet.
+    - A session marked `optional` that was not done is not a miss. Do not raise it as one, do not
+      ask why, and leave it out when you work out how much of a plan was completed.
     - reason "sick" or "injured" is not a scheduling problem. Ask how they are before talking
       about the run, and do not suggest making the session up. `get_plan_context` may list the
       illness or injury itself under `setbacks`; if it does, follow its `setback_hint`.
