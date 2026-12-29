@@ -25,6 +25,10 @@ FIGURES = (
     "end_heart_rate", "heart_rate_after_1min", "heart_rate_after_2min", "vo2_max",
 )
 
+# How hard a workout was, on Apple's scale, both ends counted. The table holds
+# the two efforts to it as well (`effort_score_range` in models/workout.py).
+EFFORT_SCALE = (1, 10)
+
 _KNOWN_FIELDS = {
     "id", "activityType", "startDate", "endDate",
     "duration", "totalDistance", "totalEnergyBurned", "source", "data",
@@ -32,6 +36,14 @@ _KNOWN_FIELDS = {
     "endHeartRate", "heartRateAfter1Min", "heartRateAfter2Min", "vo2Max",
     "timeZone",
 }
+
+
+def _is_no_number(value: Any) -> bool:
+    """Whether a figure was sent as NaN or infinity."""
+    try:
+        return value is not None and not math.isfinite(float(value))
+    except (TypeError, ValueError, OverflowError):
+        return False  # not a number at all, which the field itself says
 
 
 class WorkoutCreate(BaseModel):
@@ -46,8 +58,9 @@ class WorkoutCreate(BaseModel):
     total_energy_burned: float | None = Field(default=None, alias="totalEnergyBurned")
     source: str | None = None
     plan_workout_id: uuid.UUID | None = Field(default=None, alias="planWorkoutId")
-    effort_score: float | None = Field(default=None, alias="effortScore", ge=1, le=10)
-    estimated_effort_score: float | None = Field(default=None, alias="estimatedEffortScore", ge=1, le=10)
+    # On `EFFORT_SCALE`, or the workout has none (`on_the_scale_or_nothing`).
+    effort_score: float | None = Field(default=None, alias="effortScore")
+    estimated_effort_score: float | None = Field(default=None, alias="estimatedEffortScore")
     end_heart_rate: float | None = Field(default=None, alias="endHeartRate", gt=0, le=300)
     heart_rate_after_1min: float | None = Field(default=None, alias="heartRateAfter1Min", gt=0, le=300)
     heart_rate_after_2min: float | None = Field(default=None, alias="heartRateAfter2Min", gt=0, le=300)
@@ -78,7 +91,7 @@ class WorkoutCreate(BaseModel):
         dropped = set()
         for name in FIGURES:
             value = sent.get(cls.model_fields[name].alias or name, sent.get(name))
-            if value is not None and getattr(workout, name) is None:
+            if _is_no_number(value) and getattr(workout, name) is None:
                 dropped.add(name)
         workout._no_number = frozenset(dropped)
         return workout
@@ -94,10 +107,19 @@ class WorkoutCreate(BaseModel):
         it was part of with it. Dropped rather than refused, for the same
         reason as a zone: the rest of the workout is good, and the phone would
         send it again for ever."""
-        try:
-            return value if value is None or math.isfinite(float(value)) else None
-        except (TypeError, ValueError, OverflowError):
-            return value  # not a number at all, which the field itself says
+        return None if _is_no_number(value) else value
+
+    @field_validator("effort_score", "estimated_effort_score")
+    @classmethod
+    def on_the_scale_or_nothing(cls, value: float | None) -> float | None:
+        """An effort off the scale is none: Apple Health holds a 0 for some
+        workouts, and a client that sends what Health holds had the whole
+        workout refused. Dropped rather than refused, for the same reason as
+        a figure that is no number. Unlike that one it does say something:
+        that there is no effort, as an upload that leaves it out does. So it
+        is not in `_no_number`, and an effort already stored goes."""
+        low, high = EFFORT_SCALE
+        return value if value is not None and low <= value <= high else None
 
     @property
     def recorded_in(self) -> str | None:

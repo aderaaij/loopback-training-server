@@ -12,6 +12,15 @@ System screen.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A workout with an effort of 0 is stored.** Apple Health holds an effort of
+  0 for some workouts, and the server refused the whole workout for it, so it
+  never arrived. Such a workout is now stored without that effort, and so is
+  one with any other effort off the scale of 1 to 10. The phone app leaves
+  such a figure out itself since 1.0.1; this is for phones still on 1.0 and
+  for apps built on the Health SDK, which send what Health holds.
+
 ## [0.1.65] — 2026-12-28
 
 A session the coach plans as optional is not a missed one when you leave it.

@@ -98,6 +98,13 @@ def test_a_fit_run_becomes_what_the_phone_sends():
     assert data["cadence"][0]["value"] == 170
 
 
+@pytest.mark.parametrize("rpe, effort", [(10, 1), (100, 10), (0, None), (5, None), (110, None)])
+def test_an_effort_in_a_fit_file_is_on_the_scale_or_none(rpe, effort):
+    """1 to 10 as for a workout from the phone, which a FIT file writes in
+    tens."""
+    assert uploaded(run_fit(session={"workout_rpe": rpe}))["effortScore"] == effort
+
+
 def test_splits_end_at_the_first_point_past_the_kilometre():
     splits = uploaded(run_fit())["data"]["splits"]
     assert [round(s["distance"]) for s in splits] == [1005, 1005, 1005, 1005, 480]

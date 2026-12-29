@@ -164,6 +164,68 @@ def test_only_the_figure_that_is_no_number_stays(client):
     assert (again["duration"], again["total_distance"], again["vo2_max"]) == (3600, 9000, None)
 
 
+EFFORTS = {"effortScore": "effort_score", "estimatedEffortScore": "estimated_effort_score"}
+# An effort is 1 to 10. Apple Health holds a 0 for some workouts.
+OFF_THE_SCALE = [0, 0.9, 10.1, 11, -4, 250, "0"]
+
+
+@pytest.mark.parametrize("off", OFF_THE_SCALE, ids=repr)
+@pytest.mark.parametrize("effort", EFFORTS)
+def test_an_effort_off_the_scale_is_left_out_of_the_workout(client, effort, off):
+    """The workout was refused whole for it, so it never arrived: the phone
+    app up to 1.0 sends the effort as Health holds it."""
+    [other] = set(EFFORTS) - {effort}
+    r = send(client, "POST", "/api/workouts", workout(**{effort: off, other: 6}))
+    assert r.status_code == 201, r.text
+    stored = client.get(f"/api/workouts/{r.json()['id']}").json()
+    assert (stored[EFFORTS[effort]], stored[EFFORTS[other]]) == (None, 6)
+    assert (stored["duration"], stored["total_distance"]) == (3600, 10000)
+
+
+@pytest.mark.parametrize("on", [1, 1.0, 5.5, 10, "7"], ids=repr)
+def test_an_effort_on_the_scale_is_kept(client, on):
+    stored = send(client, "POST", "/api/workouts", workout(**dict.fromkeys(EFFORTS, on))).json()
+    assert [stored[name] for name in EFFORTS.values()] == [float(on)] * 2
+
+
+@pytest.mark.parametrize("effort", EFFORTS)
+def test_an_effort_that_is_not_a_figure_is_still_refused(client, effort):
+    refused(client, "POST", "/api/workouts", workout(**{effort: "hard"}))
+
+
+def test_an_own_effort_off_the_scale_does_not_hide_the_watchs(client):
+    """Stored, a 0 would be the athlete's own rating, and the load of the
+    workout nothing."""
+    when = local_day.now().replace(microsecond=0)
+    over = {"startDate": when.isoformat(), "endDate": (when + timedelta(minutes=30)).isoformat(), "duration": 1800}
+    assert send(client, "POST", "/api/workouts", workout(**over, effortScore=0, estimatedEffortScore=6)).status_code == 201
+    [week] = client.get("/api/workouts/load").json()["weekly"][:1]
+    assert (week["load"], week["unscored_workouts"]) == (180, 0)
+
+
+WITHOUT_AN_EFFORT = {
+    "left out": {},
+    "null": dict.fromkeys(EFFORTS),
+    **{f"off the scale: {off!r}": dict.fromkeys(EFFORTS, off) for off in OFF_THE_SCALE},
+}
+
+
+@pytest.mark.parametrize("efforts", WITHOUT_AN_EFFORT.values(), ids=WITHOUT_AN_EFFORT)
+def test_a_later_upload_without_an_effort_takes_the_stored_one_away(client, efforts):
+    """The server puts an upload in place of what it has, and an effort off
+    the scale is an upload without one, however it says so: the phone app
+    leaves such a figure out itself from 1.0.1, and an older one that sends
+    it has to come to the same workout."""
+    rest = {figure: value for figure, value in FIGURES.items() if figure not in EFFORTS}
+    _, first, again = _figures_after(client, {**rest, **efforts})
+    assert {**again, "updated_at": None} == {**first, **dict.fromkeys(EFFORTS.values()), "updated_at": None}
+
+
+def test_only_the_effort_that_is_off_the_scale_goes(client):
+    _, _, again = _figures_after(client, {"effortScore": 0, "estimatedEffortScore": 4, "duration": 3000})
+    assert (again["effort_score"], again["estimated_effort_score"], again["duration"]) == (None, 4, 3000)
+
+
 @pytest.mark.parametrize("body", [[], [1], "run", 5])
 def test_a_body_that_is_not_a_workout(client, body):
     refused(client, "POST", "/api/workouts", body)
