@@ -12,6 +12,16 @@ System screen.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A step that ran to its goal is no longer called cut short.** The watch can
+  record a short step that ran its time as a fraction of a second less, and
+  the server took that for a step ended early: the dashboard showed "Cut
+  short" and the coach read `short` for it. The watch marks a step it saw
+  through itself, and the server now goes by that mark for a step within 2
+  seconds or 15 meters under its goal. A step ended by hand has no mark and
+  reads as before.
+
 ## [0.1.66] — 2026-12-29
 
 A workout with an effort of 0 arrives now, where the server used to refuse it.

@@ -18,6 +18,7 @@ from app.step_results import (
     NO_RECORDS,
     join,
     planned_steps,
+    recorded_steps,
     with_delivery_noted,
     with_edit_noted,
     without_history,
@@ -59,8 +60,10 @@ def session(reps=6, meters=800, warmup=True, cooldown=True, alert=None) -> dict:
     return out
 
 
-def records(*steps) -> list[dict]:
-    """The watch's records, from (key, meters, seconds[, bpm])."""
+def records(*steps, seen_through=False) -> list[dict]:
+    """The watch's records, from (key, meters, seconds[, bpm]). `seen_through`
+    puts the watch's mark on each, that it ran to its goal."""
+    mark = {"WOIntervalStepSuccessful": "1"} if seen_through else {}
     out, at = [], START
     for key, meters, seconds, *bpm in steps:
         end = at + timedelta(seconds=seconds)
@@ -72,21 +75,21 @@ def records(*steps) -> list[dict]:
                 "duration": seconds,
                 "totalDistance": meters,
                 "averageHeartRate": bpm[0] if bpm else 150.0,
-                "metadata": {"WOIntervalStepKeyPath": key, "WOIntervalStepSuccessful": "1"},
+                "metadata": {"WOIntervalStepKeyPath": key, **mark},
             }
         )
         at = end
     return out
 
 
-def intervals(reps=6, meters=803.0, seconds=243.0, warmup=True, cooldown=True) -> list[dict]:
+def intervals(reps=6, meters=803.0, seconds=243.0, warmup=True, cooldown=True, seen_through=False) -> list[dict]:
     part = 1 if warmup else 0
     out = [("0.0.0", 2300.0, 900.0)] if warmup else []
     for rep in range(reps):
         out += [(f"{part}.{rep}.0", meters, seconds, 168.4), (f"{part}.{rep}.1", 190.0, 90.0)]
     if cooldown:
         out.append((f"{part + 1}.0.0", 1500.0, 600.0))
-    return records(*out)
+    return records(*out, seen_through=seen_through)
 
 
 def joined(composition, activities, **how):
@@ -244,6 +247,65 @@ def test_two_reps_of_three_cut_at_the_same_point_are_two_reps_cut():
     reason, rows = joined(session(reps=3), run)
     assert reason is None
     assert [rows[i]["state"] for i in (1, 3, 5)] == ["short", "short", "done"]
+
+
+def strides(reps=2) -> dict:
+    """So many strides of 20 seconds with a minute easy."""
+    block = {"iterations": reps, "steps": [step("time", 20, "seconds"), step("time", 60, "seconds", "recovery")]}
+    return {"displayName": "Strides", "blocks": [block]}
+
+
+def test_a_step_the_watch_saw_through_is_finished_a_moment_under_its_goal():
+    """The watch can have a step that ran its time down as a moment less. It
+    marks a step it saw through, and leaves one ended by hand unmarked."""
+    run = records(("0.0.0", 70.0, 19.4), ("0.0.1", 95.0, 60.0), ("0.1.0", 71.0, 19.4), ("0.1.1", 96.0, 60.0))
+    run[0]["metadata"]["WOIntervalStepSuccessful"] = "1"
+    reason, rows = joined(strides(), run)
+    assert reason is None
+    assert [row["state"] for row in rows] == ["done", "done", "short", "done"]
+
+
+def test_a_step_well_under_its_goal_is_short_whatever_the_watch_marked():
+    """The mark is about the goal the watch had, which the stored session need
+    not be."""
+    run = records(
+        ("0.0.0", 55.0, 15.0), ("0.0.1", 95.0, 60.0), ("0.1.0", 71.0, 20.0), ("0.1.1", 96.0, 60.0), seen_through=True
+    )
+    reason, rows = joined(strides(), run)
+    assert reason is None
+    assert [row["state"] for row in rows] == ["short", "done", "done", "done"]
+
+
+def test_reps_the_watch_saw_through_at_another_goal_are_not_the_sessions():
+    def run(seconds):
+        each = ((0, 55.0, seconds), (1, 95.0, 60.0))
+        return records(*[(f"0.{rep}.{place}", *ran) for rep in range(3) for place, *ran in each], seen_through=True)
+
+    assert joined(strides(3), run(15.0))[0] == DIFFER
+    assert joined(session(reps=6, meters=1000), intervals(seen_through=True))[0] == DIFFER
+    # A moment under their goal they are the session's.
+    reason, rows = joined(strides(3), run(19.4))
+    assert reason is None
+    assert [row["state"] for row in rows] == ["done"] * 6
+
+
+def test_of_two_records_of_one_step_the_last_says_how_it_ended():
+    run = records(("0.0.0", 28.0, 8.0), ("0.0.0", 42.0, 11.4), ("0.0.1", 95.0, 60.0), ("0.1.0", 71.0, 20.0))
+    run[1]["metadata"]["WOIntervalStepSuccessful"] = "1"
+    assert joined(strides(), run)[1][0]["state"] == "done"
+    del run[1]["metadata"]["WOIntervalStepSuccessful"]
+    run[0]["metadata"]["WOIntervalStepSuccessful"] = "1"
+    assert joined(strides(), run)[1][0]["state"] == "short"
+
+
+@pytest.mark.parametrize(("mark", "met"), [("1", True), (1, True), ("0", False), (0, False), (None, False), ("yes", False)])
+def test_the_watchs_mark_is_the_value_one(mark, met):
+    """The phone sends what Health holds as text."""
+    record = records(("0.0.0", 70.0, 20.0))[0]
+    record["metadata"]["WOIntervalStepSuccessful"] = mark
+    assert recorded_steps([record])[0].met_goal is met
+    assert recorded_steps(records(("0.0.0", 70.0, 20.0)))[0].met_goal is False
+    assert recorded_steps([{**record, "metadata": None}])[0].met_goal is False
 
 
 def test_a_ride_without_distances_is_not_judged_on_pace():

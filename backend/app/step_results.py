@@ -58,6 +58,18 @@ Which version the watch had
     fetching a session and confirming it. Edits from before this was noted
     left nothing.
 
+When a step is finished
+    From 98% of its goal, the phone's own line. The watch records a finished
+    distance step a little over its goal and a time step on it, but not
+    always: a stride of twenty seconds that ran its time can be down a
+    fraction of a second under it, and 98% leaves less than that. The watch
+    says itself that it saw a step through, with `WOIntervalStepSuccessful`
+    on the record; a step ended by hand has none, and neither has the step
+    the workout ended in (seen in the records of two runs, December 2026).
+    So a marked step is finished within two seconds or fifteen meters under
+    its goal. No further: the mark is about the goal the watch had, and the
+    checks above are there because the stored session can be another one.
+
 What is judged
     One step against its own target, never the run: whether the run as a whole
     matched its session is the phone's to say (`plan_deviation`). Paces are
@@ -78,6 +90,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
 STEP_KEY = "WOIntervalStepKeyPath"
+# On the record of a step the watch saw through to its goal, with the value 1.
+STEP_MET_GOAL = "WOIntervalStepSuccessful"
 # In a stored composition: the versions of its steps before this one.
 HISTORY_KEY = "stepsHistory"
 # How long after the phone took an edit the watch may still have the old one.
@@ -89,6 +103,9 @@ METERS_PER_MILE = 1609.344
 # and worth holding against its target from here.
 DONE_FROM = 0.98
 JUDGED_FROM = 0.5
+# How far under its goal a step the watch marked as seen through is still
+# finished (PlanComparison.isFinished in the app).
+_MET_GOAL_WITHIN = {"distance": 15.0, "time": 2.0}
 # The shortest step, in seconds, whose average heart rate says something.
 HEART_RATE_FROM = 300.0
 # How far past its goal a finished step may be recorded: a share, plus so many
@@ -152,6 +169,7 @@ class RecordedStep:
     duration: float | None
     heart_rate: float | None
     hr_seconds: float = 0.0  # how long `heart_rate` is the average over
+    met_goal: bool = False  # the watch's word that the step ran to the goal it had
 
 
 def _number(value) -> float | None:
@@ -330,6 +348,8 @@ def recorded_steps(activities) -> list[RecordedStep]:
             continue
         metadata = activity.get("metadata")
         key = metadata.get(STEP_KEY) if isinstance(metadata, dict) else None
+        # The phone sends the mark as the text "1".
+        met_goal = isinstance(metadata, dict) and metadata.get(STEP_MET_GOAL) in ("1", 1)
         duration, rate = _number(activity.get("duration")), _number(activity.get("averageHeartRate"))
         kind = activity.get("activityType")
         out.append(
@@ -341,6 +361,7 @@ def recorded_steps(activities) -> list[RecordedStep]:
                 duration=duration,
                 heart_rate=rate,
                 hr_seconds=(duration or 0.0) if rate is not None else 0.0,
+                met_goal=met_goal,
             )
         )
     if all(step.started_at for step in out):
@@ -366,6 +387,8 @@ def _together(records: list[RecordedStep]) -> RecordedStep:
         duration=_sum(r.duration for r in records),
         heart_rate=sum(r.heart_rate * r.hr_seconds for r in rated) / seconds if seconds else records[0].heart_rate,
         hr_seconds=seconds,
+        # The last of them is where the step ended.
+        met_goal=records[-1].met_goal,
     )
 
 
@@ -376,6 +399,10 @@ def _amount(goal_type: str, record: RecordedStep) -> float | None:
     """How much of a goal of this type a record holds; None when that cannot
     be said (an open or energy goal, a distance that was not recorded)."""
     return {"distance": record.distance, "time": record.duration}.get(goal_type)
+
+
+def _finished(goal_type: str, goal: float, amount: float, record: RecordedStep) -> bool:
+    return amount >= goal * DONE_FROM or (record.met_goal and amount >= goal - _MET_GOAL_WITHIN[goal_type])
 
 
 def _agreement(steps: list[PlannedStep], pieces: list[_Piece], records: list[RecordedStep]) -> int | None:
@@ -396,7 +423,7 @@ def _agreement(steps: list[PlannedStep], pieces: list[_Piece], records: list[Rec
             return None
         if n == len(records) - 1:
             continue
-        done = amount >= goal * DONE_FROM
+        done = _finished(piece.goal_type, goal, amount, record)
         finished += done
         step = steps[piece.source]
         if step.role == "work":
@@ -475,7 +502,7 @@ def _joined(
             elif amount is None:
                 state = None
             else:
-                state = "done" if amount >= step.goal_value * DONE_FROM else "short"
+                state = "done" if _finished(step.goal_type, step.goal_value, amount, record) else "short"
             in_target, off_target = _verdict(step, record, miles)
         rows.append(
             {
