@@ -198,8 +198,9 @@ def test_an_own_effort_off_the_scale_does_not_hide_the_watchs(client):
     workout nothing."""
     when = local_day.now().replace(microsecond=0)
     over = {"startDate": when.isoformat(), "endDate": (when + timedelta(minutes=30)).isoformat(), "duration": 1800}
-    assert send(client, "POST", "/api/workouts", workout(**over, effortScore=0, estimatedEffortScore=6)).status_code == 201
-    [week] = client.get("/api/workouts/load").json()["weekly"][:1]
+    r = send(client, "POST", "/api/workouts", workout(**over, effortScore=0, estimatedEffortScore=6))
+    assert r.status_code == 201, r.text
+    week = client.get("/api/workouts/load").json()["weekly"][0]
     assert (week["load"], week["unscored_workouts"]) == (180, 0)
 
 
