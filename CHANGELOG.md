@@ -12,6 +12,17 @@ System screen.
 
 ## [Unreleased]
 
+## [0.1.66] — 2026-12-29
+
+A workout with an effort of 0 arrives now, where the server used to refuse it.
+There is no migration.
+
+### Changed
+
+- FastAPI and a few other libraries of the server and the dashboard are on
+  their newest patch versions (FastAPI 0.168.3, Vite 8.4.5, TanStack Query
+  5.108.9).
+
 ### Fixed
 
 - **A workout with an effort of 0 is stored.** Apple Health holds an effort of
