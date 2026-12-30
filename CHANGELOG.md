@@ -12,6 +12,11 @@ System screen.
 
 ## [Unreleased]
 
+## [0.1.67] — 2026-12-30
+
+A step the watch saw through to its goal no longer reads as cut short. There is
+no migration.
+
 ### Fixed
 
 - **A step that ran to its goal is no longer called cut short.** The watch can
